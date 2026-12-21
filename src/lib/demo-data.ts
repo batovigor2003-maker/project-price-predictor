@@ -1,16 +1,16 @@
 import type { Ticket } from '@/db/schema';
 
 export const cities = [
-  { code: 'MOW', name: 'Москва' },
-  { code: 'LED', name: 'Санкт-Петербург' },
-  { code: 'AER', name: 'Сочи' },
-  { code: 'KZN', name: 'Казань' },
-  { code: 'SVX', name: 'Екатеринбург' },
-  { code: 'OVB', name: 'Новосибирск' },
-  { code: 'KGD', name: 'Калининград' },
-  { code: 'VVO', name: 'Владивосток' },
-  { code: 'MRV', name: 'Минеральные Воды' },
-  { code: 'UFA', name: 'Уфа' },
+  { code: 'MOW', name: 'Москва', countryCode: 'RU' },
+  { code: 'LED', name: 'Санкт-Петербург', countryCode: 'RU' },
+  { code: 'AER', name: 'Сочи', countryCode: 'RU' },
+  { code: 'KZN', name: 'Казань', countryCode: 'RU' },
+  { code: 'SVX', name: 'Екатеринбург', countryCode: 'RU' },
+  { code: 'OVB', name: 'Новосибирск', countryCode: 'RU' },
+  { code: 'KGD', name: 'Калининград', countryCode: 'RU' },
+  { code: 'VVO', name: 'Владивосток', countryCode: 'RU' },
+  { code: 'MRV', name: 'Минеральные Воды', countryCode: 'RU' },
+  { code: 'UFA', name: 'Уфа', countryCode: 'RU' },
 ];
 
 const routes = [
@@ -74,4 +74,13 @@ export function matchesTicket(ticket: Ticket, input: TicketInput): boolean {
 
 export function cityName(code: string): string {
   return cities.find((city) => city.code === code)?.name ?? code;
+}
+
+export function cityFlag(code: string): string | undefined {
+  const countryCode = cities.find((city) => city.code === code)?.countryCode;
+  if (!countryCode) return undefined;
+
+  const regionalIndicatorA = 0x1f1e6;
+  const countryLetters = Array.from(countryCode, (letter) => regionalIndicatorA + letter.charCodeAt(0) - 65);
+  return String.fromCodePoint(...countryLetters);
 }

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { ArrowRight, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, Minus, Plus, X } from 'lucide-react';
 import { Button } from './ui/button';
 import { FlightDateCalendar, type DateFieldName, type FlightDates } from './flight-date-calendar';
-import { cities, cityName, cabinClasses, type TicketInput } from '@/lib/demo-data';
+import { cities, cityFlag, cityName, cabinClasses, type TicketInput } from '@/lib/demo-data';
 import type { Flight } from '@/lib/search-contract';
 import { TicketResults } from './ticket-results';
 import { StateActions, StateScreen } from './search-states';
@@ -150,10 +150,13 @@ export function FlightApp({ tickets, liveDepartureDate }: { tickets: Flight[]; l
           </div>
         </div>
         <div ref={carouselRef} className="carousel-track -mx-1 flex snap-x snap-mandatory scroll-px-1 gap-2 overflow-x-auto p-1 sm:gap-3">
-          {featured.map((ticket) => <button key={ticket.id} type="button" onClick={() => selectTicket(ticket)} className="carousel-card inline-flex min-h-11 shrink-0 snap-start items-center gap-1.5 whitespace-nowrap px-3.5 sm:min-h-12 sm:px-5">
-            <span aria-hidden="true" className="text-base leading-none sm:text-xl">✈️</span>
-            <span className="text-sm font-semibold">{cityName(ticket.originCode)} — {cityName(ticket.destinationCode)}</span>
-          </button>)}
+          {featured.map((ticket) => {
+            const flag = cityFlag(ticket.destinationCode);
+            return <button key={ticket.id} type="button" onClick={() => selectTicket(ticket)} className="carousel-card inline-flex min-h-11 shrink-0 snap-start items-center gap-1.5 whitespace-nowrap px-3.5 sm:min-h-12 sm:px-5">
+              {flag && <span aria-hidden="true" className="text-base leading-none sm:text-xl">{flag}</span>}
+              <span className="text-sm font-semibold">{cityName(ticket.originCode)} — {cityName(ticket.destinationCode)}</span>
+            </button>;
+          })}
         </div>
       </section>}
 
