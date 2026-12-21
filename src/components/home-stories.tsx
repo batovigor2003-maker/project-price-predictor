@@ -10,7 +10,11 @@ const viewedStoryKey = (id: string) => `checkbilet:story-viewed:${id}`;
 
 type StoryPosition = { index: number };
 
-export function HomeStories({ onRoute }: { onRoute: (route: StoryRoute) => void }) {
+export function HomeStories({ onRoute, routeActionLabel, iconsOnly = false }: {
+  onRoute: (route: StoryRoute) => void;
+  routeActionLabel?: string;
+  iconsOnly?: boolean;
+}) {
   const [position, setPosition] = useState<StoryPosition | null>(null);
   const [viewed, setViewed] = useState<ReadonlySet<string>>(() => new Set());
   const activePosition = useRef<StoryPosition | null>(null);
@@ -64,8 +68,13 @@ export function HomeStories({ onRoute }: { onRoute: (route: StoryRoute) => void 
     else if (next >= 0) show(next);
   }
 
+  const currentStory = position ? homeStories[position.index] : null;
+  const storyForScreen = currentStory?.action && routeActionLabel
+    ? { ...currentStory, action: { ...currentStory.action, label: routeActionLabel } }
+    : currentStory;
+
   return <>
-    <section className="story-list" aria-label="Сторис">
+    <section className={iconsOnly ? 'story-list story-list-icons' : 'story-list'} aria-label="Сторис">
       {homeStories.map((story, index) => {
         const isViewed = viewed.has(story.id);
         return <button
@@ -85,9 +94,10 @@ export function HomeStories({ onRoute }: { onRoute: (route: StoryRoute) => void 
           <span className={`story-icon story-theme-${story.theme}${isViewed ? ' story-icon-viewed' : ''}`}>
             <img src={story.thumbnail} alt=""/>
           </span>
-          <span>{story.label}</span>
+          <span className={iconsOnly ? "sr-only" : undefined}>{story.label}</span>
         </button>;
       })}
+      {iconsOnly && [5, 6].map((slot) => <span key={slot} className="story-icon story-placeholder" aria-hidden="true"/>)}
     </section>
     <dialog ref={dialogRef} className="story-dialog" aria-labelledby="story-title" onPointerDownCapture={() => {
       keyboardInteraction.current = false;
@@ -100,10 +110,10 @@ export function HomeStories({ onRoute }: { onRoute: (route: StoryRoute) => void 
       event.preventDefault();
       close();
     }}>
-      {position && <StoryScreen
+      {position && storyForScreen && <StoryScreen
         key={position.index}
         index={position.index}
-        story={homeStories[position.index]}
+        story={storyForScreen}
         screenRef={screenRef}
         onClose={() => close()}
         onMove={(direction) => move(position, direction)}

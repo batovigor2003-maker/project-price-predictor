@@ -1,7 +1,7 @@
-import { ArrowDownRight, ArrowRight, ArrowUpRight, Info, Plane } from 'lucide-react';
+import { ArrowDownRight, ArrowRight, ArrowUpRight, Info } from 'lucide-react';
+import { AirlineLogo } from './airline-logo';
 import type { AirHintForecast, FlightLeg, FlightSource, ResultTicket, TicketForecast } from '@/lib/search-contract';
 
-const localAirlineLogos = new Set(['SU', 'S7', 'U6']);
 const ticketCountFormat = new Intl.NumberFormat('ru-RU');
 const ticketCountPlural = new Intl.PluralRules('ru-RU');
 const ticketCountNouns: Partial<Record<Intl.LDMLPluralRule, string>> = { one: 'билет', few: 'билета' };
@@ -98,19 +98,4 @@ function Itinerary({ leg, showFlightNumber, label }: { leg: FlightLeg; showFligh
       <AirlineLogo code={code}/>
     </div>
   </div>;
-}
-
-function AirlineLogo({ code }: { code: string | null }) {
-  const airlineCode = code?.toUpperCase();
-  const logo = airlineCode && /^[A-Z0-9]{2}$/.test(airlineCode)
-    ? localAirlineLogos.has(airlineCode)
-      ? `/airlines/${airlineCode}.png`
-      : `https://pics.avs.io/al_square/60/60/${airlineCode}.png`
-    : null;
-
-  return <span className="ticket-airline-logo" aria-hidden="true">
-    {logo && <img key={logo} src={logo} alt="" width={20} height={20} loading="lazy"
-      onError={(event) => { event.currentTarget.hidden = true; }}/>}
-    <Plane size={16}/>
-  </span>;
 }

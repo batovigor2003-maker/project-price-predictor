@@ -53,6 +53,7 @@ jobs:
         env:
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
           DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          AIRHINT_API_KEY: ${{ secrets.AIRHINT_API_KEY }}
           REGISTRY_TOKEN: ${{ github.token }}
         run: |
           main_ref=$(git ls-remote --exit-code origin refs/heads/main)
@@ -71,5 +72,5 @@ jobs:
           release="checkbilet-deploy/releases/$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           tar -C deploy -czf - compose.yaml release.sh |
             ssh "${ssh_options[@]}" "$DEPLOY_TARGET" "umask 077; mkdir -p '$release' && tar -xzf - -C '$release'"
-          printf '%s' "$REGISTRY_TOKEN" |
+          printf '%s\n%s\n' "$REGISTRY_TOKEN" "$AIRHINT_API_KEY" |
             ssh "${ssh_options[@]}" "$DEPLOY_TARGET" "bash '$release/release.sh' '$GITHUB_SHA' '$GITHUB_ACTOR'"

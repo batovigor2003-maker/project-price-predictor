@@ -553,3 +553,56 @@ html:has(.story-dialog[open]) { overflow: hidden; overscroll-behavior: none; }
 @media (prefers-reduced-motion: reduce) {
   .state-enter, .state-shimmer::after { animation: none; }
 }
+
+.airport-field input::placeholder { color: var(--muted); opacity: 1; }
+.price-airline-field { padding: 8px 16px; }
+.price-airline-field > label { margin-bottom: 0; }
+.price-airline-field input { height: 24px; }
+.price-airline-field .airport-options { min-width: min(260px, calc(100vw - 64px)); }
+.price-airline-field .airport-options .ticket-airline-logo { flex: 0 0 22px; }
+
+.story-list-icons {
+  --story-size: 84px;
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  padding: 12px 4px 5px;
+  scrollbar-width: none;
+  scroll-padding-inline: 4px;
+  scroll-snap-type: x proximity;
+}
+.story-list-icons > * { flex: 0 0 var(--story-size); scroll-snap-align: start; }
+.story-list-icons .story-trigger { padding-block: 0; gap: 0; }
+.story-list-icons .story-icon { width: var(--story-size); }
+.story-list-icons .story-icon:not(.story-icon-viewed):not(.story-placeholder) { outline-width: 2px; }
+.story-list-icons .story-placeholder {
+  border: 1px dashed #cbd1da;
+  outline: none;
+  background: #e8ebf0;
+}
+@media (max-width: 639px) {
+  .story-list-icons { --story-size: 72px; gap: 10px; padding-top: 9px; }
+}
+
+.airport-options [role='option'] { align-content: center; }
+[data-field-invalid='true'] {
+  background: #fff3f3;
+  box-shadow: inset 0 0 0 1px #b33a3a;
+}
+.price-check-toast {
+  position: fixed;
+  z-index: 50;
+  inset-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right));
+  bottom: max(20px, calc(env(safe-area-inset-bottom) + 10px));
+  width: fit-content;
+  max-width: min(420px, calc(100vw - 32px));
+  margin-inline: auto;
+  border-radius: 12px;
+  background: var(--ink);
+  color: var(--surface);
+  padding: 10px 14px;
+  font-size: .875rem;
+  font-weight: 500;
+  box-shadow: 0 6px 20px rgb(23 32 51 / .2);
+}

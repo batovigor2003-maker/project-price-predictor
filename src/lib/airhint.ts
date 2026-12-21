@@ -11,7 +11,25 @@ export function getAirHintApiKey() {
   return process.env.AIRHINT_API_KEY?.trim();
 }
 
-function predictionUrl(ticket: ResultTicket, input: TicketInput) {
+type PredictionInput = {
+  airline: string;
+  originCode: string;
+  destinationCode: string;
+  departureDate: string;
+  returnDate: string | null;
+  amount: number;
+  currency: string;
+};
+
+function predictionUrl(input: PredictionInput) {
+  const path = [input.airline, input.originCode, input.destinationCode, input.departureDate];
+  if (input.returnDate) path.push(input.returnDate);
+  const url = new URL(path.map(encodeURIComponent).join('/'), 'https://api.airhint.com/api/predict/');
+  url.search = new URLSearchParams({ price: String(input.amount), currency: input.currency }).toString();
+  return url.href;
+}
+
+function ticketPredictionUrl(ticket: ResultTicket, input: TicketInput) {
   const { outbound, inbound, price } = ticket;
   const { departureAirport, arrivalAirport } = outbound;
   const airline = outbound.airline.code;
@@ -23,27 +41,35 @@ function predictionUrl(ticket: ResultTicket, input: TicketInput) {
   if (inbound && (inbound.stops !== 0 || inbound.airline.code !== airline ||
     inbound.departureAirport !== arrivalAirport || inbound.arrivalAirport !== departureAirport)) return null;
 
-  const path = [airline, departureAirport, arrivalAirport, input.departureDate];
-  if (input.returnDate) path.push(input.returnDate);
-  const url = new URL(path.map(encodeURIComponent).join('/'), 'https://api.airhint.com/api/predict/');
-  url.search = new URLSearchParams({ price: String(price.amount), currency: price.currency }).toString();
-  return url.href;
+  return predictionUrl({
+    ...input, airline, originCode: departureAirport, destinationCode: arrivalAirport,
+    amount: price.amount, currency: price.currency,
+  });
 }
 
-async function getPrediction(url: string, key: string, signal: AbortSignal): Promise<AirHintForecast | 'stop' | null> {
+type Prediction = { status: 'advice'; forecast: AirHintForecast }
+  | { status: 'no_advice' | 'unavailable' | 'stop' };
+
+async function getPrediction(url: string, key: string, signal: AbortSignal): Promise<Prediction> {
   const endpoint = new URL(url);
   endpoint.searchParams.set('key', key);
   try {
     const response = await fetch(endpoint, { signal, cache: 'no-store', redirect: 'manual' });
-    if ([401, 403, 429].includes(response.status)) return 'stop';
-    if (!response.ok) return null;
+    if ([401, 403, 429].includes(response.status)) return { status: 'stop' };
+    if (response.status === 400 || response.status === 404) return { status: 'no_advice' };
+    if (!response.ok) return { status: 'unavailable' };
     const { suggestion, confidence } = await response.json() ?? {};
-    if (suggestion !== 'Buy' && suggestion !== 'Wait') return null;
-    if (typeof confidence !== 'number' || !Number.isFinite(confidence) || confidence < 0 || confidence > 100) return null;
-    return { suggestion, dropProbability: confidence };
+    if (suggestion === 'None') return { status: 'no_advice' };
+    if (suggestion !== 'Buy' && suggestion !== 'Wait') return { status: 'unavailable' };
+    if (typeof confidence !== 'number' || !Number.isFinite(confidence) || confidence < 0 || confidence > 100) return { status: 'unavailable' };
+    return { status: 'advice', forecast: { suggestion, dropProbability: confidence } };
   } catch {
-    return null;
+    return { status: 'unavailable' };
   }
+}
+
+export function predictPrice(input: PredictionInput, key: string, signal: AbortSignal) {
+  return getPrediction(predictionUrl(input), key, AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]));
 }
 
 export async function forecastTickets(
@@ -57,7 +83,7 @@ export async function forecastTickets(
 
   const groups = new Map<string, string[]>();
   for (const ticket of tickets) {
-    const url = predictionUrl(ticket, input);
+    const url = ticketPredictionUrl(ticket, input);
     if (!url) continue;
     const ids = groups.get(url) ?? [];
     ids.push(ticket.id);
@@ -71,8 +97,8 @@ export async function forecastTickets(
     for (const [url, ids] of queue) {
       if (deadline.aborted) return;
       const forecast = await getPrediction(url, key, deadline);
-      if (forecast === 'stop') controller.abort();
-      else if (forecast && !deadline.aborted) onForecast(ids, forecast);
+      if (forecast.status === 'stop') controller.abort();
+      else if (forecast.status === 'advice' && !deadline.aborted) onForecast(ids, forecast.forecast);
     }
   }
 

@@ -1,12 +1,14 @@
 'use client';
 
-import { useEffect, useRef, useState, type MouseEvent } from 'react';
-import { ArrowRight, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, Minus, Pencil, Plus } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ArrowRight, Check, ChevronDown, Minus, Pencil, Plus } from 'lucide-react';
 import { AirportField } from './airport-field';
 import { localAirportOptions, type AirportOption } from '@/lib/airport-options';
 import { Button } from './ui/button';
 import { FlightDateCalendar, type DateFieldName, type FlightDates } from './flight-date-calendar';
+import { FlightDateField } from './flight-date-field';
 import { FlightSheet } from './flight-sheet';
+import { FeaturedRoutes } from './featured-routes';
 import { HomeStories } from './home-stories';
 import { cities, cityName, cabinClasses, type TicketInput } from '@/lib/demo-data';
 import { flightDateLabel } from '@/lib/flight-date-label';
@@ -40,7 +42,6 @@ export function FlightApp({ tickets, liveDepartureDate }: { tickets: Flight[]; l
   const previousStatus = useRef(state.status);
   const [calendar, setCalendar] = useState<{ field: DateFieldName; trigger: HTMLButtonElement } | null>(null);
   const [passengerTrigger, setPassengerTrigger] = useState<HTMLButtonElement | null>(null);
-  const carouselRef = useRef<HTMLDivElement>(null);
   const featured = tickets.filter((_, index) => index % 10 === 0);
   const cabinName = liveSearch && form.cabinClass === 'comfort' ? 'Премиум-эконом' : classNames[form.cabinClass];
   const passengerCount = form.adults + form.children + form.infants;
@@ -121,19 +122,10 @@ export function FlightApp({ tickets, liveDepartureDate }: { tickets: Flight[]; l
   const idle = state.status === 'idle';
   const feedback = !idle && state.status !== 'success';
 
-  function moveCarousel(direction: -1 | 1) {
-    const track = carouselRef.current;
-    if (!track) return;
-    track.scrollBy({
-      left: direction * track.clientWidth * 0.75,
-      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
-    });
-  }
-
   return <div className={`app-shell${feedback ? ' app-shell-feedback' : ''}${state.status === 'success' ? ' app-shell-results' : ''}`}>
     <header className="app-header">
       <div className="app-header-content mx-auto flex max-w-6xl items-center justify-between gap-3">
-        <a href="/" onClick={(event) => {
+        <a href="/flights" onClick={(event) => {
           if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
           event.preventDefault();
           findAnotherFlight();
@@ -182,8 +174,8 @@ export function FlightApp({ tickets, liveDepartureDate }: { tickets: Flight[]; l
                 </>}
               </div>
               <div className="date-fields grid grid-cols-2 gap-3 sm:contents">
-                <DateField label="Туда" value={form.departureDate} onClick={(event) => setCalendar({ field: 'departure', trigger: event.currentTarget })}/>
-                <DateField label="Обратно" value={form.returnDate ?? ''} placeholder="Выбрать" onClick={(event) => setCalendar({ field: 'return', trigger: event.currentTarget })}/>
+                <FlightDateField label="Туда" value={form.departureDate} onClick={(event) => setCalendar({ field: 'departure', trigger: event.currentTarget })}/>
+                <FlightDateField label="Обратно" value={form.returnDate ?? ''} placeholder="Выбрать" onClick={(event) => setCalendar({ field: 'return', trigger: event.currentTarget })}/>
               </div>
             </div>
             <button type="button" aria-haspopup="dialog" className="passenger-trigger mt-3 flex min-h-14 w-full items-center justify-between px-4 py-2.5 text-left sm:mt-4" onClick={(event) => setPassengerTrigger(event.currentTarget)}>
@@ -199,21 +191,7 @@ export function FlightApp({ tickets, liveDepartureDate }: { tickets: Flight[]; l
         {searchFeedback()}
       </section>
 
-      {idle && <section className="pt-4 sm:pt-6" aria-labelledby="carousel-title">
-        <div className="mb-1 flex items-center justify-between gap-3">
-          <h2 id="carousel-title" className="text-xl font-semibold">Что ищут другие 👀</h2>
-          <div className="hidden gap-2 sm:flex">
-            <button type="button" aria-label="Предыдущие маршруты" onClick={() => moveCarousel(-1)} className="carousel-arrow"><ChevronLeft size={20}/></button>
-            <button type="button" aria-label="Следующие маршруты" onClick={() => moveCarousel(1)} className="carousel-arrow"><ChevronRight size={20}/></button>
-          </div>
-        </div>
-        <div ref={carouselRef} className="carousel-track -mx-1 flex snap-x snap-mandatory scroll-px-1 gap-2 overflow-x-auto p-1 sm:gap-3">
-          {featured.map((ticket) => <button key={ticket.id} type="button" onClick={() => selectTicket(ticket)} className="carousel-card inline-flex min-h-11 shrink-0 snap-start items-center gap-1.5 whitespace-nowrap px-3.5 sm:min-h-12 sm:px-5">
-            <span aria-hidden="true" className="text-base leading-none sm:text-xl">✈️</span>
-            <span className="text-sm font-semibold">{cityName(ticket.originCode)} — {cityName(ticket.destinationCode)}</span>
-          </button>)}
-        </div>
-      </section>}
+      {idle && <FeaturedRoutes routes={featured} onSelect={selectTicket}/>}
 
       {state.status === 'success' && <TicketResults tickets={state.flights} forecasts={state.forecasts} advice={state.advice} source={state.source}/>}
     </main>
@@ -253,23 +231,6 @@ export function FlightApp({ tickets, liveDepartureDate }: { tickets: Flight[]; l
 
 function Field({ label, children }: { label: string; children: React.ReactElement }) {
   return <label className="block min-w-0"><span className="mb-px block text-xs font-medium text-[var(--muted)]">{label}</span><div className="field-control">{children}</div></label>;
-}
-
-function DateField({ label, value, onClick, placeholder = 'Выберите дату' }: {
-  label: string;
-  value: string;
-  onClick: (event: MouseEvent<HTMLButtonElement>) => void;
-  placeholder?: string;
-}) {
-  return <button type="button" aria-haspopup="dialog" onClick={onClick} className="date-control flex min-h-14 min-w-0 items-center justify-between gap-1 py-2 pl-4 pr-2.5 text-left sm:pr-4">
-    <span className="min-w-0">
-      <span className="block text-xs font-medium text-[var(--muted)]">{label}</span>
-      <span className={`block truncate text-base font-medium ${value ? '' : 'text-[var(--muted)]'}`}>
-        {value ? flightDateLabel(value, true) : placeholder}
-      </span>
-    </span>
-    <CalendarDays size={16} className={`shrink-0 text-[var(--muted)] ${value ? 'max-[350px]:hidden' : 'hidden sm:block'}`} aria-hidden="true"/>
-  </button>;
 }
 
 function Counter({ label, detail, value, min, max, onChange }: { label: string; detail: string; value: number; min: number; max: number; onChange: (value: number) => void }) {

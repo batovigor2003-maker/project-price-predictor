@@ -53,3 +53,25 @@ test('round trip uses total price and return date only for matching direct retur
   assert.equal(request.mock.callCount(), 1);
   assert.deepEqual(result, []);
 });
+
+test('offers for the same airline and date have separate predictions when airports or prices differ', async (t) => {
+  const calls: string[] = [];
+  t.mock.method(globalThis, 'fetch', async (endpoint: URL) => {
+    calls.push(endpoint.pathname + ':' + endpoint.searchParams.get('price'));
+    return Response.json({ suggestion: 'Wait', confidence: 60 });
+  });
+
+  await forecastTickets([
+    fare,
+    { ...fare, id: 'alternative-departure', outbound: { ...outbound, departureAirport: 'VKO' } },
+    { ...fare, id: 'alternative-arrival', outbound: { ...outbound, arrivalAirport: 'KRR' } },
+    { ...fare, id: 'alternative-price', price: { ...fare.price, amount: 11000 } },
+  ], input, 'test-key', new AbortController().signal, () => {});
+
+  assert.deepEqual(calls.sort(), [
+    '/api/predict/SU/SVO/AER/2027-01-18:11000',
+    '/api/predict/SU/SVO/AER/2027-01-18:9500',
+    '/api/predict/SU/SVO/KRR/2027-01-18:9500',
+    '/api/predict/SU/VKO/AER/2027-01-18:9500',
+  ]);
+});

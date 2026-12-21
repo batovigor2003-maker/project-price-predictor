@@ -1,6 +1,6 @@
 import { cities } from './demo-data';
 
-export type AirportOption = { code: string; label: string; detail: string };
+export type AirportOption = { code: string; label: string; detail: string; city?: string };
 type Airport = AirportOption & { aliases: string };
 
 const cityNames: Record<string, string> = {
@@ -25,15 +25,100 @@ const airports: Airport[] = [
   { code: 'NYC', label: 'Нью-Йорк, все аэропорты', detail: 'NYC', aliases: 'New York' },
 ];
 
+const metroCodes = new Set(['MOW', 'LON', 'PAR', 'NYC']);
+const airportNames: Record<string, string> = {
+  LED: 'Пулково', AER: 'Адлер', KZN: 'Казань', SVX: 'Кольцово', OVB: 'Толмачёво',
+  KGD: 'Храброво', VVO: 'Кневичи', MRV: 'Минеральные Воды', UFA: 'Уфа',
+};
+
+const domesticAirports: Airport[] = [
+  { code: 'AAQ', label: 'Анапа', detail: 'Витязево · AAQ', aliases: 'Витязево Anapa' },
+  { code: 'ARH', label: 'Архангельск', detail: 'Талаги · ARH', aliases: 'Талаги Arkhangelsk' },
+  { code: 'CEK', label: 'Челябинск', detail: 'Баландино · CEK', aliases: 'Баландино Chelyabinsk' },
+  { code: 'GOJ', label: 'Нижний Новгород', detail: 'Стригино · GOJ', aliases: 'Стригино Nizhny Novgorod' },
+  { code: 'IKT', label: 'Иркутск', detail: 'IKT', aliases: 'Irkutsk' },
+  { code: 'KHV', label: 'Хабаровск', detail: 'Новый · KHV', aliases: 'Хабаровск Khabarovsk' },
+  { code: 'KJA', label: 'Красноярск', detail: 'Емельяново · KJA', aliases: 'Емельяново Krasnoyarsk' },
+  { code: 'KRR', label: 'Краснодар', detail: 'Пашковский · KRR', aliases: 'Пашковский Krasnodar' },
+  { code: 'KUF', label: 'Самара', detail: 'Курумоч · KUF', aliases: 'Курумоч Samara' },
+  { code: 'MMK', label: 'Мурманск', detail: 'MMK', aliases: 'Murmansk' },
+  { code: 'OMS', label: 'Омск', detail: 'Центральный · OMS', aliases: 'Центральный Omsk' },
+  { code: 'PEE', label: 'Пермь', detail: 'Большое Савино · PEE', aliases: 'Большое Савино Perm' },
+  { code: 'PKC', label: 'Петропавловск-Камчатский', detail: 'Елизово · PKC', aliases: 'Елизово Kamchatka' },
+  { code: 'SGC', label: 'Сургут', detail: 'SGC', aliases: 'Surgut' },
+  { code: 'TJM', label: 'Тюмень', detail: 'Рощино · TJM', aliases: 'Рощино Tyumen' },
+  { code: 'UUS', label: 'Южно-Сахалинск', detail: 'Хомутово · UUS', aliases: 'Хомутово Yuzhno-Sakhalinsk' },
+  { code: 'VOG', label: 'Волгоград', detail: 'Гумрак · VOG', aliases: 'Гумрак Volgograd' },
+  { code: 'YKS', label: 'Якутск', detail: 'YKS', aliases: 'Yakutsk' },
+];
+
+const localizedInternationalAirports: Airport[] = [
+  { code: 'HKT', label: 'Пхукет', detail: 'Таиланд', aliases: 'Phuket' },
+  { code: 'BKK', label: 'Бангкок — Суварнабхуми', detail: 'Таиланд', aliases: 'Bangkok Suvarnabhumi' },
+  { code: 'DMK', label: 'Бангкок — Донмыанг', detail: 'Таиланд', aliases: 'Bangkok Don Mueang' },
+  { code: 'USM', label: 'Самуи', detail: 'Таиланд', aliases: 'Ko Samui Koh Samui' },
+  { code: 'IST', label: 'Стамбул — Новый аэропорт', detail: 'Турция', aliases: 'Istanbul' },
+  { code: 'SAW', label: 'Стамбул — Сабиха Гёкчен', detail: 'Турция', aliases: 'Istanbul Sabiha Gokcen' },
+  { code: 'AYT', label: 'Анталья', detail: 'Турция', aliases: 'Анталия Antalya' },
+  { code: 'DXB', label: 'Дубай — Международный аэропорт', detail: 'ОАЭ', aliases: 'Dubai International' },
+  { code: 'DWC', label: 'Дубай — Аль-Мактум', detail: 'ОАЭ', aliases: 'Dubai Al Maktoum' },
+  { code: 'AUH', label: 'Абу-Даби', detail: 'ОАЭ', aliases: 'Абу Даби Abu Dhabi' },
+  { code: 'SHJ', label: 'Шарджа', detail: 'ОАЭ', aliases: 'Sharjah' },
+  { code: 'DOH', label: 'Доха', detail: 'Катар', aliases: 'Doha Hamad' },
+  { code: 'MLE', label: 'Мале', detail: 'Мальдивы', aliases: 'Male Maldives' },
+  { code: 'CMB', label: 'Коломбо — Бандаранаике', detail: 'Шри-Ланка', aliases: 'Colombo Sri Lanka' },
+  { code: 'DPS', label: 'Денпасар', detail: 'Индонезия', aliases: 'Бали Denpasar Bali' },
+  { code: 'EVN', label: 'Ереван — Звартноц', detail: 'Армения', aliases: 'Yerevan' },
+  { code: 'TBS', label: 'Тбилиси', detail: 'Грузия', aliases: 'Tbilisi' },
+  { code: 'BUS', label: 'Батуми', detail: 'Грузия', aliases: 'Batumi' },
+  { code: 'GYD', label: 'Баку — аэропорт имени Гейдара Алиева', detail: 'Азербайджан', aliases: 'Baku' },
+  { code: 'ALA', label: 'Алматы', detail: 'Казахстан', aliases: 'Алма-Ата Almaty' },
+  { code: 'NQZ', label: 'Астана', detail: 'Казахстан', aliases: 'Astana Нур-Султан' },
+  { code: 'TAS', label: 'Ташкент', detail: 'Узбекистан', aliases: 'Tashkent' },
+  { code: 'MSQ', label: 'Минск', detail: 'Беларусь', aliases: 'Minsk' },
+  { code: 'CAI', label: 'Каир', detail: 'Египет', aliases: 'Cairo' },
+  { code: 'HRG', label: 'Хургада', detail: 'Египет', aliases: 'Hurghada' },
+  { code: 'SSH', label: 'Шарм-эш-Шейх', detail: 'Египет', aliases: 'Шарм-эль-Шейх Sharm El Sheikh' },
+  { code: 'PEK', label: 'Пекин — Столичный аэропорт', detail: 'Китай', aliases: 'Beijing Capital' },
+  { code: 'PKX', label: 'Пекин — Дасин', detail: 'Китай', aliases: 'Beijing Daxing' },
+  { code: 'PVG', label: 'Шанхай — Пудун', detail: 'Китай', aliases: 'Shanghai Pudong' },
+  { code: 'SHA', label: 'Шанхай — Хунцяо', detail: 'Китай', aliases: 'Shanghai Hongqiao' },
+  { code: 'NRT', label: 'Токио — Нарита', detail: 'Япония', aliases: 'Tokyo Narita' },
+  { code: 'HND', label: 'Токио — Ханэда', detail: 'Япония', aliases: 'Токио Ханеда Tokyo Haneda' },
+  { code: 'LHR', label: 'Лондон — Хитроу', detail: 'Великобритания', aliases: 'London Heathrow' },
+  { code: 'LGW', label: 'Лондон — Гатвик', detail: 'Великобритания', aliases: 'London Gatwick' },
+  { code: 'STN', label: 'Лондон — Станстед', detail: 'Великобритания', aliases: 'London Stansted' },
+  { code: 'CDG', label: 'Париж — Шарль-де-Голль', detail: 'Франция', aliases: 'Paris Charles de Gaulle' },
+  { code: 'ORY', label: 'Париж — Орли', detail: 'Франция', aliases: 'Paris Orly' },
+  { code: 'BCN', label: 'Барселона — Эль-Прат', detail: 'Испания', aliases: 'Barcelona' },
+  { code: 'FCO', label: 'Рим — Фьюмичино', detail: 'Италия', aliases: 'Rome Fiumicino' },
+];
+
+const priceCheckAirports = [
+  ...airports.filter(({ code }) => !metroCodes.has(code)).map((airport) => {
+    if (airport.detail.startsWith('Москва ·')) {
+      return { ...airport, label: 'Москва — ' + airport.label };
+    }
+    const name = airportNames[airport.code];
+    return name && name !== airport.label ? {
+      ...airport, detail: name + ' · ' + airport.code, aliases: airport.aliases + ' ' + name,
+    } : airport;
+  }),
+  ...domesticAirports,
+  ...localizedInternationalAirports,
+];
+
 function normalize(value: string) {
   return value.trim().toLowerCase().replace(/ё/g, 'е');
 }
 
-export function localAirportOptions(query: string): AirportOption[] {
+export function localAirportOptions(query: string, concreteOnly = false): AirportOption[] {
   const match = normalize(query);
-  return airports
+  return (concreteOnly ? priceCheckAirports : airports)
     .filter(({ code, label, aliases }) => [code, label, aliases].some((value) => normalize(value).includes(match)))
-    .map(({ code, label, detail }) => ({ code, label, detail }));
+    .map(({ code, label, detail }) => ({
+      code, label, detail, ...(concreteOnly && { city: label.split(' — ', 1)[0] }),
+    }));
 }
 
 export function airportLookupQuery(query: string) {

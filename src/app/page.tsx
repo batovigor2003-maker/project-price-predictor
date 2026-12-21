@@ -1,13 +1,12 @@
-import { listTickets } from '@/lib/ticket-service';
-import { getIgnavApiKey } from '@/lib/ignav';
-import { dateAfter } from '@/lib/demo-data';
-import { toFlight } from '@/lib/search-contract';
-import { FlightApp } from '@/components/flight-app';
+import { PriceCheck } from '@/components/price-check';
+import { moscowDate } from '@/lib/price-check';
+import { dateAfter, demoTickets } from '@/lib/demo-data';
 
 export const dynamic = 'force-dynamic';
 
-export default async function Home() {
-  const { tickets } = await listTickets();
-  const liveDepartureDate = getIgnavApiKey() ? dateAfter(14) : null;
-  return <FlightApp tickets={tickets.map(toFlight)} liveDepartureDate={liveDepartureDate} />;
+export default function Home() {
+  const featured = demoTickets().filter((_, index) => index % 10 === 0)
+    .map(({ id, originCode, destinationCode }) => ({ id, originCode, destinationCode }));
+  const today = new Date(moscowDate() + 'T00:00:00Z');
+  return <PriceCheck featured={featured} defaultDepartureDate={dateAfter(7, today)}/>;
 }

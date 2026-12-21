@@ -1,8 +1,10 @@
+import { isFlightSearchEnabled } from '@/lib/flight-search-mode';
 import { NextResponse } from 'next/server';
 import { airportLookupQuery, localAirportOptions, type AirportOption } from '@/lib/airport-options';
 import { getIgnavApiKey, searchIgnavAirports } from '@/lib/ignav';
 
 export async function GET(request: Request) {
+  if (!isFlightSearchEnabled()) return new Response(null, { status: 404 });
   const query = new URL(request.url).searchParams.get('q')?.trim() ?? '';
   if (query.length < 2 || query.length > 80) return NextResponse.json({ options: [] });
 
