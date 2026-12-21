@@ -391,9 +391,11 @@ html:has(.story-dialog[open]) { overflow: hidden; overscroll-behavior: none; }
 .flight-date-cell:nth-child(7n+1)::before { border-radius: 12px 0 0 12px; }
 .flight-date-cell:nth-child(7n)::after { border-radius: 0 12px 12px 0; }
 .flight-date-cell button { position: relative; z-index: 1; width: 100%; min-height: 44px; border-radius: 12px; transition: transform 150ms ease, color 150ms ease; }
-.flight-date-cell button::before { position: absolute; z-index: -1; inset: 4px 0; border-radius: inherit; content: ''; transition: background 150ms ease; }
+.flight-date-cell button::before { position: absolute; z-index: -1; inset: 4px 2px; border-radius: inherit; content: ''; transition: background 150ms ease; }
+.flight-date-cell:where([data-from='false'][data-to='false']) button::before { background: var(--field); }
 .flight-date-cell button:focus-visible { outline-offset: -2px; }
 .flight-date-cell button:disabled { color: color-mix(in srgb, var(--muted) 78%, var(--surface)); }
+.flight-date-cell button:disabled::before { opacity: .55; }
 .flight-date-cell button:active:not(:disabled) { transform: scale(.98); }
 .flight-date-cell button[aria-pressed='true'] { color: var(--surface); }
 .flight-date-cell button[aria-pressed='true']::before { background: var(--brand); }
