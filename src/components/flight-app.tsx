@@ -135,15 +135,15 @@ export function FlightApp({ tickets, liveDepartureDate }: { tickets: Flight[]; l
           event.preventDefault();
           findAnotherFlight();
           window.scrollTo({ top: 0, behavior: 'instant' });
-        }} className="flex items-center gap-2.5 text-base font-semibold tracking-tight"><span className="brand-mark" aria-hidden="true"><span className="size-2 rounded-full bg-white"/></span>Чекбилет</a>
-        <span className="text-[11px] font-medium text-white/80 sm:text-xs">{modeLabel}</span>
+        }} className="flex items-center gap-2.5 text-base font-semibold"><span className="brand-mark" aria-hidden="true"><span className="size-2 rounded-full bg-white"/></span>Чекбилет</a>
+        <span className="text-xs text-white/80">{modeLabel}</span>
       </div>
     </header>
 
     <main className={`app-main mx-auto max-w-[960px] ${feedback ? 'app-main-feedback' : 'pb-6 sm:pb-8'}`}>
       {idle && <section className="pt-4 sm:pt-6" aria-labelledby="carousel-title">
         <div className="mb-1 flex items-center justify-between gap-3">
-          <h2 id="carousel-title" className="text-lg font-bold leading-tight tracking-tight sm:text-2xl">Что ищут другие 👀</h2>
+          <h2 id="carousel-title" className="text-xl font-semibold">Что ищут другие 👀</h2>
           <div className="hidden gap-2 sm:flex">
             <button type="button" aria-label="Предыдущие маршруты" onClick={() => moveCarousel(-1)} className="carousel-arrow"><ChevronLeft size={20}/></button>
             <button type="button" aria-label="Следующие маршруты" onClick={() => moveCarousel(1)} className="carousel-arrow"><ChevronRight size={20}/></button>
@@ -152,7 +152,7 @@ export function FlightApp({ tickets, liveDepartureDate }: { tickets: Flight[]; l
         <div ref={carouselRef} className="carousel-track -mx-1 flex snap-x snap-mandatory scroll-px-1 gap-2 overflow-x-auto p-1 sm:gap-3">
           {featured.map((ticket) => <button key={ticket.id} type="button" onClick={() => selectTicket(ticket)} className="carousel-card inline-flex min-h-11 shrink-0 snap-start items-center gap-1.5 whitespace-nowrap px-3.5 sm:min-h-12 sm:px-5">
             <span aria-hidden="true" className="text-base leading-none sm:text-xl">✈️</span>
-            <span className="text-[13px] font-bold sm:text-sm">{cityName(ticket.originCode)} — {cityName(ticket.destinationCode)}</span>
+            <span className="text-sm font-semibold">{cityName(ticket.originCode)} — {cityName(ticket.destinationCode)}</span>
           </button>)}
         </div>
       </section>}
@@ -161,10 +161,10 @@ export function FlightApp({ tickets, liveDepartureDate }: { tickets: Flight[]; l
         {state.status === 'success' && <div className="summary-card search-result-width state-enter grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 p-4 sm:px-6">
           <div className="break-words">
             <p className="text-xs font-medium text-[var(--muted)]">Результаты поиска</p>
-            <h1 id="search-title" tabIndex={-1} className="mt-1 text-lg font-semibold sm:text-xl">{cityName(form.originCode)} <ArrowRight className="inline size-4 text-[var(--brand)]"/> {cityName(form.destinationCode)}</h1>
+            <h1 id="search-title" tabIndex={-1} className="mt-1 text-xl font-semibold">{cityName(form.originCode)} <ArrowRight className="inline size-4 text-[var(--brand)]"/> {cityName(form.destinationCode)}</h1>
             <p className="mt-1 text-sm text-[var(--muted)]">{dateLabel(form.departureDate)}{form.returnDate && ` — ${dateLabel(form.returnDate)}`} · {passengerCount} {passengerWord} · {cabinName.toLowerCase()}</p>
           </div>
-          <button type="button" onClick={reset} className="action-control secondary-action whitespace-nowrap px-3">Изменить</button>
+          <button type="button" onClick={reset} className="action-control secondary-action whitespace-nowrap px-3 text-sm font-semibold">Изменить</button>
         </div>}
         {idle && <div className="search-card">
           <div className="mb-3 max-w-2xl sm:mb-5">
@@ -187,7 +187,7 @@ export function FlightApp({ tickets, liveDepartureDate }: { tickets: Flight[]; l
             </button>
             <div className="mt-3 sm:mt-5">
               {state.invalid && <p role="alert" className="mb-3 text-sm text-[#a03232]">Проверьте маршрут, даты и пассажиров.</p>}
-              <Button variant="highlight" size="lg" className="w-full text-base">{liveSearch ? 'Найти билеты' : 'Узнать прогноз'}</Button>
+              <Button variant="highlight" size="lg" className="w-full">{liveSearch ? 'Найти билеты' : 'Узнать прогноз'}</Button>
             </div>
           </form>
         </div>}
@@ -207,14 +207,14 @@ export function FlightApp({ tickets, liveDepartureDate }: { tickets: Flight[]; l
         <Counter label="Младенцы" detail="До 2 лет, без места" value={form.infants} min={0} max={liveSearch ? Math.min(form.adults, 9 - form.adults - form.children) : form.adults} onChange={(value) => set('infants', value)}/>
         <div className="border-t border-[var(--line)] py-4"><p className="mb-3 text-sm font-semibold">Класс обслуживания</p><div className="grid grid-cols-2 gap-2">{cabinClasses.map((value) => <button key={value} type="button" aria-pressed={form.cabinClass === value} onClick={() => set('cabinClass', value)} className="cabin-option flex items-center justify-between px-3 py-3 text-left text-sm font-medium">{liveSearch && value === 'comfort' ? 'Премиум-эконом' : classNames[value]}{form.cabinClass === value && <Check size={16}/>}</button>)}</div></div>
       </div>
-      <div className="border-t border-[var(--line)] p-4"><Button type="button" onClick={() => setPassengerOpen(false)} className="h-12 w-full text-base">Готово</Button></div>
+      <div className="border-t border-[var(--line)] p-4"><Button type="button" onClick={() => setPassengerOpen(false)} className="h-12 w-full">Готово</Button></div>
     </dialog>
-    <footer className="px-5 py-7 text-center text-xs leading-5 text-[var(--muted)]">{modeLabel}</footer>
+    <footer className="px-5 py-7 text-center text-xs text-[var(--muted)]">{modeLabel}</footer>
   </div>;
 }
 
 function Field({ label, children }: { label: string; children: React.ReactElement }) {
-  return <label className="block min-w-0"><span className="mb-2 block text-sm font-medium">{label}</span><div className="field-control">{children}</div></label>;
+  return <label className="block min-w-0"><span className="mb-px block text-xs font-medium text-[var(--muted)]">{label}</span><div className="field-control">{children}</div></label>;
 }
 
 function DateField({ label, value, onClick, placeholder = 'Выберите дату' }: {
@@ -226,7 +226,7 @@ function DateField({ label, value, onClick, placeholder = 'Выберите да
   return <button type="button" aria-haspopup="dialog" onClick={onClick} className="date-control flex min-h-14 min-w-0 items-center justify-between gap-1 py-2 pl-4 pr-2.5 text-left sm:pr-4">
     <span className="min-w-0">
       <span className="block text-xs font-medium text-[var(--muted)]">{label}</span>
-      <span className={`block truncate text-base font-medium max-[350px]:text-[15px] ${value ? '' : 'text-[var(--muted)]'}`}>
+      <span className={`block truncate text-base font-medium ${value ? '' : 'text-[var(--muted)]'}`}>
         {value ? dateFieldLabel(value) : placeholder}
       </span>
     </span>
