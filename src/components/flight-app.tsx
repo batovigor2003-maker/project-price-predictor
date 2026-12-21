@@ -1,9 +1,10 @@
 'use client';
 
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
-import { ArrowRight, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, Minus, Plus, X } from 'lucide-react';
+import { ArrowRight, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, Minus, Plus } from 'lucide-react';
 import { Button } from './ui/button';
 import { FlightDateCalendar, type DateFieldName, type FlightDates } from './flight-date-calendar';
+import { FlightSheetFooter, FlightSheetHeader } from './flight-sheet';
 import { cities, cityName, cabinClasses, type TicketInput } from '@/lib/demo-data';
 import type { Flight } from '@/lib/search-contract';
 import { TicketResults } from './ticket-results';
@@ -199,14 +200,9 @@ export function FlightApp({ tickets, liveDepartureDate }: { tickets: Flight[]; l
 
     {calendar && <FlightDateCalendar value={form} {...calendar} onConfirm={confirmDates} onClose={() => setCalendar(null)}/>}
 
-    <dialog ref={dialogRef} aria-labelledby="passenger-dialog-title" onClose={() => setPassengerOpen(false)} onCancel={(event) => { event.preventDefault(); setPassengerOpen(false); }} onClick={(event) => { if (event.target === event.currentTarget) setPassengerOpen(false); }} className="passenger-dialog w-[calc(100%-24px)] max-w-sm p-0">
-      <div className="flex shrink-0 items-center justify-between gap-2 px-4 pb-1 pt-3 sm:px-5">
-        <h2 id="passenger-dialog-title" className="text-lg font-semibold">Пассажиры и класс</h2>
-        <button type="button" aria-label="Закрыть" onClick={() => setPassengerOpen(false)} className="action-control grid size-11 shrink-0 place-items-center rounded-full bg-[var(--field)] text-[var(--muted)] hover:text-[var(--ink)]">
-          <X size={18} aria-hidden="true"/>
-        </button>
-      </div>
-      <div className="min-h-0 overflow-y-auto overscroll-contain px-4 pb-2 sm:px-5">
+    <dialog ref={dialogRef} aria-labelledby="passenger-dialog-title" onClose={() => setPassengerOpen(false)} onCancel={(event) => { event.preventDefault(); setPassengerOpen(false); }} onClick={(event) => { if (event.target === event.currentTarget) setPassengerOpen(false); }} className="flight-sheet passenger-dialog">
+      <FlightSheetHeader title="Пассажиры и класс" titleId="passenger-dialog-title" closeLabel="Закрыть" onClose={() => setPassengerOpen(false)}/>
+      <div className="min-h-0 overflow-y-auto overscroll-contain px-[var(--sheet-padding)] pb-2">
         <div className="grid gap-1">
           <Counter label="Взрослые" detail="От 12 лет" value={form.adults} min={1} max={liveSearch ? 9 - form.children - form.infants : 9} onChange={(value) => set('adults', value)}/>
           <Counter label="Дети" detail="От 2 до 11 лет" value={form.children} min={0} max={liveSearch ? 9 - form.adults - form.infants : 9} onChange={(value) => set('children', value)}/>
@@ -224,9 +220,7 @@ export function FlightApp({ tickets, liveDepartureDate }: { tickets: Flight[]; l
           </div>
         </div>
       </div>
-      <div className="passenger-dialog-footer shrink-0 px-4 pt-2 sm:px-5">
-        <Button type="button" onClick={() => setPassengerOpen(false)} className="h-11 w-full">Готово</Button>
-      </div>
+      <FlightSheetFooter onConfirm={() => setPassengerOpen(false)}/>
     </dialog>
     <footer className="px-5 py-7 text-center text-xs text-[var(--muted)]">{modeLabel}</footer>
   </div>;
