@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { findAirlines, formatPriceInput, isCalendarDate, moscowDate, parseRubles } from '../src/lib/price-check.ts';
+import { aviasalesSearchUrl, findAirlines, formatPriceInput, isCalendarDate, moscowDate, parseRubles } from '../src/lib/price-check.ts';
 
 test('price checks accept ruble amounts copied with Russian thousands and decimal separators', () => {
   assert.equal(parseRubles('9 500,50'), 9500.5);
@@ -35,4 +35,11 @@ test('price input groups thousands, preserves decimals and rejects invalid text'
   assert.equal(formatPriceInput('13500.'), '13 500,');
   assert.equal(formatPriceInput(''), '');
   assert.equal(formatPriceInput('-13500'), null);
+});
+
+test('Aviasales search links keep both airports and one adult, including a return in January', () => {
+  const outbound = { originCode: 'SVO', destinationCode: 'SVX', departureDate: '2026-12-28', returnDate: null };
+  assert.equal(aviasalesSearchUrl(outbound), 'https://www.aviasales.ru/search/SVO2812SVX1');
+  assert.equal(aviasalesSearchUrl({ ...outbound, returnDate: '2027-01-04' }),
+    'https://www.aviasales.ru/search/SVO2812SVX04011');
 });

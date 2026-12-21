@@ -58,7 +58,20 @@ export type PriceCheckRequest = {
   price: string;
 };
 
-export type PriceCheckResult = { forecast: AirHintForecast | null };
+export function aviasalesSearchUrl({ originCode, destinationCode, departureDate, returnDate }: Pick<
+  PriceCheckRequest, 'originCode' | 'destinationCode' | 'departureDate' | 'returnDate'
+>) {
+  const dayMonth = (date: string) => date.slice(8, 10) + date.slice(5, 7);
+  const search = originCode + dayMonth(departureDate) + destinationCode + (returnDate ? dayMonth(returnDate) : '') + '1';
+  return 'https://www.aviasales.ru/search/' + search;
+}
+
+export type HistoricalPriceRange = { min: number; max: number };
+
+export type PriceCheckResult = {
+  forecast: AirHintForecast | null;
+  historicalRange?: HistoricalPriceRange;
+};
 
 export function formatPriceInput(value: string) {
   const cleaned = value.trim().replace(/₽$/, '').replace(/[ \u00a0\u202f]/g, '').replace('.', ',');

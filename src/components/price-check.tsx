@@ -1,25 +1,23 @@
 'use client';
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ArrowRight } from 'lucide-react';
+import { LoaderCircle } from 'lucide-react';
 import { cityName } from '@/lib/demo-data';
 import type { StoryRoute } from '@/lib/home-stories';
-import { flightDateLabel } from '@/lib/flight-date-label';
-import { airlines, findAirlines, moscowDate, parseRubles, type PriceCheckRequest, type PriceCheckResult } from '@/lib/price-check';
+import { findAirlines, moscowDate, parseRubles, type PriceCheckRequest, type PriceCheckResult } from '@/lib/price-check';
+import { readPriceCheckDraft, readSavedPriceCheck, savePriceCheck, savePriceCheckDraft } from '@/lib/price-check-session';
 import { localAirportOptions, type AirportOption } from '@/lib/airport-options';
 import { AirlineLogo } from './airline-logo';
 import { AirportField } from './airport-field';
 import { FlightDateCalendar, type DateFieldName, type FlightDates } from './flight-date-calendar';
 import { FlightDateField } from './flight-date-field';
 import { FeaturedRoutes } from './featured-routes';
+import { PriceCheckResults } from './price-check-results';
 import { PriceInput } from './price-input';
 import { SuggestionField } from './suggestion-field';
 import { HomeStories } from './home-stories';
 import { Button } from './ui/button';
-
-const rubles = new Intl.NumberFormat('ru-RU', {
-  style: 'currency', currency: 'RUB', minimumFractionDigits: 0, maximumFractionDigits: 2,
-});
+import { useKeyboardScrollRestore } from './use-keyboard-scroll-restore';
 
 const fieldClass = 'date-control relative grid min-h-14 min-w-0 content-center py-2 pl-4 pr-9 text-left';
 type CheckField = 'origin' | 'destination' | 'departure' | 'return' | 'airline' | 'price';
@@ -33,10 +31,12 @@ export function PriceCheck({ featured, defaultDepartureDate }: {
   const [origin, setOrigin] = useState<AirportOption | null>(null);
   const [destination, setDestination] = useState<AirportOption | null>(null);
   const [dates, setDates] = useState<FlightDates>({ departureDate: defaultDepartureDate, returnDate: null });
-  const [routePrefill, setRoutePrefill] = useState({ origin: '', destination: '', revision: 0 });
+  const [queries, setQueries] = useState({ origin: '', destination: '', airline: '' });
+  const [restored, setRestored] = useState(false);
   const [selectedAirline, setSelectedAirline] = useState<{ code: string; label: string } | null>(null);
   const airline = selectedAirline?.code ?? '';
   const [price, setPrice] = useState('');
+  const amount = parseRubles(price);
   const [calendar, setCalendar] = useState<{ field: DateFieldName; trigger: HTMLButtonElement } | null>(null);
   const [result, setResult] = useState<PriceCheckResult | null>(null);
   const [notice, setNotice] = useState<{ text: string } | null>(null);
@@ -46,9 +46,33 @@ export function PriceCheck({ featured, defaultDepartureDate }: {
   const searchHeading = useRef<HTMLHeadingElement>(null);
   const resultHeading = useRef<HTMLHeadingElement>(null);
   const priceInput = useRef<HTMLInputElement>(null);
-  const focusPrice = useRef(false);
+  const formRef = useRef<HTMLFormElement>(null);
+  const returnToForm = useRef(false);
 
+  useKeyboardScrollRestore(formRef, !result);
   useEffect(() => () => request.current?.abort(), []);
+  useEffect(() => {
+    const savedResult = readSavedPriceCheck();
+    const savedDraft = savedResult ? null : readPriceCheckDraft();
+    const saved = savedResult ?? savedDraft;
+    if (saved) {
+      setOrigin(saved.origin);
+      setDestination(saved.destination);
+      setSelectedAirline(saved.airline);
+      setDates(saved.dates);
+      setPrice(saved.price);
+    }
+    if (savedResult) setResult(savedResult.result);
+    if (savedDraft) setQueries(savedDraft.queries);
+    setRestored(true);
+  }, []);
+  useEffect(() => {
+    if (!restored || result) return;
+    const hasDraft = origin || destination || selectedAirline || price ||
+      queries.origin || queries.destination || queries.airline ||
+      dates.departureDate !== defaultDepartureDate || dates.returnDate;
+    savePriceCheckDraft(hasDraft ? { origin, destination, airline: selectedAirline, dates, price, queries } : null);
+  }, [restored, result, origin, destination, selectedAirline, price, queries, dates, defaultDepartureDate]);
   useEffect(() => {
     if (!notice) return;
     const timeout = window.setTimeout(() => setNotice(null), 1800);
@@ -56,12 +80,19 @@ export function PriceCheck({ featured, defaultDepartureDate }: {
   }, [notice]);
   useEffect(() => {
     if (result) resultHeading.current?.focus();
-    else if (focusPrice.current) {
-      focusPrice.current = false;
-      priceInput.current?.focus();
-      priceInput.current?.select();
+    else if (returnToForm.current) {
+      returnToForm.current = false;
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      searchHeading.current?.focus({ preventScroll: true });
     }
   }, [result]);
+
+  function openForm(clearPrice: boolean) {
+    savePriceCheck(null);
+    returnToForm.current = true;
+    if (clearPrice) setPrice('');
+    setResult(null);
+  }
 
   function clearInvalid(field: CheckField) {
     setInvalid((previous) => previous[field] ? { ...previous, [field]: undefined } : previous);
@@ -74,10 +105,10 @@ export function PriceCheck({ featured, defaultDepartureDate }: {
 
     setOrigin(originAirport);
     setDestination(destinationAirport);
-    setRoutePrefill((previous) => ({
+    setQueries((previous) => ({
+      ...previous,
       origin: originAirport ? '' : cityName(originCode),
       destination: destinationAirport ? '' : cityName(destinationCode),
-      revision: previous.revision + 1,
     }));
     setNotice(null);
     clearInvalid('origin');
@@ -103,7 +134,7 @@ export function PriceCheck({ featured, defaultDepartureDate }: {
     if (!dates.departureDate || dates.departureDate < moscowDate()) nextInvalid.departure = 'Выберите дату вылета.';
     if (dates.returnDate && dates.returnDate < dates.departureDate) nextInvalid.return = 'Проверьте обратную дату.';
     if (!airline) nextInvalid.airline = 'Выберите авиакомпанию.';
-    if (parseRubles(price) === null) nextInvalid.price = 'Введите цену больше нуля.';
+    if (amount === null) nextInvalid.price = 'Введите цену больше нуля.';
 
     setInvalid(nextInvalid);
     const messages = [...new Set(Object.values(nextInvalid))];
@@ -111,6 +142,8 @@ export function PriceCheck({ featured, defaultDepartureDate }: {
       setNotice({ text: messages.length === 1 ? messages[0] : 'Проверьте выделенные поля.' });
       return;
     }
+
+    if (!origin || !destination || !selectedAirline) return;
 
     const controller = new AbortController();
     request.current = controller;
@@ -127,7 +160,10 @@ export function PriceCheck({ featured, defaultDepartureDate }: {
       if (response.status === 400) {
         setNotice({ text: 'Проверьте аэропорты, даты и цену билета.' });
       } else if (response.ok) {
-        setResult(await response.json() as PriceCheckResult);
+        const checked = await response.json() as PriceCheckResult;
+        if (controller.signal.aborted) return;
+        savePriceCheck({ origin, destination, airline: selectedAirline, dates, price, result: checked });
+        setResult(checked);
       } else {
         setNotice({ text: 'Не удалось получить прогноз. Попробуйте ещё раз.' });
       }
@@ -141,63 +177,51 @@ export function PriceCheck({ featured, defaultDepartureDate }: {
     }
   }
 
-  return <div className="app-shell">
+  return <div className={result ? 'app-shell app-shell-results price-check-results-shell' : 'app-shell'}>
     <header className="app-header">
       <div className="app-header-content mx-auto flex max-w-6xl items-center gap-3">
-        <a href="/" className="flex items-center gap-2.5 text-base font-semibold">
-          <span className="brand-mark" aria-hidden="true"><span className="size-2 rounded-full bg-white"/></span>
-          Чекбилет
+        <a href="/" onClick={(event) => {
+          if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) savePriceCheck(null);
+        }} className="text-base font-semibold">
+          ЧЕКБИЛЕТ
         </a>
       </div>
     </header>
     <main className="app-main mx-auto max-w-[960px] pb-6 sm:pb-8">
       {!result && <HomeStories iconsOnly onRoute={selectFeaturedRoute} routeActionLabel="Проверить цену"/>}
       <section id="search" className="scroll-mt-4 pt-3 sm:pt-5" aria-labelledby="search-title">
-        <div className="search-card">
-          {result && origin && destination ? <>
-            <h1 id="search-title" ref={resultHeading} tabIndex={-1} className="search-heading flex flex-wrap items-center gap-2">
-              <span>{origin.label} <span className="whitespace-nowrap text-base font-medium text-[var(--muted)]">({origin.code})</span></span>
-              <ArrowRight size={18} aria-hidden="true"/>
-              <span>{destination.label} <span className="whitespace-nowrap text-base font-medium text-[var(--muted)]">({destination.code})</span></span>
-            </h1>
-            <p className="mt-1 text-sm text-[var(--muted)]">
-              {airlines.find(({ code }) => code === airline)?.name} ({airline})
-              {' · '}{flightDateLabel(dates.departureDate)}{dates.returnDate && ` — ${flightDateLabel(dates.returnDate)}`}
-            </p>
-            <div className="mt-5 rounded-xl bg-[var(--field)] p-4">
-              <p className="text-sm text-[var(--muted)]">Цена, которую вы нашли</p>
-              <p className="mt-1 text-2xl font-semibold">{rubles.format(parseRubles(price) ?? 0)}</p>
-              {result.forecast ? <div className="mt-3">
-                <p className={`ticket-forecast ticket-forecast-${result.forecast.suggestion === 'Buy' ? 'stable' : 'down'}`}>
-                  {result.forecast.suggestion === 'Buy' ? 'Купить сейчас' : 'Подождать'}
-                </p>
-                <p className="mt-2 text-sm text-[var(--muted)]">
-                  Вероятность снижения цены до вылета — {result.forecast.dropProbability}%
-                </p>
-              </div> : <p className="mt-3 text-sm">Для этого билета пока нет прогноза.</p>}
-            </div>
-            <Button type="button" variant="highlight" size="lg" className="mt-4 w-full" onClick={() => {
-              focusPrice.current = true;
-              setResult(null);
-            }}>Проверить другую цену</Button>
-          </> : <>
+        {result && origin && destination && selectedAirline && amount !== null ? <PriceCheckResults
+          origin={origin}
+          destination={destination}
+          dates={dates}
+          airline={{ code: selectedAirline.code, name: selectedAirline.label }}
+          amount={amount}
+          result={result}
+          headingRef={resultHeading}
+          onEdit={() => openForm(false)}
+          onCheckAnother={() => openForm(true)}
+        /> : <div className="search-card search-card-price-check">
             <div className="mb-3 max-w-2xl sm:mb-5">
               <h1 id="search-title" ref={searchHeading} tabIndex={-1} className="search-heading">Покупать сейчас или подождать?</h1>
             </div>
-            <form onSubmit={submit} aria-labelledby="search-title" aria-describedby="price-check-scope">
+            <form ref={formRef} onSubmit={submit} aria-labelledby="search-title" aria-describedby="price-check-scope">
               <span id="price-check-scope" className="sr-only">
                 Проверка прямого билета одного взрослого в экономе. Для билета туда-обратно укажите полную цену перелётов одной авиакомпанией между теми же аэропортами.
               </span>
               <fieldset disabled={pending} className="grid min-w-0 gap-3 sm:grid-cols-2 sm:gap-4">
                 <div className="route-fields route-fields-live sm:col-span-2">
-                  <AirportField key={`origin-${routePrefill.revision}`} initialText={routePrefill.origin} label="Откуда" selection={origin} invalid={Boolean(invalid.origin)} onSelect={(option) => {
+                  <AirportField label="Откуда" selection={origin} invalid={Boolean(invalid.origin)}
+                    draftInput={{ value: queries.origin, onChange: (value) => setQueries((previous) => ({ ...previous, origin: value })) }}
+                    onSelect={(option) => {
                     setOrigin(option);
                     if (option && option.code !== destination?.code) {
                       clearInvalid('origin');
                       if (destination) clearInvalid('destination');
                     }
                   }} concreteOnly/>
-                  <AirportField key={`destination-${routePrefill.revision}`} initialText={routePrefill.destination} label="Куда" selection={destination} invalid={Boolean(invalid.destination)} onSelect={(option) => {
+                  <AirportField label="Куда" selection={destination} invalid={Boolean(invalid.destination)}
+                    draftInput={{ value: queries.destination, onChange: (value) => setQueries((previous) => ({ ...previous, destination: value })) }}
+                    onSelect={(option) => {
                     setDestination(option);
                     if (option && option.code !== origin?.code) {
                       clearInvalid('destination');
@@ -217,19 +241,21 @@ export function PriceCheck({ featured, defaultDepartureDate }: {
                     label="Авиакомпания"
                     placeholder="Название или код"
                     selection={selectedAirline}
+                    draftInput={{ value: queries.airline, onChange: (value) => setQueries((previous) => ({ ...previous, airline: value })) }}
                     invalid={Boolean(invalid.airline)}
                     onSelect={(option) => {
                       setSelectedAirline(option);
                       if (option) clearInvalid('airline');
                     }}
                     findOptions={findAirlines}
+                    keepListWithinPage
                     noMatches="Авиакомпании не найдены"
                     renderOption={(option) => <span className="flex items-center gap-2">
                       <AirlineLogo code={option.code}/>
                       <span>{option.label} <span className="text-[var(--muted)]">({option.code})</span></span>
                     </span>}
                   />
-                  <label className={fieldClass} data-field-invalid={Boolean(invalid.price) || undefined}>
+                  <label className={fieldClass + ' price-check-price-field'} data-field-invalid={Boolean(invalid.price) || undefined}>
                     <span className={labelClass}>{dates.returnDate ? 'Полная цена туда-обратно' : 'Цена найденного билета'}</span>
                     <PriceInput inputRef={priceInput} value={price} invalid={Boolean(invalid.price)} onChange={(next) => {
                       setPrice(next);
@@ -239,13 +265,13 @@ export function PriceCheck({ featured, defaultDepartureDate }: {
                 </div>
               </fieldset>
               <div className="mt-3 sm:mt-5">
-                <Button type="submit" variant="highlight" size="lg" disabled={pending} className="w-full">
+                <Button type="submit" variant="highlight" size="lg" disabled={pending} aria-busy={pending} className="w-full gap-2 disabled:opacity-80">
+                  {pending && <LoaderCircle size={18} className="animate-spin" aria-hidden="true"/>}
                   {pending ? 'Проверяем цену…' : 'Проверить цену'}
                 </Button>
               </div>
             </form>
-          </>}
-        </div>
+        </div>}
       </section>
       {!result && <FeaturedRoutes routes={featured} onSelect={selectFeaturedRoute}/>}
       {calendar && <FlightDateCalendar value={dates} {...calendar} onConfirm={(next) => {

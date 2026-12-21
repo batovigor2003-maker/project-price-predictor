@@ -1,5 +1,5 @@
 import { ArrowDownRight, ArrowRight, ArrowUpRight, Info } from 'lucide-react';
-import { AirlineLogo } from './airline-logo';
+import { FlightResultCard, FlightResultLeg } from './flight-result-card';
 import type { AirHintForecast, FlightLeg, FlightSource, ResultTicket, TicketForecast } from '@/lib/search-contract';
 
 const ticketCountFormat = new Intl.NumberFormat('ru-RU');
@@ -46,24 +46,22 @@ function TicketCard({ ticket, forecast, advice, live }: { ticket: ResultTicket; 
     style: 'currency', currency, minimumFractionDigits: 0,
   }).format(amount);
 
-  return <article aria-label={ticket.outbound.airline.name ?? 'Вариант перелёта'} className="result-card state-enter">
-    <div className="ticket-heading">
-      <p className="ticket-price">{price}</p>
-      {live
-        ? approximate && <p className="ticket-note">Ориентировочная цена</p>
-        : forecast ? <ForecastSummary forecast={forecast}/> : <p className="ticket-note">Прогноз пока недоступен</p>}
-    </div>
-    {advice && <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+  const priceNote = live
+    ? approximate && <p className="ticket-note">Ориентировочная цена</p>
+    : forecast ? <ForecastSummary forecast={forecast}/> : <p className="ticket-note">Прогноз пока недоступен</p>;
+
+  return <FlightResultCard
+    label={ticket.outbound.airline.name ?? 'Вариант перелёта'} price={price} priceNote={priceNote}
+    extra={advice && <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
       <span className={`ticket-forecast ticket-forecast-${advice.suggestion === 'Wait' ? 'down' : 'stable'}`}>
         {advice.suggestion === 'Wait' ? 'Подождать' : 'Купить сейчас'}
       </span>
       <p className="text-xs text-[var(--muted)]">Вероятность снижения цены до вылета · {advice.dropProbability}%</p>
     </div>}
-    <div className="ticket-legs">
-      <Itinerary leg={ticket.outbound} showFlightNumber={live} label={ticket.inbound ? 'Туда' : undefined}/>
-      {ticket.inbound && <Itinerary leg={ticket.inbound} showFlightNumber={live} label="Обратно"/>}
-    </div>
-  </article>;
+  >
+    <Itinerary leg={ticket.outbound} showFlightNumber={live} label={ticket.inbound ? 'Туда' : undefined}/>
+    {ticket.inbound && <Itinerary leg={ticket.inbound} showFlightNumber={live} label="Обратно"/>}
+  </FlightResultCard>;
 }
 
 function ForecastSummary({ forecast }: { forecast: TicketForecast }) {
@@ -87,15 +85,13 @@ function Itinerary({ leg, showFlightNumber, label }: { leg: FlightLeg; showFligh
     : `${leg.stops} пересадок`;
   const dayOffset = leg.arrivalDayOffset > 0 ? `+${leg.arrivalDayOffset}` : leg.arrivalDayOffset;
 
-  return <div className="ticket-itinerary">
-    {label && <p className="ticket-leg-label">{label}</p>}
-    <p>{leg.departureAirport} → {leg.arrivalAirport}</p>
-    {showFlightNumber && leg.flightNumber && <p className="ticket-flight-number">{leg.flightNumber}</p>}
-    <p className="ticket-time">{leg.departureTime} – {leg.arrivalTime}{dayOffset !== 0 && <sup className="ticket-day-offset">{dayOffset}</sup>}</p>
-    <p className="ticket-flight-details">{duration && `${duration} · `}{stopsLabel}</p>
-    <div className="ticket-airline">
-      <span className="ticket-airline-name" title={airlineName}>{airlineName}</span>
-      <AirlineLogo code={code}/>
-    </div>
-  </div>;
+  return <FlightResultLeg
+    label={label}
+    origin={leg.departureAirport}
+    destination={leg.arrivalAirport}
+    flightNumber={showFlightNumber ? leg.flightNumber : null}
+    time={<>{leg.departureTime} – {leg.arrivalTime}{dayOffset !== 0 && <sup className="ticket-day-offset">{dayOffset}</sup>}</>}
+    details={duration ? `${duration} · ${stopsLabel}` : stopsLabel}
+    airline={{ code, name: airlineName }}
+  />;
 }

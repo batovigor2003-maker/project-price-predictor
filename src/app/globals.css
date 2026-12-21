@@ -40,7 +40,6 @@ button { -webkit-tap-highlight-color: transparent; }
 button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--brand); outline-offset: 3px; }
 .app-shell { --header-content-height: 4rem; min-height: 100vh; background: var(--page); color: var(--ink); }
 .app-header { background: var(--brand); color: white; }
-.brand-mark { display: grid; width: 32px; height: 32px; place-items: center; border-radius: 10px; background: var(--navy); color: white; }
 .search-card { background: white; border-radius: var(--radius-card); box-shadow: var(--shadow-card); }
 .search-card { padding: 20px 20px 16px; }
 .field-control { position: relative; }
@@ -67,7 +66,7 @@ button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible
   z-index: 20;
   top: calc(100% + 4px);
   inset-inline: -1px;
-  max-height: min(285px, 42vh);
+  max-height: min(285px, 42vh, var(--available-options-space, 285px));
   overflow-y: auto;
   overscroll-behavior: contain;
   border: 1px solid var(--line);
@@ -342,7 +341,7 @@ html:has(.story-dialog[open]) { overflow: hidden; overscroll-behavior: none; }
 .ticket-flight-details { white-space: nowrap; }
 .ticket-airline {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: flex-end;
   gap: 4px;
 }
@@ -560,9 +559,14 @@ html:has(.story-dialog[open]) { overflow: hidden; overscroll-behavior: none; }
 .price-airline-field input { height: 24px; }
 .price-airline-field .airport-options { min-width: min(260px, calc(100vw - 64px)); }
 .price-airline-field .airport-options .ticket-airline-logo { flex: 0 0 22px; }
+.price-check-price-field input:focus { outline: none; }
+.price-check-price-field:focus-within:not([data-field-invalid]) { background: #e8ecf4; }
+@media (forced-colors: active) {
+  .price-check-price-field:focus-within { outline: 2px solid Highlight; }
+}
 
 .story-list-icons {
-  --story-size: 84px;
+  --story-size: 92px;
   display: flex;
   gap: 12px;
   overflow-x: auto;
@@ -582,10 +586,37 @@ html:has(.story-dialog[open]) { overflow: hidden; overscroll-behavior: none; }
   background: #e8ebf0;
 }
 @media (max-width: 639px) {
-  .story-list-icons { --story-size: 72px; gap: 10px; padding-top: 9px; }
+  .search-card-price-check { padding-bottom: 12px; }
+  .story-list-icons {
+    --story-size: clamp(78px, calc((100vw - 48px) / 4), 80px);
+    --story-inset-left: max(16px, env(safe-area-inset-left));
+    --story-inset-right: max(16px, env(safe-area-inset-right));
+    gap: 8px;
+    margin-left: calc(-1 * var(--story-inset-left));
+    margin-right: calc(-1 * var(--story-inset-right));
+    padding-top: 9px;
+    padding-left: calc(var(--story-inset-left) + 4px);
+    padding-right: calc(var(--story-inset-right) + 4px);
+    scroll-padding-inline: calc(var(--story-inset-left) + 4px) calc(var(--story-inset-right) + 4px);
+  }
 }
 
 .airport-options [role='option'] { align-content: center; }
+.route-fields-live { --route-inner-radius: calc(var(--radius-field) - 1px); }
+.route-fields-live > .airport-field:first-child {
+  border-radius: var(--route-inner-radius) var(--route-inner-radius) 0 0;
+}
+.route-fields-live > .airport-field:last-child {
+  border-radius: 0 0 var(--route-inner-radius) var(--route-inner-radius);
+}
+@media (min-width: 640px) {
+  .route-fields-live > .airport-field:first-child {
+    border-radius: var(--route-inner-radius) 0 0 var(--route-inner-radius);
+  }
+  .route-fields-live > .airport-field:last-child {
+    border-radius: 0 var(--route-inner-radius) var(--route-inner-radius) 0;
+  }
+}
 [data-field-invalid='true'] {
   background: #fff3f3;
   box-shadow: inset 0 0 0 1px #b33a3a;
@@ -594,7 +625,7 @@ html:has(.story-dialog[open]) { overflow: hidden; overscroll-behavior: none; }
   position: fixed;
   z-index: 50;
   inset-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right));
-  bottom: max(20px, calc(env(safe-area-inset-bottom) + 10px));
+  top: max(14px, calc(env(safe-area-inset-top) + 10px));
   width: fit-content;
   max-width: min(420px, calc(100vw - 32px));
   margin-inline: auto;
@@ -605,4 +636,84 @@ html:has(.story-dialog[open]) { overflow: hidden; overscroll-behavior: none; }
   font-size: .875rem;
   font-weight: 500;
   box-shadow: 0 6px 20px rgb(23 32 51 / .2);
+}
+
+.ticket-itinerary-simple { align-items: center; }
+
+.price-forecast-card { padding: 16px; }
+@media (max-width: 639px) {
+  .price-check-results-shell #search { padding-top: 0; }
+  .price-check-result-viewport {
+    --app-header-height: calc(var(--header-content-height) + env(safe-area-inset-top));
+    min-height: calc(100dvh - var(--app-header-height));
+    padding-top: 12px;
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+  }
+}
+.price-forecast-gauge {
+  position: relative;
+  display: grid;
+  align-items: end;
+  justify-items: center;
+  padding-bottom: 4px;
+  aspect-ratio: 100 / 55;
+}
+.price-forecast-gauge-arc {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+}
+.price-history {
+  --history-marker: clamp(6px, var(--history-position), calc(100% - 6px));
+  margin-top: 12px;
+}
+.price-history-value {
+  position: relative;
+  left: var(--history-position);
+  width: max-content;
+  max-width: 100%;
+  margin-bottom: 11px;
+  transform: translateX(calc(-1 * var(--history-position)));
+  overflow-wrap: anywhere;
+}
+.price-history-track {
+  position: relative;
+  height: 7px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #41a771, #ebcd77 50%, #db8a95);
+}
+.price-history-track::before {
+  content: '';
+  position: absolute;
+  left: var(--history-marker);
+  bottom: 8px;
+  width: 1px;
+  height: 8px;
+  background: var(--ink);
+  transform: translateX(-50%);
+}
+.price-history-marker {
+  position: absolute;
+  top: 50%;
+  left: var(--history-marker);
+  width: 13px;
+  height: 13px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: var(--ink);
+  transform: translate(-50%, -50%);
+}
+
+.airport-field .suggestion-input-rendered {
+  color: transparent;
+  caret-color: var(--ink);
+}
+.airport-field .suggestion-input-rendered::selection { color: transparent; }
+.suggestion-selected-text {
+  @apply pointer-events-none absolute inset-0 flex items-center gap-1 text-base font-medium;
+  color: var(--ink);
+}
+@media (forced-colors: active) {
+  .airport-field .suggestion-input-rendered { color: FieldText; }
+  .suggestion-selected-text { display: none; }
 }
