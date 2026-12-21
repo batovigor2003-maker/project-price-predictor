@@ -5,16 +5,16 @@ import { ArrowRight, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight
 import { Button } from './ui/button';
 import { FlightDateCalendar, type DateFieldName, type FlightDates } from './flight-date-calendar';
 import { FlightSheetFooter, FlightSheetHeader } from './flight-sheet';
+import { HomeStories } from './home-stories';
 import { cities, cityName, cabinClasses, type TicketInput } from '@/lib/demo-data';
+import { flightDateLabel } from '@/lib/flight-date-label';
+import type { StoryRoute } from '@/lib/home-stories';
 import type { Flight } from '@/lib/search-contract';
 import { TicketResults } from './ticket-results';
 import { StateActions, StateScreen } from './search-states';
 import { useFlightSearch } from './use-flight-search';
 
 const classNames: Record<string, string> = { economy: 'Эконом', comfort: 'Комфорт', business: 'Бизнес', first: 'Первый класс' };
-const dateLabel = (value: string) => new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short' }).format(new Date(value + 'T12:00:00'));
-const weekdayFormat = new Intl.DateTimeFormat('ru-RU', { weekday: 'short' });
-const dateFieldLabel = (value: string) => `${dateLabel(value).replace(/\.$/, '')}, ${weekdayFormat.format(new Date(value + 'T12:00:00'))}`;
 const fromTicket = (ticket: Flight): TicketInput => ({ originCode: ticket.originCode, destinationCode: ticket.destinationCode, departureDate: ticket.departureDate, returnDate: ticket.returnDate, adults: ticket.adults, children: ticket.children, infants: ticket.infants, cabinClass: ticket.cabinClass });
 
 export function FlightApp({ tickets, liveDepartureDate }: { tickets: Flight[]; liveDepartureDate: string | null }) {
@@ -94,6 +94,13 @@ export function FlightApp({ tickets, liveDepartureDate }: { tickets: Flight[]; l
     void submit(input);
   }
 
+  function selectStoryRoute(route: StoryRoute) {
+    setForm((previous) => ({ ...previous, ...route }));
+    if (state.status === 'idle' && state.invalid) reset();
+    document.getElementById('search-title')?.focus({ preventScroll: true });
+    document.getElementById('search')?.scrollIntoView({ behavior: 'instant' });
+  }
+
   const findAnotherAction = { label: 'Найти другой рейс', onClick: findAnotherFlight };
 
   function searchFeedback() {
@@ -142,28 +149,14 @@ export function FlightApp({ tickets, liveDepartureDate }: { tickets: Flight[]; l
     </header>
 
     <main className={`app-main mx-auto max-w-[960px] ${feedback ? 'app-main-feedback' : 'pb-6 sm:pb-8'}`}>
-      {idle && <section className="pt-4 sm:pt-6" aria-labelledby="carousel-title">
-        <div className="mb-1 flex items-center justify-between gap-3">
-          <h2 id="carousel-title" className="text-xl font-semibold">Что ищут другие 👀</h2>
-          <div className="hidden gap-2 sm:flex">
-            <button type="button" aria-label="Предыдущие маршруты" onClick={() => moveCarousel(-1)} className="carousel-arrow"><ChevronLeft size={20}/></button>
-            <button type="button" aria-label="Следующие маршруты" onClick={() => moveCarousel(1)} className="carousel-arrow"><ChevronRight size={20}/></button>
-          </div>
-        </div>
-        <div ref={carouselRef} className="carousel-track -mx-1 flex snap-x snap-mandatory scroll-px-1 gap-2 overflow-x-auto p-1 sm:gap-3">
-          {featured.map((ticket) => <button key={ticket.id} type="button" onClick={() => selectTicket(ticket)} className="carousel-card inline-flex min-h-11 shrink-0 snap-start items-center gap-1.5 whitespace-nowrap px-3.5 sm:min-h-12 sm:px-5">
-            <span aria-hidden="true" className="text-base leading-none sm:text-xl">✈️</span>
-            <span className="text-sm font-semibold">{cityName(ticket.originCode)} — {cityName(ticket.destinationCode)}</span>
-          </button>)}
-        </div>
-      </section>}
+      {idle && <HomeStories onRoute={selectStoryRoute}/>}
 
       <section id="search" className={feedback ? undefined : 'scroll-mt-4 pt-3 sm:pt-5'} aria-labelledby="search-title">
         {state.status === 'success' && <div className="summary-card search-result-width state-enter grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 p-4 sm:px-6">
           <div className="break-words">
             <p className="text-xs font-medium text-[var(--muted)]">Результаты поиска</p>
             <h1 id="search-title" tabIndex={-1} className="mt-1 text-xl font-semibold">{cityName(form.originCode)} <ArrowRight className="inline size-4 text-[var(--brand)]"/> {cityName(form.destinationCode)}</h1>
-            <p className="mt-1 text-sm text-[var(--muted)]">{dateLabel(form.departureDate)}{form.returnDate && ` — ${dateLabel(form.returnDate)}`} · {passengerCount} {passengerWord} · {cabinName.toLowerCase()}</p>
+            <p className="mt-1 text-sm text-[var(--muted)]">{flightDateLabel(form.departureDate)}{form.returnDate && ` — ${flightDateLabel(form.returnDate)}`} · {passengerCount} {passengerWord} · {cabinName.toLowerCase()}</p>
           </div>
           <button type="button" onClick={reset} className="action-control secondary-action whitespace-nowrap px-3 text-sm font-semibold">Изменить</button>
         </div>}
@@ -194,6 +187,22 @@ export function FlightApp({ tickets, liveDepartureDate }: { tickets: Flight[]; l
         </div>}
         {searchFeedback()}
       </section>
+
+      {idle && <section className="pt-4 sm:pt-6" aria-labelledby="carousel-title">
+        <div className="mb-1 flex items-center justify-between gap-3">
+          <h2 id="carousel-title" className="text-xl font-semibold">Что ищут другие 👀</h2>
+          <div className="hidden gap-2 sm:flex">
+            <button type="button" aria-label="Предыдущие маршруты" onClick={() => moveCarousel(-1)} className="carousel-arrow"><ChevronLeft size={20}/></button>
+            <button type="button" aria-label="Следующие маршруты" onClick={() => moveCarousel(1)} className="carousel-arrow"><ChevronRight size={20}/></button>
+          </div>
+        </div>
+        <div ref={carouselRef} className="carousel-track -mx-1 flex snap-x snap-mandatory scroll-px-1 gap-2 overflow-x-auto p-1 sm:gap-3">
+          {featured.map((ticket) => <button key={ticket.id} type="button" onClick={() => selectTicket(ticket)} className="carousel-card inline-flex min-h-11 shrink-0 snap-start items-center gap-1.5 whitespace-nowrap px-3.5 sm:min-h-12 sm:px-5">
+            <span aria-hidden="true" className="text-base leading-none sm:text-xl">✈️</span>
+            <span className="text-sm font-semibold">{cityName(ticket.originCode)} — {cityName(ticket.destinationCode)}</span>
+          </button>)}
+        </div>
+      </section>}
 
       {state.status === 'success' && <TicketResults tickets={state.flights} forecasts={state.forecasts} source={state.source}/>}
     </main>
@@ -240,7 +249,7 @@ function DateField({ label, value, onClick, placeholder = 'Выберите да
     <span className="min-w-0">
       <span className="block text-xs font-medium text-[var(--muted)]">{label}</span>
       <span className={`block truncate text-base font-medium ${value ? '' : 'text-[var(--muted)]'}`}>
-        {value ? dateFieldLabel(value) : placeholder}
+        {value ? flightDateLabel(value, true) : placeholder}
       </span>
     </span>
     <CalendarDays size={16} className={`shrink-0 text-[var(--muted)] ${value ? 'max-[350px]:hidden' : 'hidden sm:block'}`} aria-hidden="true"/>

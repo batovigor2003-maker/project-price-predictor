@@ -97,6 +97,103 @@ button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible
 .carousel-card:hover { background: var(--surface); }
 .carousel-card:focus-visible { outline-offset: -2px; }
 .carousel-card:active { transform: scale(.985); }
+
+.story-list {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(8px, 2.5vw, 14px);
+  padding: clamp(14px, 2vw, 22px) 0 4px;
+}
+.story-trigger {
+  display: grid;
+  min-width: 0;
+  justify-items: center;
+  gap: 6px;
+  padding: 3px 0;
+  border-radius: 12px;
+  font-size: .75rem;
+  font-weight: 500;
+}
+.story-trigger[data-pointer-restored]:focus-visible { outline: none; }
+.story-icon {
+  display: grid;
+  width: min(72px, 100%);
+  aspect-ratio: 1;
+  place-items: center;
+  overflow: hidden;
+  border: 2px solid var(--page);
+  border-radius: 16px;
+  outline: 1px solid var(--story-accent);
+  background: var(--story-tone);
+  color: var(--story-accent);
+}
+.story-icon img { width: 100%; height: 100%; object-fit: cover; }
+.story-trigger:hover .story-icon:not(.story-icon-viewed) { outline-width: 2px; }
+.story-icon-viewed { outline: none; }
+.story-theme-blue { --story-accent: #1d48b8; --story-tone: #e2eaff; --story-background: #132f78; }
+.story-theme-coast { --story-accent: #326c69; --story-tone: #dcefeb; --story-background: #183e43; }
+.story-theme-mint { --story-accent: #17684d; --story-tone: #def1e8; --story-background: #164b3d; }
+.story-theme-sky { --story-accent: #15598a; --story-tone: #dceefa; --story-background: #183b5a; }
+
+html:has(.story-dialog[open]) { overflow: hidden; overscroll-behavior: none; }
+.story-dialog {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  background: #102139;
+  color: white;
+}
+.story-dialog::backdrop { background: rgb(9 17 33 / .83); }
+.story-dialog button:focus-visible { outline-color: white; }
+.story-screen { position: relative; display: flex; height: 100%; flex-direction: column; isolation: isolate; background: var(--story-background); }
+.story-screen:focus { outline: none; }
+.story-screen-media::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(180deg, rgb(6 15 26 / .73), transparent 25%, rgb(6 15 26 / .14) 43%, rgb(6 15 26 / .94) 92%);
+  content: '';
+}
+.story-media { position: absolute; z-index: -2; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.story-gesture { position: absolute; inset: 0; touch-action: none; }
+.story-top { position: relative; padding: calc(12px + env(safe-area-inset-top)) 14px 0; pointer-events: none; }
+.story-progress { display: flex; gap: 5px; }
+.story-progress > span { flex: 1; height: 3px; overflow: hidden; border-radius: 5px; background: rgb(255 255 255 / .38); }
+.story-progress > span > span { display: block; height: 100%; background: white; transform-origin: left center; }
+.story-control {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 50%;
+  background: rgb(9 17 33 / .62);
+  color: white;
+  pointer-events: auto;
+}
+.story-control:hover { background: rgb(9 17 33 / .9); }
+.story-close { margin: 8px 0 0 auto; }
+.story-play { position: absolute; top: 40%; left: calc(50% - 22px); }
+.story-copy { position: relative; margin-top: auto; padding: 16px 24px calc(32px + env(safe-area-inset-bottom)); pointer-events: none; }
+.story-copy h2 { margin: 14px 0 8px; font-size: clamp(1.65rem, 6vw, 2.4rem); font-weight: 700; line-height: 1.08; }
+.story-copy p { margin: 0; font-size: 1rem; line-height: 1.45; }
+.story-copy p + p { margin-top: 8px; }
+.story-copy:has(+ .story-footer) { padding-bottom: 16px; }
+.story-footer { position: relative; padding: 0 24px calc(24px + env(safe-area-inset-bottom)); }
+@media (min-width: 600px) {
+  .story-dialog { width: min(420px, calc((100dvh - 40px) * .68)); height: min(720px, calc(100dvh - 40px)); border-radius: 24px; }
+}
+@media (max-height: 420px) {
+  .story-dialog { width: 100%; height: 100dvh; border-radius: 0; }
+  .story-copy { padding: 8px max(64px, 14%) 16px; }
+  .story-copy > svg { display: none; }
+  .story-footer { padding: 0 max(64px, 14%) 12px; }
+}
 .carousel-arrow { display: grid; width: 44px; height: 44px; place-items: center; border: 1px solid var(--line); border-radius: 12px; background: white; transition: background var(--motion-fast), transform var(--motion-fast); }
 .carousel-arrow:hover { background: var(--field); }
 .carousel-arrow:active { transform: scale(.96); }
