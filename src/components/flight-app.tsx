@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
-import { ArrowRight, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, Minus, Plus } from 'lucide-react';
+import { ArrowRight, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, Minus, Pencil, Plus } from 'lucide-react';
 import { Button } from './ui/button';
 import { FlightDateCalendar, type DateFieldName, type FlightDates } from './flight-date-calendar';
 import { FlightSheetFooter, FlightSheetHeader } from './flight-sheet';
@@ -135,7 +135,7 @@ export function FlightApp({ tickets, liveDepartureDate }: { tickets: Flight[]; l
     });
   }
 
-  return <div className={feedback ? 'app-shell app-shell-feedback' : 'app-shell'}>
+  return <div className={`app-shell${feedback ? ' app-shell-feedback' : ''}${state.status === 'success' ? ' app-shell-results' : ''}`}>
     <header className="app-header">
       <div className="app-header-content mx-auto flex max-w-6xl items-center justify-between gap-3">
         <a href="/" onClick={(event) => {
@@ -152,13 +152,24 @@ export function FlightApp({ tickets, liveDepartureDate }: { tickets: Flight[]; l
       {idle && <HomeStories onRoute={selectStoryRoute}/>}
 
       <section id="search" className={feedback ? undefined : 'scroll-mt-4 pt-3 sm:pt-5'} aria-labelledby="search-title">
-        {state.status === 'success' && <div className="summary-card search-result-width state-enter grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 p-4 sm:px-6">
-          <div className="break-words">
-            <p className="text-xs font-medium text-[var(--muted)]">Результаты поиска</p>
-            <h1 id="search-title" tabIndex={-1} className="mt-1 text-xl font-semibold">{cityName(form.originCode)} <ArrowRight className="inline size-4 text-[var(--brand)]"/> {cityName(form.destinationCode)}</h1>
+        {state.status === 'success' && <div className="search-result-width state-enter relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 pb-2 pt-4">
+          <div>
+            <h1 id="search-title" tabIndex={-1} className="flex flex-wrap items-baseline gap-x-2 text-xl font-semibold">
+              <span className="inline-flex items-center gap-2 whitespace-nowrap">
+                {cityName(form.originCode)} <ArrowRight className="size-4 shrink-0 text-[var(--brand)]" aria-hidden="true"/>
+              </span>
+              <span className="whitespace-nowrap">{cityName(form.destinationCode)}</span>
+            </h1>
             <p className="mt-1 text-sm text-[var(--muted)]">{flightDateLabel(form.departureDate)}{form.returnDate && ` — ${flightDateLabel(form.returnDate)}`} · {passengerCount} {passengerWord} · {cabinName.toLowerCase()}</p>
           </div>
-          <button type="button" onClick={reset} className="action-control secondary-action whitespace-nowrap px-3 text-sm font-semibold">Изменить</button>
+          <button
+            type="button"
+            onClick={reset}
+            aria-label="Изменить параметры поиска"
+            className="grid size-11 place-items-center rounded-xl bg-[#E0E7FC] text-[#2946EB] after:absolute after:inset-0 after:content-['']"
+          >
+            <Pencil size={22} strokeWidth={2} aria-hidden="true"/>
+          </button>
         </div>}
         {idle && <div className="search-card">
           <div className="mb-3 max-w-2xl sm:mb-5">
