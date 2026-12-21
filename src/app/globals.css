@@ -63,17 +63,32 @@ button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible
 .action-control:disabled { cursor: not-allowed; opacity: .55; box-shadow: none; }
 .secondary-action { min-height: 44px; border-radius: 10px; color: var(--brand); }
 .secondary-action:hover { background: #f0f3ff; }
-.passenger-dialog { margin: auto; max-height: 92dvh; overflow: hidden; border: 0; border-radius: 18px; background: var(--surface); color: var(--ink); box-shadow: 0 20px 60px rgba(10,22,45,.2); }
-.passenger-dialog::backdrop { background: rgba(10,22,45,.42); }
+.flight-sheet {
+  --sheet-padding: 20px;
+  width: min(100% - 24px, var(--sheet-width));
+  max-width: none;
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 20px 60px rgba(10,22,45,.2);
+}
+.flight-sheet::backdrop { background: rgba(10,22,45,.42); }
+.flight-sheet-header { flex-shrink: 0; padding: 12px var(--sheet-padding) 4px; }
+.flight-sheet-handle { display: block; width: 46px; height: 5px; margin: 0 auto 7px; border-radius: 99px; background: color-mix(in srgb, var(--muted) 42%, var(--surface)); }
+.flight-sheet-footer { flex-shrink: 0; padding: 8px var(--sheet-padding) max(16px, env(safe-area-inset-bottom)); }
+.passenger-dialog { --sheet-width: 384px; max-height: 92dvh; }
 .passenger-dialog[open] { display: flex; flex-direction: column; animation: dialog-enter var(--motion-standard) var(--ease-out) both; }
 .passenger-dialog.is-closing { animation: dialog-exit var(--motion-fast) ease-in both; }
-.passenger-dialog-footer { padding-bottom: max(16px, env(safe-area-inset-bottom)); }
 .counter-button { display: grid; width: 44px; height: 44px; place-items: center; border-radius: 50%; color: var(--brand); transition: background var(--motion-fast), transform var(--motion-fast), opacity var(--motion-fast); }
 .counter-button:hover:not(:disabled) { background: #f0f3ff; }
 .counter-button:active:not(:disabled) { transform: scale(.95); }
 .counter-button:disabled { color: var(--muted); opacity: .55; cursor: not-allowed; }
-.cabin-option { min-height: 44px; border: 1px solid var(--line); border-radius: 10px; transition: background var(--motion-fast), border-color var(--motion-fast), transform var(--motion-fast); }
-.cabin-option:hover { background: var(--field); }
+.cabin-option { min-height: 44px; border: 1px solid transparent; border-radius: var(--radius-field); background: var(--field); transition: background var(--motion-fast), border-color var(--motion-fast), transform var(--motion-fast); }
+.cabin-option:hover { background: var(--line); }
 .cabin-option:active { transform: scale(.98); }
 .cabin-option[aria-pressed='true'] { border-color: var(--brand); color: var(--brand); background: #f2f5ff; }
 .carousel-track { scrollbar-width: none; }
@@ -196,42 +211,30 @@ button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible
 @keyframes dialog-exit { from { opacity: 1; transform: translateY(0); } to { opacity: 0; transform: translateY(12px); } }
 @media (min-width: 640px) { .search-card { padding: 36px; } .route-fields { grid-template-columns: repeat(2,minmax(0,1fr)); } .route-fields > label + label { border-top: 0; border-left: 1px solid var(--line); } }
 @media (max-width: 359px) { .date-fields { grid-template-columns: 1fr; } }
-@media (max-width: 639px) { .passenger-dialog { width: 100%; max-width: none; max-height: min(88dvh,680px); margin: auto 0 0; border-radius: 18px 18px 0 0; } }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
 
 html.date-calendar-open { overflow: hidden; overscroll-behavior: none; }
 .date-calendar-open body { position: fixed; inset: var(--date-calendar-scroll) var(--date-calendar-gutter) auto 0; }
 
 .flight-date-dialog {
+  --sheet-width: 464px;
   --sheet-motion: 270ms;
-  --sheet-padding: clamp(6px, calc((100vw - 308px) / 2), 20px);
   --sheet-offset: 16px;
+  --calendar-grid-padding: max(
+    clamp(6px, calc((100vw - 308px) / 2), var(--sheet-padding)),
+    env(safe-area-inset-left), env(safe-area-inset-right)
+  );
   --date-range: color-mix(in srgb, var(--brand) 12%, var(--surface));
-  width: min(100% - 32px, 464px);
-  max-width: none;
   max-height: none;
-  margin: auto;
-  padding: 0;
-  overflow: hidden;
-  border: 0;
-  border-radius: 28px;
-  background: var(--surface);
-  color: var(--ink);
-  box-shadow: 0 20px 64px rgba(10,22,45,.24);
 }
 .flight-date-dialog[open] { animation: flight-sheet-enter var(--sheet-motion) var(--ease-out) both; }
-.flight-date-dialog::backdrop { background: rgba(10,22,45,.48); animation: flight-backdrop-enter var(--sheet-motion) ease-out both; }
+.flight-date-dialog::backdrop { animation: flight-backdrop-enter var(--sheet-motion) ease-out both; }
 .flight-date-dialog.is-closing { pointer-events: none; animation: flight-sheet-exit var(--sheet-motion) ease-in both; }
 .flight-date-dialog.is-closing::backdrop { animation: flight-backdrop-exit var(--sheet-motion) ease-in both; }
 
-.flight-date-sheet { display: flex; max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); flex-direction: column; }
-.flight-date-header { padding: 12px max(16px, var(--sheet-padding)) 8px; border-bottom: 1px solid var(--line); }
-.flight-date-handle { display: block; width: 46px; height: 5px; margin: 0 auto 7px; border-radius: 99px; background: color-mix(in srgb, var(--muted) 42%, var(--surface)); }
-.flight-date-icon { display: grid; width: 44px; height: 44px; flex-shrink: 0; place-items: center; border-radius: 14px; }
-.flight-date-icon:hover:not(:disabled) { background: var(--line); }
-.flight-date-icon:disabled { opacity: .4; }
+.flight-date-sheet { display: flex; max-height: min(640px, 100dvh - 32px); flex-direction: column; }
 .flight-date-main { display: flex; min-height: 0; flex-direction: column; }
-.flight-date-controls { padding: 12px max(12px, var(--sheet-padding)) 4px; }
+.flight-date-controls { flex-shrink: 0; padding: 4px var(--sheet-padding); }
 .flight-date-modes {
   position: relative;
   isolation: isolate;
@@ -247,24 +250,24 @@ html.date-calendar-open { overflow: hidden; overscroll-behavior: none; }
   inset: 2px auto 2px 2px;
   width: calc(50% - 2px);
   border-radius: inherit;
-  background: var(--brand);
+  background: var(--surface);
+  box-shadow: 0 1px 3px rgba(10,22,45,.12);
   content: '';
   transition: transform 180ms var(--ease-out);
 }
 .flight-date-modes[data-round-trip='true']::before { transform: translateX(100%); }
-.flight-date-modes button { min-height: 44px; padding: 0 4px; border-radius: 999px; transition: color 160ms ease, transform 160ms ease; }
-.flight-date-modes button[aria-pressed='true'] { color: var(--surface); }
+.flight-date-modes button { min-height: 36px; padding: 0 4px; border-radius: 999px; color: var(--muted); transition: color 160ms ease, transform 160ms ease; }
+.flight-date-modes button[aria-pressed='true'] { color: var(--ink); }
 .flight-date-modes button:active { transform: scale(.98); }
 
-.flight-date-scroll { min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 8px var(--sheet-padding) 12px; scrollbar-width: none; }
-.flight-date-scroll::-webkit-scrollbar { display: none; }
-.flight-date-month { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 4px; }
-.flight-date-arrow { background: var(--field); }
+.flight-date-scroll { position: relative; min-height: 0; overflow: auto; overflow-anchor: none; overscroll-behavior: contain; padding: 8px var(--calendar-grid-padding) 12px; }
+.flight-date-sentinel { height: 1px; }
+.flight-date-month { border-top: 1px solid transparent; padding: 12px 0; }
+.flight-date-month + .flight-date-month { border-top-color: var(--line); }
+.flight-date-month h3 { margin-inline: 4px; }
 .flight-date-grid { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); text-align: center; }
 .flight-date-weekdays { margin: 12px 0 4px; color: var(--muted); }
-.flight-date-days { grid-template-rows: repeat(6, 44px); }
-.flight-date-days[data-direction='1'] { --month-offset: 14px; animation: flight-month-enter 220ms var(--ease-out) both; }
-.flight-date-days[data-direction='-1'] { --month-offset: -14px; animation: flight-month-enter 220ms var(--ease-out) both; }
+.flight-date-days { grid-auto-rows: 44px; }
 .flight-date-cell { position: relative; display: grid; place-items: center; }
 .flight-date-cell::before, .flight-date-cell::after { position: absolute; inset: 4px 50% 4px 0; background: var(--date-range); pointer-events: none; }
 .flight-date-cell::after { inset: 4px 0 4px 50%; }
@@ -281,20 +284,15 @@ html.date-calendar-open { overflow: hidden; overscroll-behavior: none; }
 @media (hover: hover) {
   .flight-date-cell button:not(:disabled):not([aria-pressed='true']):hover::before { background: var(--date-range); }
 }
-.flight-date-footer { padding: 10px max(12px, var(--sheet-padding)) 14px; border-top: 1px solid var(--line); }
 @keyframes flight-sheet-enter { from { transform: translateY(var(--sheet-offset)); opacity: .6; } to { transform: translateY(0); opacity: 1; } }
 @keyframes flight-sheet-exit { to { transform: translateY(var(--sheet-offset)); opacity: .6; } }
 @keyframes flight-backdrop-enter { from { opacity: 0; } }
 @keyframes flight-backdrop-exit { to { opacity: 0; } }
-@keyframes flight-month-enter { from { transform: translateX(var(--month-offset)); opacity: .45; } }
 @media (max-width: 639px), (hover: none) and (pointer: coarse) {
-  .flight-date-dialog { --sheet-offset: 100%; --sheet-padding: max(clamp(6px, calc((100vw - 308px) / 2), 24px), env(safe-area-inset-left), env(safe-area-inset-right)); width: 100%; margin: auto 0 0; border-radius: 26px 26px 0 0; }
-  .flight-date-sheet { max-height: calc(100vh - 12px); max-height: calc(100dvh - max(12px, env(safe-area-inset-top))); }
-  .flight-date-footer { padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
-}
-@media (max-height: 440px) {
-  .flight-date-main { display: block; overflow-y: auto; overscroll-behavior: contain; }
-  .flight-date-scroll { overflow: visible; }
+  .flight-sheet { --sheet-padding: max(16px, env(safe-area-inset-left), env(safe-area-inset-right)); width: 100%; margin: auto 0 0; border-radius: var(--radius-card) var(--radius-card) 0 0; }
+  .passenger-dialog { max-height: min(88dvh,680px); }
+  .flight-date-dialog { --sheet-offset: 100%; }
+  .flight-date-sheet { max-height: min(640px, 84dvh, 100dvh - env(safe-area-inset-top)); }
 }
 
 .app-header {
