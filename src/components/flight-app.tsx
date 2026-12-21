@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { ArrowRight, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, Minus, Pencil, Plus } from 'lucide-react';
 import { Button } from './ui/button';
 import { FlightDateCalendar, type DateFieldName, type FlightDates } from './flight-date-calendar';
-import { FlightSheetFooter, FlightSheetHeader } from './flight-sheet';
+import { FlightSheet } from './flight-sheet';
 import { HomeStories } from './home-stories';
 import { cities, cityName, cabinClasses, type TicketInput } from '@/lib/demo-data';
 import { flightDateLabel } from '@/lib/flight-date-label';
@@ -29,35 +29,12 @@ export function FlightApp({ tickets, liveDepartureDate }: { tickets: Flight[]; l
   const { state, reset, submit } = useFlightSearch();
   const previousStatus = useRef(state.status);
   const [calendar, setCalendar] = useState<{ field: DateFieldName; trigger: HTMLButtonElement } | null>(null);
-  const [passengerOpen, setPassengerOpen] = useState(false);
-  const dialogRef = useRef<HTMLDialogElement>(null);
+  const [passengerTrigger, setPassengerTrigger] = useState<HTMLButtonElement | null>(null);
   const carouselRef = useRef<HTMLDivElement>(null);
   const featured = tickets.filter((_, index) => index % 10 === 0);
   const cabinName = liveSearch && form.cabinClass === 'comfort' ? 'Премиум-эконом' : classNames[form.cabinClass];
   const passengerCount = form.adults + form.children + form.infants;
   const passengerWord = passengerCount % 100 >= 11 && passengerCount % 100 <= 14 ? 'пассажиров' : passengerCount % 10 === 1 ? 'пассажир' : passengerCount % 10 >= 2 && passengerCount % 10 <= 4 ? 'пассажира' : 'пассажиров';
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    if (passengerOpen) {
-      dialog.classList.remove('is-closing');
-      if (!dialog.open) dialog.showModal();
-      return;
-    }
-    if (dialog.open) {
-      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        dialog.close();
-        return;
-      }
-      dialog.classList.add('is-closing');
-      const timer = window.setTimeout(() => {
-        dialog.close();
-        dialog.classList.remove('is-closing');
-      }, 140);
-      return () => window.clearTimeout(timer);
-    }
-  }, [passengerOpen]);
 
   useEffect(() => {
     if (previousStatus.current === state.status) return;
@@ -186,7 +163,7 @@ export function FlightApp({ tickets, liveDepartureDate }: { tickets: Flight[]; l
                 <DateField label="Обратно" value={form.returnDate ?? ''} placeholder="Выбрать" onClick={(event) => setCalendar({ field: 'return', trigger: event.currentTarget })}/>
               </div>
             </div>
-            <button type="button" aria-haspopup="dialog" className="passenger-trigger mt-3 flex min-h-14 w-full items-center justify-between px-4 py-2.5 text-left sm:mt-4" onClick={() => setPassengerOpen(true)}>
+            <button type="button" aria-haspopup="dialog" className="passenger-trigger mt-3 flex min-h-14 w-full items-center justify-between px-4 py-2.5 text-left sm:mt-4" onClick={(event) => setPassengerTrigger(event.currentTarget)}>
               <span className="text-base font-medium">{passengerCount} {passengerWord}, {cabinName.toLowerCase()}</span>
               <ChevronDown size={18} className="shrink-0 text-[var(--muted)]" aria-hidden="true"/>
             </button>
@@ -220,8 +197,14 @@ export function FlightApp({ tickets, liveDepartureDate }: { tickets: Flight[]; l
 
     {calendar && <FlightDateCalendar value={form} {...calendar} onConfirm={confirmDates} onClose={() => setCalendar(null)}/>}
 
-    <dialog ref={dialogRef} aria-labelledby="passenger-dialog-title" onClose={() => setPassengerOpen(false)} onCancel={(event) => { event.preventDefault(); setPassengerOpen(false); }} onClick={(event) => { if (event.target === event.currentTarget) setPassengerOpen(false); }} className="flight-sheet passenger-dialog">
-      <FlightSheetHeader title="Пассажиры и класс" titleId="passenger-dialog-title" closeLabel="Закрыть" onClose={() => setPassengerOpen(false)}/>
+    {passengerTrigger && <FlightSheet
+      className="passenger-dialog"
+      title="Пассажиры и класс"
+      titleId="passenger-dialog-title"
+      closeLabel="Закрыть"
+      trigger={passengerTrigger}
+      onClose={() => setPassengerTrigger(null)}
+    >
       <div className="min-h-0 overflow-y-auto overscroll-contain px-[var(--sheet-padding)] pb-2">
         <div className="grid gap-1">
           <Counter label="Взрослые" detail="От 12 лет" value={form.adults} min={1} max={liveSearch ? 9 - form.children - form.infants : 9} onChange={(value) => set('adults', value)}/>
@@ -229,10 +212,10 @@ export function FlightApp({ tickets, liveDepartureDate }: { tickets: Flight[]; l
           <Counter label="Младенцы" detail="До 2 лет, без места" value={form.infants} min={0} max={liveSearch ? Math.min(form.adults, 9 - form.adults - form.children) : form.adults} onChange={(value) => set('infants', value)}/>
         </div>
         <div className="mt-2 border-t border-[var(--line)] pt-3" role="group" aria-labelledby="cabin-class-title">
-          <h3 id="cabin-class-title" className="mb-2 text-sm font-medium">Класс обслуживания</h3>
+          <h3 id="cabin-class-title" className="mb-2 text-base font-medium">Класс обслуживания</h3>
           <div className="grid grid-cols-2 gap-2">
             {cabinClasses.map((value) => (
-              <button key={value} type="button" aria-pressed={form.cabinClass === value} onClick={() => set('cabinClass', value)} className="cabin-option flex items-center justify-between gap-1 px-2.5 py-1.5 text-left text-sm leading-tight">
+              <button key={value} type="button" aria-pressed={form.cabinClass === value} onClick={() => set('cabinClass', value)} className="cabin-option flex items-center justify-between gap-1 px-2.5 py-1.5 text-left text-base leading-tight">
                 <span>{liveSearch && value === 'comfort' ? 'Премиум-эконом' : classNames[value]}</span>
                 {form.cabinClass === value && <Check size={14} className="shrink-0" aria-hidden="true"/>}
               </button>
@@ -240,8 +223,7 @@ export function FlightApp({ tickets, liveDepartureDate }: { tickets: Flight[]; l
           </div>
         </div>
       </div>
-      <FlightSheetFooter onConfirm={() => setPassengerOpen(false)}/>
-    </dialog>
+    </FlightSheet>}
     <footer className="px-5 py-7 text-center text-xs text-[var(--muted)]">{modeLabel}</footer>
   </div>;
 }
@@ -269,16 +251,16 @@ function DateField({ label, value, onClick, placeholder = 'Выберите да
 
 function Counter({ label, detail, value, min, max, onChange }: { label: string; detail: string; value: number; min: number; max: number; onChange: (value: number) => void }) {
   return (
-    <div className="flex items-center justify-between gap-2 py-1">
+    <div className="flex items-center justify-between gap-2 py-2">
       <div>
-        <p className="text-sm font-medium">{label}</p>
-        <p className="mt-0.5 text-xs text-[var(--muted)]">{detail}</p>
+        <p className="text-base font-medium">{label}</p>
+        <p className="mt-0.5 text-sm text-[var(--muted)]">{detail}</p>
       </div>
       <div className="flex shrink-0 items-center rounded-full bg-[var(--field)]">
         <button type="button" aria-label={`Уменьшить: ${label.toLowerCase()}`} disabled={value <= min} onClick={() => onChange(value - 1)} className="counter-button">
           <Minus size={17} aria-hidden="true"/>
         </button>
-        <span className="w-6 text-center text-sm font-medium tabular-nums">{value}</span>
+        <span className="w-6 text-center text-lg font-semibold tabular-nums">{value}</span>
         <button type="button" aria-label={`Увеличить: ${label.toLowerCase()}`} disabled={value >= max} onClick={() => onChange(value + 1)} className="counter-button">
           <Plus size={17} aria-hidden="true"/>
         </button>
