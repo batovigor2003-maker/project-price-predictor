@@ -108,7 +108,7 @@ export async function searchIgnav(input: TicketInput, apiKey: string, signal: Ab
       children: input.children,
       infants_on_lap: input.infants,
       cabin_class: input.cabinClass === 'comfort' ? 'premium_economy' : input.cabinClass,
-      market: 'US',
+      market: 'RU',
     }),
     signal: AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]),
   });
@@ -132,4 +132,27 @@ export async function searchIgnav(input: TicketInput, apiKey: string, signal: Ab
     (hasStops ? connecting : nonstop).push(ticket);
   }
   return [...nonstop, ...connecting];
+}
+
+type IgnavAirport = { code: string; name: string; city: string; country: string };
+
+export async function searchIgnavAirports(query: string, apiKey: string, signal: AbortSignal): Promise<IgnavAirport[]> {
+  if (query.length < 2) return [];
+  const url = new URL('https://ignav.com/api/airports');
+  url.search = new URLSearchParams({ q: query, limit: '12' }).toString();
+  const response = await fetch(url, {
+    headers: { 'X-Api-Key': apiKey },
+    cache: 'no-store',
+    signal: AbortSignal.any([signal, AbortSignal.timeout(4_000)]),
+  });
+  if (!response.ok) throw new IgnavError(response.status);
+  const payload = await response.json();
+  if (!Array.isArray(payload)) throw new IgnavError(502);
+
+  const moscowAirports = new Set(['DME', 'SVO', 'VKO', 'ZIA']);
+  return payload.filter((airport): airport is IgnavAirport => {
+    return Boolean(airport && typeof airport.code === 'string' && /^[A-Z]{3}$/.test(airport.code) &&
+      typeof airport.name === 'string' && typeof airport.city === 'string' && typeof airport.country === 'string' &&
+      (query.toLowerCase() !== 'moscow' || moscowAirports.has(airport.code)));
+  });
 }

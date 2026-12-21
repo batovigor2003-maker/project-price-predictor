@@ -38,7 +38,7 @@ const itinerary = {
   outbound: directLeg,
 };
 
-test('one-way search requests US fares and ranks nonstop flights before connections', async (t) => {
+test('one-way search requests Russian-market fares and ranks nonstop flights before connections', async (t) => {
   t.mock.method(globalThis, 'fetch', async (url: string, request: RequestInit) => {
     assert.equal(url, 'https://ignav.com/api/fares/one-way');
     assert.equal(new Headers(request.headers).get('X-Api-Key'), 'test-key');
@@ -50,7 +50,7 @@ test('one-way search requests US fares and ranks nonstop flights before connecti
       children: 1,
       infants_on_lap: 1,
       cabin_class: 'premium_economy',
-      market: 'US',
+      market: 'RU',
     });
     return Response.json({
       itineraries: [

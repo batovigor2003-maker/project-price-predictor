@@ -35,9 +35,19 @@ on_exit() {
 trap on_exit EXIT
 
 grep -Eq '^POSTGRES_PASSWORD=[0-9a-f]{64}$' "$project_dir/.env"
+IFS= read -r registry_token || [[ -n $registry_token ]]
+IFS= read -r airhint_key || true
+if [[ -n $airhint_key ]]; then
+  export AIRHINT_API_KEY=$airhint_key
+elif ! grep -Eq '^[[:space:]]*AIRHINT_API_KEY[[:space:]]*=[[:space:]]*[^[:space:]#]' "$project_dir/.env"; then
+  printf 'AirHint API key is missing from release configuration.\n' >&2
+  exit 1
+fi
+unset airhint_key
 step='pulling the release image'
 registry_config=$(mktemp -d)
-docker --config "$registry_config" login ghcr.io --username "$2" --password-stdin
+printf '%s' "$registry_token" | docker --config "$registry_config" login ghcr.io --username "$2" --password-stdin
+unset registry_token
 docker --config "$registry_config" pull "$APP_IMAGE"
 
 step='recording the running image'

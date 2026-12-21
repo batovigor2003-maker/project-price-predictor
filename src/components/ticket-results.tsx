@@ -1,7 +1,7 @@
-import { ArrowDownRight, ArrowRight, ArrowUpRight, Info, Plane } from 'lucide-react';
-import type { FlightLeg, FlightSource, ResultTicket, TicketForecast } from '@/lib/search-contract';
+import { ArrowDownRight, ArrowRight, ArrowUpRight, Info } from 'lucide-react';
+import { AirlineLogo } from './airline-logo';
+import type { AirHintForecast, FlightLeg, FlightSource, ResultTicket, TicketForecast } from '@/lib/search-contract';
 
-const localAirlineLogos = new Set(['SU', 'S7', 'U6']);
 const ticketCountFormat = new Intl.NumberFormat('ru-RU');
 const ticketCountPlural = new Intl.PluralRules('ru-RU');
 const ticketCountNouns: Partial<Record<Intl.LDMLPluralRule, string>> = { one: 'билет', few: 'билета' };
@@ -12,10 +12,11 @@ const forecastLabels = {
   stable: { label: 'Стабильно', Icon: ArrowRight },
 };
 
-export function TicketResults({ tickets, forecasts, source }: {
+export function TicketResults({ tickets, forecasts, advice, source }: {
   tickets: ResultTicket[];
   source: FlightSource;
   forecasts: Record<string, TicketForecast>;
+  advice?: Record<string, AirHintForecast>;
 }) {
   const ticketCount = ticketCountFormat.format(tickets.length);
   const countForm = ticketCountPlural.select(tickets.length);
@@ -34,12 +35,12 @@ export function TicketResults({ tickets, forecasts, source }: {
       {countForm === 'one' ? 'Найден' : 'Найдено'} {ticketCount} {countNoun}
     </h2>
     <ul className="grid gap-3">
-      {tickets.map((ticket) => <li key={ticket.id}><TicketCard ticket={ticket} forecast={forecasts[ticket.id]} live={source === 'ignav'}/></li>)}
+      {tickets.map((ticket) => <li key={ticket.id}><TicketCard ticket={ticket} forecast={forecasts[ticket.id]} advice={advice?.[ticket.id]} live={source === 'ignav'}/></li>)}
     </ul>
   </section>;
 }
 
-function TicketCard({ ticket, forecast, live }: { ticket: ResultTicket; forecast?: TicketForecast; live: boolean }) {
+function TicketCard({ ticket, forecast, advice, live }: { ticket: ResultTicket; forecast?: TicketForecast; advice?: AirHintForecast; live: boolean }) {
   const { amount, currency, approximate } = ticket.price;
   const price = new Intl.NumberFormat('ru-RU', {
     style: 'currency', currency, minimumFractionDigits: 0,
@@ -52,6 +53,12 @@ function TicketCard({ ticket, forecast, live }: { ticket: ResultTicket; forecast
         ? approximate && <p className="ticket-note">Ориентировочная цена</p>
         : forecast ? <ForecastSummary forecast={forecast}/> : <p className="ticket-note">Прогноз пока недоступен</p>}
     </div>
+    {advice && <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+      <span className={`ticket-forecast ticket-forecast-${advice.suggestion === 'Wait' ? 'down' : 'stable'}`}>
+        {advice.suggestion === 'Wait' ? 'Подождать' : 'Купить сейчас'}
+      </span>
+      <p className="text-xs text-[var(--muted)]">Вероятность снижения цены до вылета · {advice.dropProbability}%</p>
+    </div>}
     <div className="ticket-legs">
       <Itinerary leg={ticket.outbound} showFlightNumber={live} label={ticket.inbound ? 'Туда' : undefined}/>
       {ticket.inbound && <Itinerary leg={ticket.inbound} showFlightNumber={live} label="Обратно"/>}
@@ -91,19 +98,4 @@ function Itinerary({ leg, showFlightNumber, label }: { leg: FlightLeg; showFligh
       <AirlineLogo code={code}/>
     </div>
   </div>;
-}
-
-function AirlineLogo({ code }: { code: string | null }) {
-  const airlineCode = code?.toUpperCase();
-  const logo = airlineCode && /^[A-Z0-9]{2}$/.test(airlineCode)
-    ? localAirlineLogos.has(airlineCode)
-      ? `/airlines/${airlineCode}.png`
-      : `https://pics.avs.io/al_square/60/60/${airlineCode}.png`
-    : null;
-
-  return <span className="ticket-airline-logo" aria-hidden="true">
-    {logo && <img key={logo} src={logo} alt="" width={20} height={20} loading="lazy"
-      onError={(event) => { event.currentTarget.hidden = true; }}/>}
-    <Plane size={16}/>
-  </span>;
 }
