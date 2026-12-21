@@ -199,15 +199,34 @@ export function FlightApp({ tickets, liveDepartureDate }: { tickets: Flight[]; l
 
     {calendar && <FlightDateCalendar value={form} {...calendar} onConfirm={confirmDates} onClose={() => setCalendar(null)}/>}
 
-    <dialog ref={dialogRef} onClose={() => setPassengerOpen(false)} onCancel={(event) => { event.preventDefault(); setPassengerOpen(false); }} onClick={(event) => { if (event.target === event.currentTarget) setPassengerOpen(false); }} className="passenger-dialog w-[calc(100%-24px)] max-w-md p-0">
-      <div className="flex items-center justify-between border-b border-[var(--line)] px-5 py-4"><h2 className="text-xl font-semibold">Пассажиры и класс</h2><button type="button" aria-label="Закрыть" onClick={() => setPassengerOpen(false)} className="action-control grid size-11 place-items-center rounded-xl hover:bg-[var(--field)]"><X size={19}/></button></div>
-      <div className="px-5 py-2">
-        <Counter label="Взрослые" detail="От 12 лет" value={form.adults} min={1} max={liveSearch ? 9 - form.children - form.infants : 9} onChange={(value) => set('adults', value)}/>
-        <Counter label="Дети" detail="От 2 до 11 лет" value={form.children} min={0} max={liveSearch ? 9 - form.adults - form.infants : 9} onChange={(value) => set('children', value)}/>
-        <Counter label="Младенцы" detail="До 2 лет, без места" value={form.infants} min={0} max={liveSearch ? Math.min(form.adults, 9 - form.adults - form.children) : form.adults} onChange={(value) => set('infants', value)}/>
-        <div className="border-t border-[var(--line)] py-4"><p className="mb-3 text-sm font-semibold">Класс обслуживания</p><div className="grid grid-cols-2 gap-2">{cabinClasses.map((value) => <button key={value} type="button" aria-pressed={form.cabinClass === value} onClick={() => set('cabinClass', value)} className="cabin-option flex items-center justify-between px-3 py-3 text-left text-sm font-medium">{liveSearch && value === 'comfort' ? 'Премиум-эконом' : classNames[value]}{form.cabinClass === value && <Check size={16}/>}</button>)}</div></div>
+    <dialog ref={dialogRef} aria-labelledby="passenger-dialog-title" onClose={() => setPassengerOpen(false)} onCancel={(event) => { event.preventDefault(); setPassengerOpen(false); }} onClick={(event) => { if (event.target === event.currentTarget) setPassengerOpen(false); }} className="passenger-dialog w-[calc(100%-24px)] max-w-sm p-0">
+      <div className="flex shrink-0 items-center justify-between gap-2 px-4 pb-1 pt-3 sm:px-5">
+        <h2 id="passenger-dialog-title" className="text-lg font-semibold">Пассажиры и класс</h2>
+        <button type="button" aria-label="Закрыть" onClick={() => setPassengerOpen(false)} className="action-control grid size-11 shrink-0 place-items-center rounded-full bg-[var(--field)] text-[var(--muted)] hover:text-[var(--ink)]">
+          <X size={18} aria-hidden="true"/>
+        </button>
       </div>
-      <div className="border-t border-[var(--line)] p-4"><Button type="button" onClick={() => setPassengerOpen(false)} className="h-12 w-full">Готово</Button></div>
+      <div className="min-h-0 overflow-y-auto overscroll-contain px-4 pb-2 sm:px-5">
+        <div className="grid gap-1">
+          <Counter label="Взрослые" detail="От 12 лет" value={form.adults} min={1} max={liveSearch ? 9 - form.children - form.infants : 9} onChange={(value) => set('adults', value)}/>
+          <Counter label="Дети" detail="От 2 до 11 лет" value={form.children} min={0} max={liveSearch ? 9 - form.adults - form.infants : 9} onChange={(value) => set('children', value)}/>
+          <Counter label="Младенцы" detail="До 2 лет, без места" value={form.infants} min={0} max={liveSearch ? Math.min(form.adults, 9 - form.adults - form.children) : form.adults} onChange={(value) => set('infants', value)}/>
+        </div>
+        <div className="mt-2 border-t border-[var(--line)] pt-3" role="group" aria-labelledby="cabin-class-title">
+          <h3 id="cabin-class-title" className="mb-2 text-sm font-medium">Класс обслуживания</h3>
+          <div className="grid grid-cols-2 gap-2">
+            {cabinClasses.map((value) => (
+              <button key={value} type="button" aria-pressed={form.cabinClass === value} onClick={() => set('cabinClass', value)} className="cabin-option flex items-center justify-between gap-1 px-2.5 py-1.5 text-left text-sm leading-tight">
+                <span>{liveSearch && value === 'comfort' ? 'Премиум-эконом' : classNames[value]}</span>
+                {form.cabinClass === value && <Check size={14} className="shrink-0" aria-hidden="true"/>}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+      <div className="passenger-dialog-footer shrink-0 px-4 pt-2 sm:px-5">
+        <Button type="button" onClick={() => setPassengerOpen(false)} className="h-11 w-full">Готово</Button>
+      </div>
     </dialog>
     <footer className="px-5 py-7 text-center text-xs text-[var(--muted)]">{modeLabel}</footer>
   </div>;
@@ -235,5 +254,21 @@ function DateField({ label, value, onClick, placeholder = 'Выберите да
 }
 
 function Counter({ label, detail, value, min, max, onChange }: { label: string; detail: string; value: number; min: number; max: number; onChange: (value: number) => void }) {
-  return <div className="flex items-center justify-between border-b border-[var(--line)] py-4"><div><p className="font-medium">{label}</p><p className="mt-0.5 text-xs text-[var(--muted)]">{detail}</p></div><div className="flex items-center gap-2"><button type="button" aria-label={`Уменьшить: ${label.toLowerCase()}`} disabled={value <= min} onClick={() => onChange(value - 1)} className="counter-button"><Minus size={17}/></button><span className="w-5 text-center font-semibold">{value}</span><button type="button" aria-label={`Увеличить: ${label.toLowerCase()}`} disabled={value >= max} onClick={() => onChange(value + 1)} className="counter-button"><Plus size={17}/></button></div></div>;
+  return (
+    <div className="flex items-center justify-between gap-2 py-1">
+      <div>
+        <p className="text-sm font-medium">{label}</p>
+        <p className="mt-0.5 text-xs text-[var(--muted)]">{detail}</p>
+      </div>
+      <div className="flex shrink-0 items-center rounded-full bg-[var(--field)]">
+        <button type="button" aria-label={`Уменьшить: ${label.toLowerCase()}`} disabled={value <= min} onClick={() => onChange(value - 1)} className="counter-button">
+          <Minus size={17} aria-hidden="true"/>
+        </button>
+        <span className="w-6 text-center text-sm font-medium tabular-nums">{value}</span>
+        <button type="button" aria-label={`Увеличить: ${label.toLowerCase()}`} disabled={value >= max} onClick={() => onChange(value + 1)} className="counter-button">
+          <Plus size={17} aria-hidden="true"/>
+        </button>
+      </div>
+    </div>
+  );
 }
