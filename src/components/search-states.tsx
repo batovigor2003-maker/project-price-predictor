@@ -47,8 +47,8 @@ export function StateIllustration({ kind }: { kind: StateKind }) {
 
 export function StateActions({ primary, secondary }: { primary: StateAction; secondary?: StateAction }) {
   return <div className="state-actions">
-    <Button type="button" onClick={primary.onClick} className="state-button text-base">{primary.label}</Button>
-    {secondary && <Button type="button" onClick={secondary.onClick} className="state-button state-button-secondary text-base">{secondary.label}</Button>}
+    <Button type="button" onClick={primary.onClick} className="state-button">{primary.label}</Button>
+    {secondary && <Button type="button" onClick={secondary.onClick} className="state-button state-button-secondary">{secondary.label}</Button>}
   </div>;
 }
 
@@ -57,8 +57,8 @@ export function StateScreen({ kind, actions, children }: { kind: StateKind; acti
   return <div key={kind} className="state-screen state-enter">
     <StateIllustration kind={kind}/>
     <div>
-      <h1 id="search-title" tabIndex={-1} aria-describedby="state-description" className="search-heading">{title}</h1>
-      <p id="state-description" className="state-description">{description}</p>
+      <h1 id="search-title" tabIndex={-1} aria-describedby="state-description" className="state-heading">{title}</h1>
+      <p id="state-description" className="state-description text-base">{description}</p>
     </div>
     {kind === 'loading_flights' && <FlightSkeleton/>}
     {kind === 'loading_forecast' && <ForecastSkeleton/>}

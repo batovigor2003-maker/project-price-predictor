@@ -8,6 +8,7 @@
 @font-face { font-family: Rubik; src: url('/fonts/rubik-latin-500.woff2') format('woff2'); font-weight: 500; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+FFFD; }
 @font-face { font-family: Rubik; src: url('/fonts/rubik-cyrillic-600.woff2') format('woff2'); font-weight: 600; font-display: swap; unicode-range: U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
 @font-face { font-family: Rubik; src: url('/fonts/rubik-latin-600.woff2') format('woff2'); font-weight: 600; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+FFFD; }
+@font-face { font-family: Rubik; src: url('/fonts/rubik-currency-600.woff2') format('woff2'); font-weight: 600; font-display: swap; unicode-range: U+20BD; }
 @font-face { font-family: Rubik; src: url('/fonts/rubik-cyrillic-700.woff2') format('woff2'); font-weight: 700; font-display: swap; unicode-range: U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
 @font-face { font-family: Rubik; src: url('/fonts/rubik-latin-700.woff2') format('woff2'); font-weight: 700; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+FFFD; }
 
@@ -44,13 +45,12 @@ button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible
 .search-card { padding: 20px 20px 16px; }
 .field-control { position: relative; }
 .field-control::after { content: ''; position: absolute; right: 19px; top: 23px; width: 8px; height: 8px; border-right: 1.7px solid var(--muted); border-bottom: 1.7px solid var(--muted); transform: rotate(45deg); pointer-events: none; }
-.field-control > select { display: block; width: 100%; min-width: 0; height: 56px; appearance: none; border: 1px solid transparent; border-radius: var(--radius-field); background: var(--field); padding: 0 42px 0 16px; color: var(--ink); font-size: 16px; font-weight: 500; outline: 0; transition: background var(--motion-fast), border-color var(--motion-fast), box-shadow var(--motion-fast); }
+.field-control > select { @apply text-base font-medium; display: block; width: 100%; min-width: 0; height: 56px; appearance: none; border: 1px solid transparent; border-radius: var(--radius-field); background: var(--field); padding: 0 42px 0 16px; color: var(--ink); outline: 0; transition: background var(--motion-fast), border-color var(--motion-fast), box-shadow var(--motion-fast); }
 .route-fields { display: grid; overflow: hidden; border: 1px solid transparent; border-radius: var(--radius-field); background: var(--field); transition: background var(--motion-fast), border-color var(--motion-fast), box-shadow var(--motion-fast); }
 .route-fields:hover { background: #eef0f4; }
 .route-fields:focus-within { border-color: var(--brand); box-shadow: 0 0 0 3px rgba(25,81,252,.1); }
 .route-fields > label { min-width: 0; padding: 10px 16px 9px; }
 .route-fields > label + label { border-top: 1px solid var(--line); }
-.route-fields > label > span:first-child { margin-bottom: 1px; color: var(--muted); font-size: 12px; font-weight: 500; }
 .route-fields .field-control::after { top: 11px; right: 3px; }
 .route-fields .field-control > select { height: 32px; border: 0; border-radius: 0; background: transparent; padding: 0 30px 0 0; }
 .route-fields .field-control > select:hover, .route-fields .field-control > select:focus-visible { background: transparent; box-shadow: none; }
@@ -61,7 +61,7 @@ button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible
 .action-control { transition: background var(--motion-fast), border-color var(--motion-fast), box-shadow var(--motion-fast), transform var(--motion-fast), opacity var(--motion-fast); }
 .action-control:active:not(:disabled) { transform: scale(.98); }
 .action-control:disabled { cursor: not-allowed; opacity: .55; box-shadow: none; }
-.secondary-action { min-height: 44px; border-radius: 10px; color: var(--brand); font-size: 14px; font-weight: 600; }
+.secondary-action { min-height: 44px; border-radius: 10px; color: var(--brand); }
 .secondary-action:hover { background: #f0f3ff; }
 .passenger-dialog { margin: auto; max-height: min(92dvh,720px); overflow-y: auto; border: 0; border-radius: 18px; background: white; color: var(--ink); box-shadow: 0 20px 60px rgba(10,22,45,.2); }
 .passenger-dialog::backdrop { background: rgba(10,22,45,.42); }
@@ -91,27 +91,30 @@ button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible
   padding-bottom: clamp(14px, 3.8vw, 20px);
 }
 .ticket-heading {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  align-items: start;
-  gap: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 4px 10px;
+}
+.ticket-price {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .ticket-forecast {
   display: flex;
+  flex: 1 1 8rem;
   flex-direction: column;
   align-items: flex-end;
+  min-width: 0;
   gap: 4px;
-  font-size: 12px;
-  line-height: 1.2;
   text-align: right;
 }
-.status-badge { display: inline-flex; align-items: center; gap: .4em; border-radius: 6px; padding: 3px 6px; font-weight: 600; text-align: left; }
+.status-badge { display: inline-flex; align-items: center; gap: .4em; border-radius: 6px; padding: 3px 6px; text-align: left; }
 .status-badge svg { width: 13px; height: 13px; flex-shrink: 0; }
 .status-up { color: #af2940; background: #fdf0f2; }
 .status-down { color: #08782b; background: #e5f7e8; }
 .status-stable { color: #775b1b; background: #faf6e9; }
 .ticket-probability, .ticket-forecast-unavailable { color: var(--ticket-muted); }
-.ticket-probability { font-size: 11px; }
 .ticket-legs { margin-top: clamp(12px, 3.2vw, 17px); }
 .ticket-itinerary {
   display: grid;
@@ -154,7 +157,7 @@ button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible
   background: #ed3441;
   clip-path: polygon(0 92%, 16% 78%, 35% 63%, 54% 57%, 64% 46%, 79% 40%, 72% 51%, 58% 56%, 49% 66%, 34% 67%, 14% 82%);
 }
-.ticket-time { color: var(--ink); font-size: 14px; font-weight: 600; line-height: 20px; white-space: nowrap; }
+.ticket-time { color: var(--ink); white-space: nowrap; }
 .ticket-airport { margin-top: 2px; }
 .ticket-flight-details {
   display: grid;
@@ -169,7 +172,7 @@ button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible
   gap: 6px;
   padding-inline: 7px;
 }
-.ticket-duration { padding-block: 2px; border-radius: 999px; background: var(--page); font-weight: 500; }
+.ticket-duration { padding-block: 2px; border-radius: 999px; background: var(--page); }
 .ticket-flight-details svg { display: block; width: 13px; height: 13px; flex: none; }
 .ticket-stops-icon { position: relative; flex: none; }
 .ticket-stops-icon::after {
@@ -185,8 +188,7 @@ button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible
 }
 @media (max-width: 359px) {
   .ticket-airports { grid-template-columns: max-content 9px max-content; min-width: 102px; gap: 3px; }
-  .ticket-time { font-size: 13px; }
-  .ticket-flight-details { padding-left: 8px; font-size: 11px; }
+  .ticket-flight-details { padding-left: 8px; }
   .ticket-duration, .ticket-stops { gap: 4px; padding-inline: 5px; }
 }
 @keyframes dialog-enter { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
@@ -215,7 +217,6 @@ html.date-calendar-open { overflow: hidden; overscroll-behavior: none; }
   background: var(--surface);
   color: var(--ink);
   box-shadow: 0 20px 64px rgba(10,22,45,.24);
-  font-family: system-ui, sans-serif;
 }
 .flight-date-dialog[open] { animation: flight-sheet-enter var(--sheet-motion) var(--ease-out) both; }
 .flight-date-dialog::backdrop { background: rgba(10,22,45,.48); animation: flight-backdrop-enter var(--sheet-motion) ease-out both; }
@@ -250,17 +251,16 @@ html.date-calendar-open { overflow: hidden; overscroll-behavior: none; }
   transition: transform 180ms var(--ease-out);
 }
 .flight-date-modes[data-round-trip='true']::before { transform: translateX(100%); }
-.flight-date-modes button { min-height: 44px; padding: 0 4px; border-radius: 999px; font-size: 14px; font-weight: 600; transition: color 160ms ease, transform 160ms ease; }
+.flight-date-modes button { min-height: 44px; padding: 0 4px; border-radius: 999px; transition: color 160ms ease, transform 160ms ease; }
 .flight-date-modes button[aria-pressed='true'] { color: var(--surface); }
 .flight-date-modes button:active { transform: scale(.98); }
 
 .flight-date-scroll { min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 8px var(--sheet-padding) 12px; scrollbar-width: none; }
 .flight-date-scroll::-webkit-scrollbar { display: none; }
 .flight-date-month { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 4px; }
-.flight-date-month h3 { font-size: 21px; font-weight: 750; letter-spacing: -.025em; }
 .flight-date-arrow { background: var(--field); }
 .flight-date-grid { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); text-align: center; }
-.flight-date-weekdays { margin: 12px 0 4px; color: var(--muted); font-size: 13px; font-weight: 650; }
+.flight-date-weekdays { margin: 12px 0 4px; color: var(--muted); }
 .flight-date-days { grid-template-rows: repeat(6, 44px); }
 .flight-date-days[data-direction='1'] { --month-offset: 14px; animation: flight-month-enter 220ms var(--ease-out) both; }
 .flight-date-days[data-direction='-1'] { --month-offset: -14px; animation: flight-month-enter 220ms var(--ease-out) both; }
@@ -270,7 +270,7 @@ html.date-calendar-open { overflow: hidden; overscroll-behavior: none; }
 .flight-date-cell[data-from='true']::before, .flight-date-cell[data-to='true']::after { content: ''; }
 .flight-date-cell:nth-child(7n+1)::before { border-radius: 12px 0 0 12px; }
 .flight-date-cell:nth-child(7n)::after { border-radius: 0 12px 12px 0; }
-.flight-date-cell button { position: relative; z-index: 1; width: 100%; min-height: 44px; border-radius: 12px; font-weight: 600; transition: transform 150ms ease, color 150ms ease; }
+.flight-date-cell button { position: relative; z-index: 1; width: 100%; min-height: 44px; border-radius: 12px; transition: transform 150ms ease, color 150ms ease; }
 .flight-date-cell button::before { position: absolute; z-index: -1; inset: 4px 0; border-radius: inherit; content: ''; transition: background 150ms ease; }
 .flight-date-cell button:focus-visible { outline-offset: -2px; }
 .flight-date-cell button:disabled { color: color-mix(in srgb, var(--muted) 78%, var(--surface)); }
@@ -346,9 +346,14 @@ html.date-calendar-open { overflow: hidden; overscroll-behavior: none; }
 .state-enter { animation: state-enter var(--motion-standard) var(--ease-out) both; }
 @keyframes state-enter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
 .state-illustration { display: block; width: 108px; height: 108px; object-fit: contain; margin: 0 auto 8px; }
-.search-heading { font-size: 26px; font-weight: 600; line-height: 1.14; letter-spacing: -.035em; }
-@media (min-width: 640px) { .search-heading { font-size: 38px; } }
-.state-description { margin: 8px auto 0; max-width: 33ch; color: var(--muted); font-size: 16px; line-height: 1.45; }
+.search-heading, .state-heading { font-weight: 600; letter-spacing: -.02em; }
+.search-heading { font-size: 1.75rem; line-height: 2.125rem; }
+.state-heading { font-size: 1.5rem; line-height: 1.875rem; }
+@media (min-width: 640px) {
+  .search-heading { font-size: 2.25rem; line-height: 2.625rem; }
+  .state-heading { font-size: 1.75rem; line-height: 2.125rem; }
+}
+.state-description { margin: 8px auto 0; max-width: 33ch; color: var(--muted); }
 .state-actions { display: grid; gap: 8px; margin-top: var(--state-gap); }
 .state-screen .state-button { width: 100%; height: auto; min-height: 48px; padding: 9px 12px; border-radius: 14px; }
 .state-screen .state-button-secondary { background: var(--state-field); color: var(--ink); }

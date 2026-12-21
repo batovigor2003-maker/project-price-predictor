@@ -156,7 +156,7 @@ export function FlightDateCalendar({ value, field, trigger, onConfirm, onClose }
       <header className="flight-date-header">
         <span className="flight-date-handle" aria-hidden="true"/>
         <div className="flex items-center justify-between gap-2">
-          <h2 id={titleId} className="text-2xl font-bold tracking-tight">Выберите даты</h2>
+          <h2 id={titleId} className="text-xl font-semibold">Выберите даты</h2>
           <button type="button" autoFocus aria-label="Закрыть календарь" className="flight-date-icon action-control" onClick={() => close()}><X size={22}/></button>
         </div>
       </header>
@@ -164,20 +164,20 @@ export function FlightDateCalendar({ value, field, trigger, onConfirm, onClose }
       <div className="flight-date-main">
         <div className="flight-date-controls">
           <div className="flight-date-modes" role="group" aria-label="Тип поездки" data-round-trip={roundTrip}>
-            <button type="button" aria-pressed={!roundTrip} onClick={() => { setRoundTrip(false); editDeparture(); }}>Только туда</button>
-            <button type="button" aria-pressed={roundTrip} onClick={() => { if (!roundTrip) editDeparture(); setRoundTrip(true); }}>Туда и обратно</button>
+            <button type="button" className="text-sm font-semibold" aria-pressed={!roundTrip} onClick={() => { setRoundTrip(false); editDeparture(); }}>Только туда</button>
+            <button type="button" className="text-sm font-semibold" aria-pressed={roundTrip} onClick={() => { if (!roundTrip) editDeparture(); setRoundTrip(true); }}>Туда и обратно</button>
           </div>
         </div>
 
         <div className="flight-date-scroll">
           <div className="flight-date-month">
-            <h3 id={monthId} aria-live="polite">{monthLabel[0].toUpperCase() + monthLabel.slice(1)}</h3>
+            <h3 id={monthId} className="text-lg font-semibold leading-6" aria-live="polite">{monthLabel[0].toUpperCase() + monthLabel.slice(1)}</h3>
             <div className="flex gap-1.5">
               <button type="button" aria-label="Предыдущий месяц" disabled={month <= monthStart(earliest)} className="flight-date-icon flight-date-arrow action-control" onClick={() => showMonth(toDate(offsetMonth(month, -1)))}><ChevronLeft size={22}/></button>
               <button type="button" aria-label="Следующий месяц" disabled={month === monthStart(maxDate)} className="flight-date-icon flight-date-arrow action-control" onClick={() => showMonth(toDate(nextMonthDate))}><ChevronRight size={22}/></button>
             </div>
           </div>
-          <div className="flight-date-grid flight-date-weekdays" aria-hidden="true">
+          <div className="flight-date-grid flight-date-weekdays text-xs font-medium" aria-hidden="true">
             {weekdays.map((day) => <span key={day}>{day}</span>)}
           </div>
           <div key={month} className="flight-date-grid flight-date-days" data-direction={direction} role="group" aria-labelledby={monthId}>
@@ -190,7 +190,7 @@ export function FlightDateCalendar({ value, field, trigger, onConfirm, onClose }
               const connectsLeft = Boolean(end && value > departure && value <= end);
               const connectsRight = Boolean(end && value >= departure && value < end);
               return <div key={value} className="flight-date-cell" data-from={connectsLeft} data-to={connectsRight}>
-                <button type="button" data-date={value} aria-label={accessibleDate.format(fromDate(value))} aria-current={value === today ? 'date' : undefined}
+                <button type="button" className="text-base font-normal" data-date={value} aria-label={accessibleDate.format(fromDate(value))} aria-current={value === today ? 'date' : undefined}
                   aria-pressed={selected} disabled={value < earliest} tabIndex={value === tabDay ? 0 : -1}
                   onFocus={() => setFocusedDay(value)} onKeyDown={(event) => moveFocus(event, value)} onClick={() => selectDate(value)}>
                   {day}
@@ -202,7 +202,7 @@ export function FlightDateCalendar({ value, field, trigger, onConfirm, onClose }
       </div>
 
       <footer className="flight-date-footer">
-        <Button type="button" disabled={!departure} aria-busy={confirming} onClick={() => close(true)} className="h-12 w-full rounded-2xl text-base">Готово</Button>
+        <Button type="button" disabled={!departure} aria-busy={confirming} onClick={() => close(true)} className="h-12 w-full rounded-2xl">Готово</Button>
       </footer>
     </div>
   </dialog>;
