@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { ArrowRight, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, Minus, Pencil, Plus } from 'lucide-react';
+import { AirportField } from './airport-field';
+import { localAirportOptions, type AirportOption } from '@/lib/airport-options';
 import { Button } from './ui/button';
 import { FlightDateCalendar, type DateFieldName, type FlightDates } from './flight-date-calendar';
 import { FlightSheet } from './flight-sheet';
@@ -17,6 +19,13 @@ import { useFlightSearch } from './use-flight-search';
 const classNames: Record<string, string> = { economy: 'Эконом', comfort: 'Комфорт', business: 'Бизнес', first: 'Первый класс' };
 const fromTicket = (ticket: Flight): TicketInput => ({ originCode: ticket.originCode, destinationCode: ticket.destinationCode, departureDate: ticket.departureDate, returnDate: ticket.returnDate, adults: ticket.adults, children: ticket.children, infants: ticket.infants, cabinClass: ticket.cabinClass });
 
+type RouteField = 'originCode' | 'destinationCode';
+
+function routeOptions(input: Pick<TicketInput, RouteField>) {
+  const option = (code: string) => localAirportOptions(code).find((candidate) => candidate.code === code) ?? null;
+  return { originCode: option(input.originCode), destinationCode: option(input.destinationCode) };
+}
+
 export function FlightApp({ tickets, liveDepartureDate }: { tickets: Flight[]; liveDepartureDate: string | null }) {
   const liveSearch = liveDepartureDate !== null;
   const modeLabel = liveSearch ? 'Тестовый поиск билетов' : 'Демо на тестовых данных';
@@ -26,6 +35,7 @@ export function FlightApp({ tickets, liveDepartureDate }: { tickets: Flight[]; l
     ...(liveDepartureDate && { departureDate: liveDepartureDate, adults: 1, children: 0, infants: 0, cabinClass: 'economy' }),
   };
   const [form, setForm] = useState<TicketInput>(initialForm);
+  const [airports, setAirports] = useState(() => routeOptions(initialForm));
   const { state, reset, submit } = useFlightSearch();
   const previousStatus = useRef(state.status);
   const [calendar, setCalendar] = useState<{ field: DateFieldName; trigger: HTMLButtonElement } | null>(null);
@@ -53,6 +63,11 @@ export function FlightApp({ tickets, liveDepartureDate }: { tickets: Flight[]; l
     if (state.status === 'idle' && state.invalid) reset();
   };
 
+  function selectAirport(field: RouteField, option: AirportOption | null) {
+    setAirports((previous) => ({ ...previous, [field]: option }));
+    set(field, option?.code ?? '');
+  }
+
   function confirmDates(dates: FlightDates) {
     setForm((previous) => ({ ...previous, ...dates }));
     if (state.status === 'idle' && state.invalid) reset();
@@ -61,6 +76,7 @@ export function FlightApp({ tickets, liveDepartureDate }: { tickets: Flight[]; l
   function findAnotherFlight() {
     reset();
     setForm(initialForm);
+    setAirports(routeOptions(initialForm));
   }
 
   function selectTicket(ticket: Flight) {
@@ -68,11 +84,13 @@ export function FlightApp({ tickets, liveDepartureDate }: { tickets: Flight[]; l
       ? { ...initialForm, originCode: ticket.originCode, destinationCode: ticket.destinationCode }
       : fromTicket(ticket);
     setForm(input);
+    setAirports(routeOptions(input));
     void submit(input);
   }
 
   function selectStoryRoute(route: StoryRoute) {
     setForm((previous) => ({ ...previous, ...route }));
+    setAirports(routeOptions(route));
     if (state.status === 'idle' && state.invalid) reset();
     document.getElementById('search-title')?.focus({ preventScroll: true });
     document.getElementById('search')?.scrollIntoView({ behavior: 'instant' });
@@ -132,10 +150,10 @@ export function FlightApp({ tickets, liveDepartureDate }: { tickets: Flight[]; l
         {state.status === 'success' && <div className="search-result-width state-enter relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 pb-2 pt-4">
           <div>
             <h1 id="search-title" tabIndex={-1} className="flex flex-wrap items-baseline gap-x-2 text-xl font-semibold">
-              <span className="inline-flex items-center gap-2 whitespace-nowrap">
-                {cityName(form.originCode)} <ArrowRight className="size-4 shrink-0 text-[var(--brand)]" aria-hidden="true"/>
+              <span className="inline-flex items-center gap-2">
+                {(liveSearch ? airports.originCode?.label : null) ?? cityName(form.originCode)} <ArrowRight className="size-4 shrink-0 text-[var(--brand)]" aria-hidden="true"/>
               </span>
-              <span className="whitespace-nowrap">{cityName(form.destinationCode)}</span>
+              <span>{(liveSearch ? airports.destinationCode?.label : null) ?? cityName(form.destinationCode)}</span>
             </h1>
             <p className="mt-1 text-sm text-[var(--muted)]">{flightDateLabel(form.departureDate)}{form.returnDate && ` — ${flightDateLabel(form.returnDate)}`} · {passengerCount} {passengerWord} · {cabinName.toLowerCase()}</p>
           </div>
@@ -154,9 +172,14 @@ export function FlightApp({ tickets, liveDepartureDate }: { tickets: Flight[]; l
           </div>
           <form onSubmit={(event) => { event.preventDefault(); void submit(form); }}>
             <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
-              <div className="route-fields sm:col-span-2">
-                <Field label="Откуда"><select value={form.originCode} onChange={(e) => set('originCode', e.target.value)}>{cities.map((city) => <option key={city.code} value={city.code}>{city.name}</option>)}</select></Field>
-                <Field label="Куда"><select value={form.destinationCode} onChange={(e) => set('destinationCode', e.target.value)}>{cities.map((city) => <option key={city.code} value={city.code}>{city.name}</option>)}</select></Field>
+              <div className={`route-fields sm:col-span-2${liveSearch ? ' route-fields-live' : ''}`}>
+                {liveSearch ? <>
+                  <AirportField label="Откуда" selection={airports.originCode} onSelect={(option) => selectAirport('originCode', option)}/>
+                  <AirportField label="Куда" selection={airports.destinationCode} onSelect={(option) => selectAirport('destinationCode', option)}/>
+                </> : <>
+                  <Field label="Откуда"><select value={form.originCode} onChange={(e) => set('originCode', e.target.value)}>{cities.map((city) => <option key={city.code} value={city.code}>{city.name}</option>)}</select></Field>
+                  <Field label="Куда"><select value={form.destinationCode} onChange={(e) => set('destinationCode', e.target.value)}>{cities.map((city) => <option key={city.code} value={city.code}>{city.name}</option>)}</select></Field>
+                </>}
               </div>
               <div className="date-fields grid grid-cols-2 gap-3 sm:contents">
                 <DateField label="Туда" value={form.departureDate} onClick={(event) => setCalendar({ field: 'departure', trigger: event.currentTarget })}/>
@@ -192,7 +215,7 @@ export function FlightApp({ tickets, liveDepartureDate }: { tickets: Flight[]; l
         </div>
       </section>}
 
-      {state.status === 'success' && <TicketResults tickets={state.flights} forecasts={state.forecasts} source={state.source}/>}
+      {state.status === 'success' && <TicketResults tickets={state.flights} forecasts={state.forecasts} advice={state.advice} source={state.source}/>}
     </main>
 
     {calendar && <FlightDateCalendar value={form} {...calendar} onConfirm={confirmDates} onClose={() => setCalendar(null)}/>}

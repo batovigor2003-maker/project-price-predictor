@@ -27,6 +27,13 @@ export type TicketForecast = {
 };
 
 export type FlightResponse = { source: FlightSource; tickets: ResultTicket[] };
+export type AirHintForecast = { suggestion: 'Buy' | 'Wait'; dropProbability: number };
+
+export const flightStreamType = 'application/x-ndjson';
+export type FlightStreamEvent =
+  | ({ type: 'flights' } & FlightResponse)
+  | { type: 'forecast'; ids: string[]; forecast: AirHintForecast };
+
 export type ForecastResponse = { forecasts: Record<string, TicketForecast> };
 
 export function toFlight(ticket: Ticket): Flight {
