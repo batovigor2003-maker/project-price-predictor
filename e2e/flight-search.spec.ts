@@ -9,6 +9,9 @@ test('searches and shows a forecast using the seeded PostgreSQL catalog', async 
   });
 
   await page.goto('/flights');
+  const popularRoutes = page.getByRole('region', { name: 'Что ищут другие 👀' });
+  const sochiRoute = popularRoutes.getByRole('button', { name: 'Москва — Сочи' });
+  await expect(sochiRoute.getByText('🇷🇺', { exact: true })).toBeVisible();
   const forecast = page.waitForResponse(
     (response) =>
       new URL(response.url()).pathname === '/api/forecast' &&
