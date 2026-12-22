@@ -22,6 +22,8 @@ export function AirportField({ label, selection, onSelect, concreteOnly = false,
   selection: AirportOption | null;
   onSelect: (option: AirportOption | null) => void;
 }) {
+  const selectedAirport = concreteOnly ? selection : null;
+
   return <SuggestionField
     label={label}
     placeholder="Город или аэропорт"
@@ -30,8 +32,8 @@ export function AirportField({ label, selection, onSelect, concreteOnly = false,
     draftInput={draftInput}
     inputRef={inputRef}
     invalid={invalid}
-    findOptions={(query) => localAirportOptions(query, concreteOnly)}
-    searchOptions={concreteOnly ? searchDirectory : searchAirports}
+    findOptions={(query) => selectedAirport ? [selectedAirport] : localAirportOptions(query, concreteOnly)}
+    searchOptions={selectedAirport ? undefined : concreteOnly ? searchDirectory : searchAirports}
     queryForSelection={(option) => option.label.endsWith(', все аэропорты') ? option.label.split(',')[0] : option.code}
     formatSelection={concreteOnly ? ({ label, code, city }) => (city ?? label) + ', ' + code : undefined}
     renderSelection={concreteOnly ? ({ label, code, city }) => <>
