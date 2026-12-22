@@ -1,0 +1,65 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import type { SharedRefreshResponse } from '@/lib/shared-forecast-status';
+import type { PriceCheckResult } from '@/lib/price-check';
+import { savePriceCheck, savePriceCheckDraft } from '@/lib/price-check-session';
+import type { sharedFareDetails } from '@/lib/shared-forecast-fare';
+import { PriceCheckResults } from './price-check-results';
+
+export function SharedForecastView({ id, details, result, needsRefresh, calculatedAt }: {
+  id: string;
+  needsRefresh: boolean;
+  calculatedAt: string;
+  details: ReturnType<typeof sharedFareDetails>;
+  result: PriceCheckResult;
+}) {
+  const [current, setCurrent] = useState({ result, calculatedAt });
+  const [status, setStatus] = useState(needsRefresh ? 'loading' : 'ready');
+
+  useEffect(() => {
+    if (!needsRefresh) return;
+    const controller = new AbortController();
+    void (async () => {
+      try {
+        const response = await fetch(`/api/shared-forecasts/${id}`, { method: 'PATCH', signal: controller.signal });
+        if (!response.ok) throw new Error('Forecast refresh failed');
+        const refreshed = await response.json() as SharedRefreshResponse;
+        if (controller.signal.aborted) return;
+        if (refreshed.status === 'expired') {
+          window.location.replace('/?new=1');
+        } else if ('result' in refreshed) {
+          setCurrent({ result: refreshed.result, calculatedAt: refreshed.calculatedAt });
+          setStatus(refreshed.status);
+        } else {
+          setStatus('stale');
+        }
+      } catch {
+        if (!controller.signal.aborted) setStatus('stale');
+      }
+    })();
+    return () => controller.abort();
+  }, [id, needsRefresh]);
+
+  function openForm(clearPrice: boolean) {
+    savePriceCheck(null);
+    savePriceCheckDraft({
+      origin: details.origin,
+      destination: details.destination,
+      airline: { code: details.airline.code, label: details.airline.name },
+      dates: details.dates,
+      price: clearPrice ? '' : String(details.amount).replace('.', ','),
+      queries: { origin: '', destination: '', airline: '' },
+    });
+    window.location.assign('/');
+  }
+
+  return <>
+    {status !== 'ready' && <p role="status" className="search-result-width pt-3 text-sm text-[var(--muted)]">
+      {status === 'loading' ? 'Обновляем прогноз…' : `Обновление недоступно. Последний расчёт ${new Intl.DateTimeFormat('ru-RU', {
+        dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Moscow',
+      }).format(new Date(current.calculatedAt))} (мск).`}
+    </p>}
+    <PriceCheckResults {...details} result={current.result} sharePath={`/forecast/${id}`} onEdit={() => openForm(false)} onCheckAnother={() => openForm(true)}/>
+  </>;
+}

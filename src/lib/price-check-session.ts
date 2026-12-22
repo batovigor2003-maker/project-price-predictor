@@ -1,5 +1,5 @@
 import type { AirportOption } from './airport-options';
-import { isCalendarDate, moscowDate, parseRubles, type PriceCheckRequest, type PriceCheckResult } from './price-check';
+import { isCalendarDate, moscowDate, parseRubles, type PriceCheckRequest, type PriceCheckResponse } from './price-check';
 
 const resultKey = 'checkbilet:price-check-result:v1';
 const draftKey = 'checkbilet:price-check-draft:v1';
@@ -10,7 +10,7 @@ type SavedPriceCheck = {
   airline: { code: string; label: string };
   dates: Pick<PriceCheckRequest, 'departureDate' | 'returnDate'>;
   price: string;
-  result: PriceCheckResult;
+  result: PriceCheckResponse;
 };
 
 export type PriceCheckDraft = {

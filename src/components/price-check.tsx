@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { LoaderCircle } from 'lucide-react';
 import { cityName } from '@/lib/demo-data';
 import type { StoryRoute } from '@/lib/home-stories';
-import { findAirlines, moscowDate, parseRubles, type PriceCheckRequest, type PriceCheckResult } from '@/lib/price-check';
+import { findAirlines, moscowDate, parseRubles, type PriceCheckRequest, type PriceCheckResponse } from '@/lib/price-check';
 import { readPriceCheckDraft, readSavedPriceCheck, savePriceCheck, savePriceCheckDraft } from '@/lib/price-check-session';
 import { localAirportOptions, type AirportOption } from '@/lib/airport-options';
 import { AirlineLogo } from './airline-logo';
@@ -12,6 +12,7 @@ import { AirportField } from './airport-field';
 import { FlightDateCalendar, type DateFieldName, type FlightDates } from './flight-date-calendar';
 import { FlightDateField } from './flight-date-field';
 import { FeaturedRoutes } from './featured-routes';
+import { PriceCheckNotice } from './price-check-notice';
 import { PriceCheckResults } from './price-check-results';
 import { PriceInput } from './price-input';
 import { SuggestionField } from './suggestion-field';
@@ -24,9 +25,10 @@ type CheckField = 'origin' | 'destination' | 'departure' | 'return' | 'airline' 
 
 const labelClass = 'block text-xs font-medium text-[var(--muted)]';
 
-export function PriceCheck({ featured, defaultDepartureDate }: {
+export function PriceCheck({ featured, defaultDepartureDate, reset = false }: {
   featured: (StoryRoute & { id: number })[];
   defaultDepartureDate: string;
+  reset?: boolean;
 }) {
   const [origin, setOrigin] = useState<AirportOption | null>(null);
   const [destination, setDestination] = useState<AirportOption | null>(null);
@@ -38,7 +40,8 @@ export function PriceCheck({ featured, defaultDepartureDate }: {
   const [price, setPrice] = useState('');
   const amount = parseRubles(price);
   const [calendar, setCalendar] = useState<{ field: DateFieldName; trigger: HTMLButtonElement } | null>(null);
-  const [result, setResult] = useState<PriceCheckResult | null>(null);
+  const [result, setResult] = useState<PriceCheckResponse | null>(null);
+  const [showShareHint, setShowShareHint] = useState(false);
   const [notice, setNotice] = useState<{ text: string } | null>(null);
   const [invalid, setInvalid] = useState<Partial<Record<CheckField, string>>>({});
   const [pending, setPending] = useState(false);
@@ -55,6 +58,13 @@ export function PriceCheck({ featured, defaultDepartureDate }: {
   useKeyboardScrollRestore(formRef, !result);
   useEffect(() => () => request.current?.abort(), []);
   useEffect(() => {
+    if (reset) {
+      savePriceCheck(null);
+      savePriceCheckDraft(null);
+      window.history.replaceState(null, '', '/');
+      setRestored(true);
+      return;
+    }
     const savedResult = readSavedPriceCheck();
     const savedDraft = savedResult ? null : readPriceCheckDraft();
     const saved = savedResult ?? savedDraft;
@@ -68,7 +78,7 @@ export function PriceCheck({ featured, defaultDepartureDate }: {
     if (savedResult) setResult(savedResult.result);
     if (savedDraft) setQueries(savedDraft.queries);
     setRestored(true);
-  }, []);
+  }, [reset]);
   useEffect(() => {
     if (!restored || result) return;
     const hasDraft = origin || destination || selectedAirline || price ||
@@ -95,6 +105,7 @@ export function PriceCheck({ featured, defaultDepartureDate }: {
     returnToForm.current = true;
     if (clearPrice) setPrice('');
     setResult(null);
+    setShowShareHint(false);
   }
 
   function clearInvalid(field: CheckField) {
@@ -118,6 +129,25 @@ export function PriceCheck({ featured, defaultDepartureDate }: {
     clearInvalid('destination');
     searchHeading.current?.focus({ preventScroll: true });
     document.getElementById('search')?.scrollIntoView({ behavior: 'instant' });
+  }
+
+  async function prepareShare() {
+    if (!origin || !destination || !selectedAirline || !result) return;
+    try {
+      const response = await fetch('/api/price-check', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ originCode: origin.code, destinationCode: destination.code, airline, price, ...dates }),
+        signal: AbortSignal.timeout(25_000),
+      });
+      if (!response.ok) return;
+      const checked = await response.json() as PriceCheckResponse;
+      if (!checked.sharePath) return;
+      savePriceCheck({ origin, destination, airline: selectedAirline, dates, price, result: checked });
+      setResult(checked);
+      return checked.sharePath;
+    } catch {
+      return undefined;
+    }
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -163,9 +193,10 @@ export function PriceCheck({ featured, defaultDepartureDate }: {
       if (response.status === 400) {
         setNotice({ text: 'Проверьте аэропорты, даты и цену билета.' });
       } else if (response.ok) {
-        const checked = await response.json() as PriceCheckResult;
+        const checked = await response.json() as PriceCheckResponse;
         if (controller.signal.aborted) return;
         savePriceCheck({ origin, destination, airline: selectedAirline, dates, price, result: checked });
+        setShowShareHint(true);
         setResult(checked);
       } else {
         setNotice({ text: 'Не удалось получить прогноз. Попробуйте ещё раз.' });
@@ -200,6 +231,9 @@ export function PriceCheck({ featured, defaultDepartureDate }: {
           airline={{ code: selectedAirline.code, name: selectedAirline.label }}
           amount={amount}
           result={result}
+          sharePath={result.sharePath}
+          showShareHint={showShareHint}
+          prepareShare={prepareShare}
           headingRef={resultHeading}
           onEdit={() => openForm(false)}
           onCheckAnother={() => openForm(true)}
@@ -293,6 +327,6 @@ export function PriceCheck({ featured, defaultDepartureDate }: {
         focusAfterConfirm={calendar.field === 'departure' ? () => airlineInput.current?.focus() : undefined}
       />}
     </main>
-    {notice && <div role="alert" className="price-check-toast">{notice.text}</div>}
+    {notice && <PriceCheckNotice text={notice.text}/>}
   </div>;
 }

@@ -73,6 +73,8 @@ export type PriceCheckResult = {
   historicalRange?: HistoricalPriceRange;
 };
 
+export type PriceCheckResponse = PriceCheckResult & { sharePath?: string };
+
 export function formatPriceInput(value: string) {
   const cleaned = value.trim().replace(/₽$/, '').replace(/[ \u00a0\u202f]/g, '').replace('.', ',');
   if (cleaned === '') return '';

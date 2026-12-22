@@ -1,6 +1,7 @@
 import { ArrowRight, Pencil } from 'lucide-react';
 import type { ReactNode, Ref } from 'react';
 import { AirlineLogo } from './airline-logo';
+import { Button } from './ui/button';
 
 export function FlightResultHeading({ origin, destination, summary, actions, headingRef }: {
   origin: string;
@@ -24,10 +25,10 @@ export function FlightResultHeading({ origin, destination, summary, actions, hea
 }
 
 export function EditFlightButton({ onClick }: { onClick: () => void }) {
-  return <button type="button" onClick={onClick} aria-label="Изменить параметры поиска"
-    className="grid size-11 shrink-0 place-items-center rounded-xl bg-[#E0E7FC] text-[#2946EB] after:absolute after:inset-0 after:content-['']">
+  return <Button type="button" variant="subtle" onClick={onClick} aria-label="Изменить параметры поиска"
+    className="grid size-11 shrink-0 place-items-center p-0 after:absolute after:inset-0 after:content-['']">
     <Pencil size={22} strokeWidth={2} aria-hidden="true"/>
-  </button>;
+  </Button>;
 }
 
 export function FlightResultCard({ label, price, priceNote, extra, children }: {

@@ -4,9 +4,10 @@ import { dateAfter, demoTickets } from '@/lib/demo-data';
 
 export const dynamic = 'force-dynamic';
 
-export default function Home() {
+export default async function Home({ searchParams }: { searchParams: Promise<{ new?: string }> }) {
+  const reset = (await searchParams).new === '1';
   const featured = demoTickets().filter((_, index) => index % 10 === 0)
     .map(({ id, originCode, destinationCode }) => ({ id, originCode, destinationCode }));
   const today = new Date(moscowDate() + 'T00:00:00Z');
-  return <PriceCheck featured={featured} defaultDepartureDate={dateAfter(7, today)}/>;
+  return <PriceCheck featured={featured} defaultDepartureDate={dateAfter(7, today)} reset={reset}/>;
 }

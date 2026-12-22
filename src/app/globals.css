@@ -638,9 +638,59 @@ html:has(.story-dialog[open]) { overflow: hidden; overscroll-behavior: none; }
   box-shadow: 0 6px 20px rgb(23 32 51 / .2);
 }
 
+.price-check-toast-animated { animation: price-check-toast-visibility ease-in-out both; }
+@keyframes price-check-toast-visibility {
+  0%, 100% { opacity: 0; transform: translateY(-4px); }
+  20%, 76% { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .price-check-toast-animated { animation-name: none; }
+}
+
+.forecast-share-row {
+  --share-action-size: 3.75rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--share-action-size);
+  gap: 8px;
+}
+.forecast-share-row > a, .forecast-share-control > button { height: var(--share-action-size); }
+
+.forecast-share-hint {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  z-index: 1;
+  pointer-events: none;
+  border-radius: 10px;
+  background: var(--ink);
+  color: white;
+  padding: 8px 12px;
+  white-space: nowrap;
+  font-size: .8125rem;
+  font-weight: 500;
+  animation: forecast-share-hint ease-in-out both;
+}
+.forecast-share-hint::after {
+  content: '';
+  position: absolute;
+  bottom: -6px;
+  right: calc(var(--share-action-size) / 2 - 6px);
+  border: 6px solid transparent;
+  border-top-color: var(--ink);
+  border-bottom: 0;
+}
+@keyframes forecast-share-hint {
+  0% { opacity: 0; transform: translateY(4px); }
+  16%, 84% { opacity: 1; transform: translateY(0); }
+  100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .forecast-share-hint { animation: none; }
+}
+
 .ticket-itinerary-simple { align-items: center; }
 
-.price-forecast-card { padding: 16px; }
+.price-forecast-card { padding: 20px 16px; }
 @media (max-width: 639px) {
   .price-check-results-shell #search { padding-top: 0; }
   .price-check-results-shell .app-main { padding-bottom: max(24px, env(safe-area-inset-bottom)); }
@@ -666,33 +716,30 @@ html:has(.story-dialog[open]) { overflow: hidden; overscroll-behavior: none; }
 }
 .price-history {
   --history-marker: clamp(6px, var(--history-position), calc(100% - 6px));
-  margin-top: 12px;
+  width: 90%;
+  max-width: 24rem;
+  margin: 16px auto 0;
 }
 .price-history-value {
   position: relative;
-  left: var(--history-position);
+  left: clamp(4.5rem, var(--history-position), calc(100% - 4.5rem));
   width: max-content;
-  max-width: 100%;
-  margin-bottom: 11px;
-  transform: translateX(calc(-1 * var(--history-position)));
+  max-width: min(9rem, 100%);
+  transform: translateX(-50%);
   overflow-wrap: anywhere;
 }
 .price-history-track {
   position: relative;
-  height: 7px;
-  border-radius: 999px;
-  background: linear-gradient(90deg, #41a771, #ebcd77 50%, #db8a95);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  height: 6px;
+  margin-top: 14px;
 }
-.price-history-track::before {
-  content: '';
-  position: absolute;
-  left: var(--history-marker);
-  bottom: 8px;
-  width: 1px;
-  height: 8px;
-  background: var(--ink);
-  transform: translateX(-50%);
-}
+.price-history-track > :nth-child(-n + 3) { border-radius: 999px; }
+.price-history-track > :nth-child(1) { background: #9dcdb1; }
+.price-history-track > :nth-child(2) { background: #ecd589; }
+.price-history-track > :nth-child(3) { background: #e5a5ab; }
 .price-history-marker {
   position: absolute;
   top: 50%;
