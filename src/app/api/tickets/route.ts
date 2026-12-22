@@ -1,20 +1,25 @@
+import { isFlightSearchEnabled } from '@/lib/flight-search-mode';
 import { NextResponse } from 'next/server';
 import { readSearchInput } from '@/lib/search-input';
-import type { FlightResponse } from '@/lib/search-contract';
+import { flightStreamType, type FlightResponse } from '@/lib/search-contract';
 import { getIgnavApiKey, IgnavError, searchIgnav } from '@/lib/ignav';
 import { findDemoResults, listTickets } from '@/lib/ticket-service';
+
+import { streamFlights } from '@/lib/flight-stream';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
+  if (!isFlightSearchEnabled()) return new Response(null, { status: 404 });
   return NextResponse.json(await listTickets());
 }
 
 export async function POST(request: Request) {
-  const input = await readSearchInput(request);
+  if (!isFlightSearchEnabled()) return new Response(null, { status: 404 });
+  const apiKey = getIgnavApiKey();
+  const input = await readSearchInput(request, Boolean(apiKey));
   if (!input) return NextResponse.json({ code: 'invalid_search' }, { status: 400 });
 
-  const apiKey = getIgnavApiKey();
   if (apiKey) {
     if (input.adults + input.children + input.infants > 9) {
       return NextResponse.json({ code: 'invalid_search' }, { status: 400 });
@@ -22,7 +27,11 @@ export async function POST(request: Request) {
 
     try {
       const tickets = await searchIgnav(input, apiKey, request.signal);
-      return NextResponse.json({ source: 'ignav', tickets } satisfies FlightResponse);
+      const result = { source: 'ignav', tickets } satisfies FlightResponse;
+      if (request.headers.get('accept') === flightStreamType) {
+        return streamFlights(result, input, request.signal);
+      }
+      return NextResponse.json(result);
     } catch (error) {
       if (error instanceof IgnavError && error.code === 'departure_date_in_past') {
         return NextResponse.json({ code: 'invalid_search' }, { status: 400 });

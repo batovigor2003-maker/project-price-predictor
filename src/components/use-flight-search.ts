@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { TicketInput } from '@/lib/demo-data';
-import type { FlightResponse, FlightSource, ForecastResponse, ResultTicket, TicketForecast } from '@/lib/search-contract';
+import type { AirHintForecast, FlightResponse, FlightSource, ForecastResponse, ResultTicket, TicketForecast } from '@/lib/search-contract';
 import { requestSearch, SearchRequestError } from '@/lib/search-request';
 
 type SearchStage = { step: 'flights' } | { step: 'forecast'; flights: ResultTicket[] };
@@ -10,7 +10,7 @@ type SearchStage = { step: 'flights' } | { step: 'forecast'; flights: ResultTick
 type SearchState =
   | { status: 'idle'; invalid?: boolean }
   | { status: 'loading_flights' | 'loading_forecast' | 'no_flights' }
-  | { status: 'success'; source: FlightSource; flights: ResultTicket[]; forecasts: Record<string, TicketForecast> }
+  | { status: 'success'; source: FlightSource; flights: ResultTicket[]; forecasts: Record<string, TicketForecast>; advice?: Record<string, AirHintForecast> }
   | { status: 'network_error' | 'service_error'; stage: SearchStage; input: TicketInput };
 
 export function useFlightSearch() {
@@ -34,12 +34,25 @@ export function useFlightSearch() {
     activeRequest.current = controller;
     const isCurrent = () => activeRequest.current === controller && !controller.signal.aborted;
     let stage = initialStage;
+    let receivedLiveFlights = false;
 
     try {
       if (stage.step === 'flights') {
         setState({ status: 'loading_flights' });
-        const result = await requestSearch<FlightResponse>('/api/tickets', input, controller.signal);
-        if (!isCurrent()) return;
+        const result = await requestSearch<FlightResponse>('/api/tickets', input, controller.signal, (event) => {
+          if (!isCurrent()) return;
+          if (event.type === 'flights' && event.source === 'ignav' && event.tickets.length > 0) {
+            receivedLiveFlights = true;
+            setState({ status: 'success', source: 'ignav', flights: event.tickets, forecasts: {}, advice: {} });
+          }
+          if (event.type === 'forecast') {
+            setState((previous) => previous.status === 'success' ? {
+              ...previous,
+              advice: { ...previous.advice, ...Object.fromEntries(event.ids.map((id) => [id, event.forecast])) },
+            } : previous);
+          }
+        });
+        if (!isCurrent() || receivedLiveFlights) return;
         if (!Array.isArray(result?.tickets)) throw new SearchRequestError('service_error');
         if (result.tickets.length === 0) {
           setState({ status: 'no_flights' });
@@ -61,7 +74,7 @@ export function useFlightSearch() {
       }
       setState({ status: 'success', source: 'demo', flights, forecasts: result.forecasts });
     } catch (error) {
-      if (!isCurrent()) return;
+      if (!isCurrent() || receivedLiveFlights) return;
       const kind = error instanceof SearchRequestError ? error.kind : 'service_error';
       switch (kind) {
         case 'invalid_search':

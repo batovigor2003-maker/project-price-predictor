@@ -1,4 +1,6 @@
-import { integer, pgTable, serial, text, date, timestamp } from 'drizzle-orm/pg-core';
+import { integer, jsonb, pgTable, serial, text, date, timestamp, uuid } from 'drizzle-orm/pg-core';
+import type { PriceCheckResult } from '@/lib/price-check';
+import type { CheckedFare } from '@/lib/price-check-service';
 
 export const tickets = pgTable('tickets', {
   id: serial('id').primaryKey(),
@@ -19,3 +21,13 @@ export const tickets = pgTable('tickets', {
 });
 
 export type Ticket = typeof tickets.$inferSelect;
+
+export const sharedForecasts = pgTable('shared_forecasts', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  fare: jsonb('fare').$type<CheckedFare>().notNull(),
+  originalResult: jsonb('original_result').$type<PriceCheckResult>().notNull(),
+  latestResult: jsonb('latest_result').$type<PriceCheckResult>().notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  sharedAt: timestamp('shared_at', { withTimezone: true }),
+  refreshedAt: timestamp('refreshed_at', { withTimezone: true }),
+});

@@ -1,13 +1,15 @@
-import { listTickets } from '@/lib/ticket-service';
-import { getIgnavApiKey } from '@/lib/ignav';
+import { PriceCheck } from '@/components/price-check';
+import { airlineLogoSprite } from '@/lib/airline-logo-sprite';
+import { moscowDate } from '@/lib/price-check';
 import { dateAfter } from '@/lib/demo-data';
-import { toFlight } from '@/lib/search-contract';
-import { FlightApp } from '@/components/flight-app';
 
 export const dynamic = 'force-dynamic';
 
-export default async function Home() {
-  const { tickets } = await listTickets();
-  const liveDepartureDate = getIgnavApiKey() ? dateAfter(14) : null;
-  return <FlightApp tickets={tickets.map(toFlight)} liveDepartureDate={liveDepartureDate} />;
+export default async function Home({ searchParams }: { searchParams: Promise<{ new?: string }> }) {
+  const reset = (await searchParams).new === '1';
+  const today = new Date(moscowDate() + 'T00:00:00Z');
+  return <>
+    <link rel="preload" as="image" href={airlineLogoSprite}/>
+    <PriceCheck defaultDepartureDate={dateAfter(7, today)} reset={reset}/>
+  </>;
 }
