@@ -1,10 +1,11 @@
 import { useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { X } from 'lucide-react';
 import { Button } from './ui/button';
 
 const dismissDistance = 72;
 
-export function FlightSheet({ title, titleId, closeLabel, trigger, className, children, confirmDisabled, onConfirm, onClose }: {
+export function FlightSheet({ title, titleId, closeLabel, trigger, className, children, confirmDisabled, onConfirm, onClose, focusAfterConfirm }: {
   title: string;
   titleId: string;
   closeLabel: string;
@@ -14,6 +15,7 @@ export function FlightSheet({ title, titleId, closeLabel, trigger, className, ch
   confirmDisabled?: boolean;
   onConfirm?: () => void;
   onClose: () => void;
+  focusAfterConfirm?: () => void;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -57,6 +59,16 @@ export function FlightSheet({ title, titleId, closeLabel, trigger, className, ch
   function close(confirm = false, focusTrigger = true) {
     const dialog = dialogRef.current;
     if (!dialog || closeAction.current) return;
+    if (confirm && focusAfterConfirm) {
+      // Release the modal and move focus in the same gesture so mobile Safari can open the keyboard.
+      restoreTriggerFocus.current = false;
+      flushSync(() => {
+        onConfirm?.();
+        onClose();
+      });
+      focusAfterConfirm();
+      return;
+    }
     restoreTriggerFocus.current = focusTrigger;
     closeAction.current = () => {
       if (confirm) onConfirm?.();

@@ -1,15 +1,16 @@
 import { CalendarDays } from 'lucide-react';
-import type { MouseEvent } from 'react';
+import type { MouseEvent, RefObject } from 'react';
 import { flightDateLabel } from '@/lib/flight-date-label';
 
-export function FlightDateField({ label, value, onClick, placeholder = 'Выберите дату', invalid = false }: {
+export function FlightDateField({ label, value, onClick, placeholder = 'Выберите дату', invalid = false, buttonRef }: {
   label: string;
   value: string;
   onClick: (event: MouseEvent<HTMLButtonElement>) => void;
   placeholder?: string;
   invalid?: boolean;
+  buttonRef?: RefObject<HTMLButtonElement | null>;
 }) {
-  return <button type="button" aria-haspopup="dialog" aria-invalid={invalid || undefined} data-field-invalid={invalid || undefined} onClick={onClick} className="date-control flex min-h-14 min-w-0 items-center justify-between gap-1 py-2 pl-4 pr-2.5 text-left sm:pr-4">
+  return <button ref={buttonRef} type="button" aria-haspopup="dialog" aria-invalid={invalid || undefined} data-field-invalid={invalid || undefined} onClick={onClick} className="date-control flex min-h-14 min-w-0 items-center justify-between gap-1 py-2 pl-4 pr-2.5 text-left sm:pr-4">
     <span className="min-w-0">
       <span className="block text-xs font-medium text-[var(--muted)]">{label}</span>
       <span className={`block truncate text-base font-medium ${value ? '' : 'text-[var(--muted)]'}`}>

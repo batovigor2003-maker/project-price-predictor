@@ -1,12 +1,13 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Check, ChevronDown, Minus, Pencil, Plus } from 'lucide-react';
+import { Check, ChevronDown, Minus, Plus } from 'lucide-react';
 import { AirportField } from './airport-field';
 import { localAirportOptions, type AirportOption } from '@/lib/airport-options';
 import { Button } from './ui/button';
 import { FlightDateCalendar, type DateFieldName, type FlightDates } from './flight-date-calendar';
 import { FlightDateField } from './flight-date-field';
+import { EditFlightButton, FlightResultHeading } from './flight-result-card';
 import { FlightSheet } from './flight-sheet';
 import { FeaturedRoutes } from './featured-routes';
 import { HomeStories } from './home-stories';
@@ -130,7 +131,7 @@ export function FlightApp({ tickets, liveDepartureDate }: { tickets: Flight[]; l
           event.preventDefault();
           findAnotherFlight();
           window.scrollTo({ top: 0, behavior: 'instant' });
-        }} className="flex items-center gap-2.5 text-base font-semibold"><span className="brand-mark" aria-hidden="true"><span className="size-2 rounded-full bg-white"/></span>Чекбилет</a>
+        }} className="text-base font-semibold">ЧЕКБИЛЕТ</a>
         <span className="text-xs text-white/80">{modeLabel}</span>
       </div>
     </header>
@@ -139,25 +140,12 @@ export function FlightApp({ tickets, liveDepartureDate }: { tickets: Flight[]; l
       {idle && <HomeStories onRoute={selectStoryRoute}/>}
 
       <section id="search" className={feedback ? undefined : 'scroll-mt-4 pt-3 sm:pt-5'} aria-labelledby="search-title">
-        {state.status === 'success' && <div className="search-result-width state-enter relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 pb-2 pt-4">
-          <div>
-            <h1 id="search-title" tabIndex={-1} className="flex flex-wrap items-baseline gap-x-2 text-xl font-semibold">
-              <span className="inline-flex items-center gap-2">
-                {(liveSearch ? airports.originCode?.label : null) ?? cityName(form.originCode)} <ArrowRight className="size-4 shrink-0 text-[var(--brand)]" aria-hidden="true"/>
-              </span>
-              <span>{(liveSearch ? airports.destinationCode?.label : null) ?? cityName(form.destinationCode)}</span>
-            </h1>
-            <p className="mt-1 text-sm text-[var(--muted)]">{flightDateLabel(form.departureDate)}{form.returnDate && ` — ${flightDateLabel(form.returnDate)}`} · {passengerCount} {passengerWord} · {cabinName.toLowerCase()}</p>
-          </div>
-          <button
-            type="button"
-            onClick={reset}
-            aria-label="Изменить параметры поиска"
-            className="grid size-11 place-items-center rounded-xl bg-[#E0E7FC] text-[#2946EB] after:absolute after:inset-0 after:content-['']"
-          >
-            <Pencil size={22} strokeWidth={2} aria-hidden="true"/>
-          </button>
-        </div>}
+        {state.status === 'success' && <FlightResultHeading
+          origin={(liveSearch ? airports.originCode?.label : null) ?? cityName(form.originCode)}
+          destination={(liveSearch ? airports.destinationCode?.label : null) ?? cityName(form.destinationCode)}
+          summary={<>{flightDateLabel(form.departureDate)}{form.returnDate && ` — ${flightDateLabel(form.returnDate)}`} · {passengerCount} {passengerWord} · {cabinName.toLowerCase()}</>}
+          actions={<EditFlightButton onClick={reset}/>}
+        />}
         {idle && <div className="search-card">
           <div className="mb-3 max-w-2xl sm:mb-5">
             <h1 id="search-title" tabIndex={-1} className="search-heading">{liveSearch ? 'Найдите авиабилет' : 'Покупать сейчас или подождать?'}</h1>

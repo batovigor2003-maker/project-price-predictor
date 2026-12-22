@@ -25,7 +25,11 @@ export async function POST(request: Request) {
     originCode, destinationCode, airline, departureDate, returnDate, amount, currency: 'RUB',
   }, key, request.signal);
 
-  if (result.status === 'advice') return NextResponse.json({ forecast: result.forecast } satisfies PriceCheckResult);
-  if (result.status === 'no_advice') return NextResponse.json({ forecast: null } satisfies PriceCheckResult);
+  if (result.status === 'advice' || result.status === 'no_advice') {
+    return NextResponse.json({
+      forecast: result.status === 'advice' ? result.forecast : null,
+      historicalRange: result.historicalRange,
+    } satisfies PriceCheckResult);
+  }
   return NextResponse.json({ code: 'unavailable' }, { status: 503 });
 }

@@ -1,4 +1,5 @@
 import type { TicketInput } from './demo-data';
+import type { HistoricalPriceRange } from './price-check';
 import type { AirHintForecast, ResultTicket } from './search-contract';
 
 const currencies = new Set(['EUR', 'GBP', 'USD', 'RUB', 'PLN', 'HUF', 'DKK', 'SEK']);
@@ -47,8 +48,18 @@ function ticketPredictionUrl(ticket: ResultTicket, input: TicketInput) {
   });
 }
 
-type Prediction = { status: 'advice'; forecast: AirHintForecast }
-  | { status: 'no_advice' | 'unavailable' | 'stop' };
+type Prediction =
+  | { status: 'advice'; forecast: AirHintForecast; historicalRange?: HistoricalPriceRange }
+  | { status: 'no_advice'; historicalRange?: HistoricalPriceRange }
+  | { status: 'unavailable' | 'stop' };
+
+function parseHistoricalRange(value: unknown): HistoricalPriceRange | undefined {
+  if (!Array.isArray(value)) return;
+  const [min, max] = value;
+  if (typeof min !== 'number' || typeof max !== 'number' ||
+    !Number.isFinite(min) || !Number.isFinite(max) || min <= 0 || max < min) return;
+  return { min, max };
+}
 
 async function getPrediction(url: string, key: string, signal: AbortSignal): Promise<Prediction> {
   const endpoint = new URL(url);
@@ -58,11 +69,13 @@ async function getPrediction(url: string, key: string, signal: AbortSignal): Pro
     if ([401, 403, 429].includes(response.status)) return { status: 'stop' };
     if (response.status === 400 || response.status === 404) return { status: 'no_advice' };
     if (!response.ok) return { status: 'unavailable' };
-    const { suggestion, confidence } = await response.json() ?? {};
-    if (suggestion === 'None') return { status: 'no_advice' };
+    const { suggestion, confidence, price_range } = await response.json() ?? {};
+    const historicalRange = parseHistoricalRange(price_range);
+    const history = historicalRange ? { historicalRange } : {};
+    if (suggestion === 'None') return { status: 'no_advice', ...history };
     if (suggestion !== 'Buy' && suggestion !== 'Wait') return { status: 'unavailable' };
     if (typeof confidence !== 'number' || !Number.isFinite(confidence) || confidence < 0 || confidence > 100) return { status: 'unavailable' };
-    return { status: 'advice', forecast: { suggestion, dropProbability: confidence } };
+    return { status: 'advice', forecast: { suggestion, dropProbability: confidence }, ...history };
   } catch {
     return { status: 'unavailable' };
   }

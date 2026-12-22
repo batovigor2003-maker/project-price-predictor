@@ -37,9 +37,10 @@ type Props = {
   trigger: HTMLButtonElement;
   onConfirm: (dates: FlightDates) => void;
   onClose: () => void;
+  focusAfterConfirm?: () => void;
 };
 
-export function FlightDateCalendar({ value, field, trigger, onConfirm, onClose }: Props) {
+export function FlightDateCalendar({ value, field, trigger, onConfirm, onClose, focusAfterConfirm }: Props) {
   const titleId = useId();
   const monthId = useId();
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -154,6 +155,7 @@ export function FlightDateCalendar({ value, field, trigger, onConfirm, onClose }
     confirmDisabled={!departure}
     onConfirm={() => onConfirm({ departureDate: departure, returnDate: roundTrip ? returnDate : null })}
     onClose={onClose}
+    focusAfterConfirm={focusAfterConfirm}
   >
     <div className="flight-date-main">
       <div className="flight-date-controls">

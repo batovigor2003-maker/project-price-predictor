@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { forecastTickets } from '../src/lib/airhint.ts';
+import { forecastTickets, predictPrice } from '../src/lib/airhint.ts';
 import type { FlightLeg, ResultTicket } from '../src/lib/search-contract.ts';
 
 const input = {
@@ -74,4 +74,27 @@ test('offers for the same airline and date have separate predictions when airpor
     '/api/predict/SU/SVO/KRR/2027-01-18:9500',
     '/api/predict/SU/VKO/AER/2027-01-18:9500',
   ]);
+});
+
+test('price check parses only the historical boundaries, separately from advice', async (t) => {
+  const cases = [
+    { body: { suggestion: 'Wait', confidence: 54, price_range: [3000, 7000, 4100] },
+      expected: { status: 'advice', forecast: { suggestion: 'Wait', dropProbability: 54 }, historicalRange: { min: 3000, max: 7000 } } },
+    { body: { suggestion: 'None', price_range: [5000, 5000, 5000] },
+      expected: { status: 'no_advice', historicalRange: { min: 5000, max: 5000 } } },
+    { body: { suggestion: 'Buy', confidence: 18, price_range: [7000, 3000, 9900] },
+      expected: { status: 'advice', forecast: { suggestion: 'Buy', dropProbability: 18 } } },
+    { body: { suggestion: 'None' }, expected: { status: 'no_advice' } },
+  ];
+
+  for (const { body, expected } of cases) {
+    t.mock.method(globalThis, 'fetch', async (endpoint: URL) => {
+      assert.equal(endpoint.searchParams.get('price'), '5000');
+      assert.equal(endpoint.searchParams.get('currency'), 'RUB');
+      return Response.json(body);
+    }, { times: 1 });
+    const result = await predictPrice({ ...input, airline: 'SU', amount: 5000, currency: 'RUB' },
+      'test-key', new AbortController().signal);
+    assert.deepEqual(result, expected);
+  }
 });
