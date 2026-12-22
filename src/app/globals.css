@@ -643,11 +643,12 @@ html:has(.story-dialog[open]) { overflow: hidden; overscroll-behavior: none; }
 .price-forecast-card { padding: 16px; }
 @media (max-width: 639px) {
   .price-check-results-shell #search { padding-top: 0; }
+  .price-check-results-shell .app-main { padding-bottom: max(24px, env(safe-area-inset-bottom)); }
   .price-check-result-viewport {
     --app-header-height: calc(var(--header-content-height) + env(safe-area-inset-top));
-    min-height: calc(100dvh - var(--app-header-height));
-    padding-top: 12px;
-    padding-bottom: max(8px, env(safe-area-inset-bottom));
+    /* Keep the actions in place as mobile browser controls expand and collapse. */
+    min-height: calc(100svh - var(--app-header-height));
+    padding-block: 12px 8px;
   }
 }
 .price-forecast-gauge {

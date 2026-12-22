@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 
 type Suggestion = { code: string; label: string };
 type LookupResult<T> = { options?: T[]; incomplete?: boolean };
@@ -9,7 +9,7 @@ export type SuggestionDraft = { value: string; onChange: (value: string) => void
 export function SuggestionField<T extends Suggestion>({
   label, placeholder, selection, onSelect, findOptions, searchOptions, queryForSelection, formatSelection, renderSelection,
   renderOption, noMatches, loadingMessage, failureMessage, draftInput, className = 'airport-field', invalid = false,
-  keepListWithinPage = false,
+  keepListWithinPage = false, inputRef: externalInputRef,
 }: {
   label: string;
   placeholder: string;
@@ -28,9 +28,11 @@ export function SuggestionField<T extends Suggestion>({
   className?: string;
   invalid?: boolean;
   keepListWithinPage?: boolean;
+  inputRef?: RefObject<HTMLInputElement | null>;
 }) {
   const id = useId();
-  const inputRef = useRef<HTMLInputElement>(null);
+  const localInputRef = useRef<HTMLInputElement>(null);
+  const inputRef = externalInputRef ?? localInputRef;
   const popupRef = useRef<HTMLDivElement>(null);
   const [localDraft, setLocalDraft] = useState('');
   const draft = draftInput?.value ?? localDraft;

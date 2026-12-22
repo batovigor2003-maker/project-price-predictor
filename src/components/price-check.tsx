@@ -45,6 +45,9 @@ export function PriceCheck({ featured, defaultDepartureDate }: {
   const request = useRef<AbortController | null>(null);
   const searchHeading = useRef<HTMLHeadingElement>(null);
   const resultHeading = useRef<HTMLHeadingElement>(null);
+  const destinationInput = useRef<HTMLInputElement>(null);
+  const departureButton = useRef<HTMLButtonElement>(null);
+  const airlineInput = useRef<HTMLInputElement>(null);
   const priceInput = useRef<HTMLInputElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const returnToForm = useRef(false);
@@ -217,20 +220,22 @@ export function PriceCheck({ featured, defaultDepartureDate }: {
                     if (option && option.code !== destination?.code) {
                       clearInvalid('origin');
                       if (destination) clearInvalid('destination');
+                      destinationInput.current?.focus();
                     }
                   }} concreteOnly/>
-                  <AirportField label="Куда" selection={destination} invalid={Boolean(invalid.destination)}
+                  <AirportField label="Куда" inputRef={destinationInput} selection={destination} invalid={Boolean(invalid.destination)}
                     draftInput={{ value: queries.destination, onChange: (value) => setQueries((previous) => ({ ...previous, destination: value })) }}
                     onSelect={(option) => {
                     setDestination(option);
                     if (option && option.code !== origin?.code) {
                       clearInvalid('destination');
                       if (origin) clearInvalid('origin');
+                      departureButton.current?.click();
                     }
                   }} concreteOnly/>
                 </div>
                 <div className="date-fields grid grid-cols-2 gap-3 sm:contents">
-                  <FlightDateField label="Туда" value={dates.departureDate} invalid={Boolean(invalid.departure)}
+                  <FlightDateField label="Туда" buttonRef={departureButton} value={dates.departureDate} invalid={Boolean(invalid.departure)}
                     onClick={(event) => setCalendar({ field: 'departure', trigger: event.currentTarget })}/>
                   <FlightDateField label="Обратно" value={dates.returnDate ?? ''} invalid={Boolean(invalid.return)} placeholder="Выбрать"
                     onClick={(event) => setCalendar({ field: 'return', trigger: event.currentTarget })}/>
@@ -239,13 +244,17 @@ export function PriceCheck({ featured, defaultDepartureDate }: {
                   <SuggestionField
                     className={fieldClass + ' airport-field price-airline-field'}
                     label="Авиакомпания"
+                    inputRef={airlineInput}
                     placeholder="Название или код"
                     selection={selectedAirline}
                     draftInput={{ value: queries.airline, onChange: (value) => setQueries((previous) => ({ ...previous, airline: value })) }}
                     invalid={Boolean(invalid.airline)}
                     onSelect={(option) => {
                       setSelectedAirline(option);
-                      if (option) clearInvalid('airline');
+                      if (option) {
+                        clearInvalid('airline');
+                        priceInput.current?.focus();
+                      }
                     }}
                     findOptions={findAirlines}
                     keepListWithinPage
@@ -274,11 +283,15 @@ export function PriceCheck({ featured, defaultDepartureDate }: {
         </div>}
       </section>
       {!result && <FeaturedRoutes routes={featured} onSelect={selectFeaturedRoute}/>}
-      {calendar && <FlightDateCalendar value={dates} {...calendar} onConfirm={(next) => {
-        setDates(next);
-        clearInvalid('departure');
-        clearInvalid('return');
-      }} onClose={() => setCalendar(null)}/>}
+      {calendar && <FlightDateCalendar value={dates} {...calendar}
+        onConfirm={(next) => {
+          setDates(next);
+          clearInvalid('departure');
+          clearInvalid('return');
+        }}
+        onClose={() => setCalendar(null)}
+        focusAfterConfirm={calendar.field === 'departure' ? () => airlineInput.current?.focus() : undefined}
+      />}
     </main>
     {notice && <div role="alert" className="price-check-toast">{notice.text}</div>}
   </div>;

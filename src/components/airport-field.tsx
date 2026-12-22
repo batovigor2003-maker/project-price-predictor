@@ -1,5 +1,6 @@
 'use client';
 
+import type { RefObject } from 'react';
 import { localAirportOptions, type AirportOption } from '@/lib/airport-options';
 import { SuggestionField, type SuggestionDraft } from './suggestion-field';
 
@@ -12,11 +13,12 @@ async function lookupAirports(path: string, query: string, signal: AbortSignal):
 const searchAirports = (query: string, signal: AbortSignal) => lookupAirports('/api/airports', query, signal);
 const searchDirectory = (query: string, signal: AbortSignal) => lookupAirports('/api/airport-directory', query, signal);
 
-export function AirportField({ label, selection, onSelect, concreteOnly = false, draftInput, invalid = false }: {
+export function AirportField({ label, selection, onSelect, concreteOnly = false, draftInput, invalid = false, inputRef }: {
   label: string;
   concreteOnly?: boolean;
   draftInput?: SuggestionDraft;
   invalid?: boolean;
+  inputRef?: RefObject<HTMLInputElement | null>;
   selection: AirportOption | null;
   onSelect: (option: AirportOption | null) => void;
 }) {
@@ -26,6 +28,7 @@ export function AirportField({ label, selection, onSelect, concreteOnly = false,
     selection={selection}
     onSelect={onSelect}
     draftInput={draftInput}
+    inputRef={inputRef}
     invalid={invalid}
     findOptions={(query) => localAirportOptions(query, concreteOnly)}
     searchOptions={concreteOnly ? searchDirectory : searchAirports}

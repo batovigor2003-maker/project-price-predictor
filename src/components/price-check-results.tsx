@@ -27,8 +27,12 @@ export function PriceCheckResults({ origin, destination, dates, airline, amount,
 
   return <div className="search-result-width grid gap-1.5 sm:gap-3">
     <div className="price-check-result-viewport flex flex-col gap-3">
-      <header className="state-enter relative grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 pb-1 pt-3">
-        <div>
+      <header className="state-enter relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 border-b border-[var(--line)] py-3">
+        <div className="min-w-0">
+          <p className="mb-1.5 flex items-center gap-1.5 text-sm leading-5 text-[var(--muted)]">
+            <AirlineLogo code={airline.code}/>
+            <span className="min-w-0 break-words">{airline.name}</span>
+          </p>
           <h1 id="search-title" ref={headingRef} tabIndex={-1}
             className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5 break-words text-xl font-semibold leading-tight">
             <span className="inline-flex max-w-full items-baseline gap-2">
@@ -40,19 +44,15 @@ export function PriceCheckResults({ origin, destination, dates, airline, amount,
           <p className="mt-1 text-sm leading-5 text-[var(--muted)]">
             {origin.code} {dates.returnDate ? '↔' : '→'} {destination.code}
           </p>
-        </div>
-        <EditFlightButton onClick={onEdit}/>
-        <div className="col-span-2 mt-1 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm leading-5 text-[var(--muted)]">
-          <p>{flightDateLabel(dates.departureDate)}{dates.returnDate && ` — ${flightDateLabel(dates.returnDate)}`}</p>
-          <p className="ml-auto flex min-w-0 items-center gap-1.5">
-            <span className="min-w-0 break-words">{airline.name}</span>
-            <AirlineLogo code={airline.code}/>
+          <p className="mt-1 text-sm leading-5 text-[var(--muted)]">
+            {flightDateLabel(dates.departureDate)}{dates.returnDate && ` — ${flightDateLabel(dates.returnDate)}`}
           </p>
         </div>
+        <EditFlightButton onClick={onEdit}/>
       </header>
-      <ForecastCard amount={amount} result={result}/>
       <ForecastAdvice forecast={result.forecast}/>
-      <Button asChild variant="highlight" size="lg" className="w-full px-4 text-center leading-5 hover:bg-[var(--cta)]">
+      <ForecastCard amount={amount} result={result}/>
+      <Button asChild variant="highlight" size="lg" className="mt-auto w-full px-4 text-center leading-5 hover:bg-[var(--cta)]">
         <a href={aviasalesSearchUrl({ originCode: origin.code, destinationCode: destination.code, ...dates })}
           target="_blank" rel="noopener noreferrer">
           Купить билет на Авиасейлс
@@ -71,7 +71,7 @@ function ForecastCard({ amount, result }: { amount: number; result: PriceCheckRe
 
   return <section className="result-card price-forecast-card state-enter" aria-label="Цена и вероятность снижения">
     {forecast && <div className="text-center">
-      <h2 className="mb-3 text-base font-semibold leading-snug">Вероятность изменения цены до вылета</h2>
+      <h2 className="mb-3 text-base font-semibold leading-snug">Вероятность снижения цены до вылета</h2>
       <div className="price-forecast-gauge mx-auto w-[7.5rem] max-w-full" role="img"
         aria-label={`Вероятность снижения цены до вылета — ${forecast.dropProbability}%`}>
         <svg viewBox="0 0 100 55" className="price-forecast-gauge-arc" fill="none" strokeWidth="7" strokeLinecap="round" aria-hidden="true">
@@ -91,12 +91,12 @@ function ForecastCard({ amount, result }: { amount: number; result: PriceCheckRe
 }
 
 function ForecastAdvice({ forecast }: { forecast: PriceCheckResult['forecast'] }) {
-  if (!forecast) return <p className="my-auto text-sm text-[var(--muted)]">Для этого билета пока нет прогноза.</p>;
+  if (!forecast) return <p className="text-sm text-[var(--muted)]">Для этого билета пока нет прогноза.</p>;
 
   const shouldWait = forecast.suggestion === 'Wait';
   const AdviceIcon = shouldWait ? Clock : Check;
 
-  return <div className="my-auto px-3 py-2 text-center">
+  return <div className="px-3 py-2 text-center">
     <span className={`mx-auto mb-2 grid size-12 place-items-center rounded-full ${shouldWait ? 'bg-[#e0e7fc] text-[var(--brand)]' : 'bg-[#d9efe3] text-[#226442]'}`} aria-hidden="true">
       <AdviceIcon className="size-6"/>
     </span>
