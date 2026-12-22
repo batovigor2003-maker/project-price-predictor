@@ -1,15 +1,17 @@
 'use client';
 
 import { Plane } from 'lucide-react';
+import { airlineLogoTile } from '@/lib/airline-logo-sprite';
 
-const localAirlineLogos = new Set(['SU', 'S7', 'U6']);
-
-export function AirlineLogo({ code }: { code: string | null }) {
+export function AirlineLogo({ code, localOnly = false }: { code: string | null; localOnly?: boolean }) {
   const airlineCode = code?.toUpperCase();
-  const logo = airlineCode && /^[A-Z0-9]{2}$/.test(airlineCode)
-    ? localAirlineLogos.has(airlineCode)
-      ? `/airlines/${airlineCode}.png`
-      : `https://pics.avs.io/al_square/60/60/${airlineCode}.png`
+  const tile = airlineCode ? airlineLogoTile(airlineCode) : undefined;
+  if (tile) return <span className="ticket-airline-logo" aria-hidden="true">
+    <span className="ticket-airline-logo-tile" style={tile}/>
+  </span>;
+
+  const logo = !localOnly && airlineCode && /^[A-Z0-9]{2}$/.test(airlineCode)
+    ? `https://pics.avs.io/al_square/60/60/${airlineCode}.png`
     : null;
 
   return <span className="ticket-airline-logo" aria-hidden="true">

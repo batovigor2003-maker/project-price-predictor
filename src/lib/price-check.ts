@@ -1,39 +1,8 @@
 import type { AirHintForecast } from './search-contract';
 
-export type Airline = { code: string; name: string; aliases?: string };
+import { airlines } from './airline-directory.ts';
 
-export const airlines: Airline[] = [
-  { code: 'SU', name: 'Аэрофлот', aliases: 'Aeroflot' },
-  { code: 'DP', name: 'Победа', aliases: 'Pobeda' },
-  { code: 'S7', name: 'S7 Airlines' },
-  { code: 'U6', name: 'Уральские авиалинии', aliases: 'Ural Airlines' },
-  { code: 'FV', name: 'Россия', aliases: 'Rossiya' },
-  { code: 'UT', name: 'ЮТэйр' },
-  { code: 'N4', name: 'Северный ветер' },
-  { code: '5N', name: 'Smartavia' },
-  { code: 'WZ', name: 'Red Wings' },
-  { code: 'A4', name: 'Азимут' },
-  { code: 'Y7', name: 'NordStar' },
-  { code: 'I8', name: 'Ижавиа' },
-  { code: 'HZ', name: 'Аврора' },
-  { code: 'R3', name: 'Якутия' },
-  { code: 'EO', name: 'Икар' },
-  { code: 'D2', name: 'Северсталь' },
-  { code: 'TK', name: 'Turkish Airlines', aliases: 'Турецкие авиалинии' },
-  { code: 'EK', name: 'Emirates', aliases: 'Эмирейтс' },
-  { code: 'FZ', name: 'flydubai', aliases: 'Флайдубай' },
-  { code: 'PC', name: 'Pegasus Airlines', aliases: 'Пегасус' },
-  { code: 'QR', name: 'Qatar Airways', aliases: 'Катарские авиалинии' },
-  { code: 'HY', name: 'Uzbekistan Airways', aliases: 'Узбекистан Эйрвейз' },
-  { code: 'KC', name: 'Air Astana', aliases: 'Эйр Астана' },
-  { code: 'B2', name: 'Белавиа', aliases: 'Belavia' },
-  { code: 'J2', name: 'Azerbaijan Airlines', aliases: 'Азербайджанские авиалинии AZAL' },
-  { code: 'FR', name: 'Ryanair', aliases: 'Райанэйр' },
-  { code: 'W6', name: 'Wizz Air', aliases: 'Визз Эйр' },
-  { code: 'U2', name: 'easyJet', aliases: 'ИзиДжет' },
-  { code: 'LH', name: 'Lufthansa', aliases: 'Люфтганза' },
-  { code: 'BA', name: 'British Airways', aliases: 'Британские авиалинии' },
-];
+export { airlines, type Airline } from './airline-directory.ts';
 
 export function findAirlines(query: string) {
   const match = query.trim().toLowerCase().replace(/ё/g, 'е');
