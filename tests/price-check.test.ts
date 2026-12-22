@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
-import { airlines, aviasalesSearchUrl, findAirlines, formatPriceInput, isCalendarDate, moscowDate, parseRubles } from '../src/lib/price-check.ts';
+import { test } from 'vitest';
+import {
+  airlines,
+  aviasalesSearchUrl,
+  findAirlines,
+  formatPriceInput,
+  isCalendarDate,
+  moscowDate,
+  parseRubles,
+} from '../src/lib/price-check.ts';
 
 test('price checks accept ruble amounts copied with Russian thousands and decimal separators', () => {
   assert.equal(parseRubles('9 500,50'), 9500.5);
@@ -18,7 +26,12 @@ test('price checks reject nonexistent dates', () => {
 });
 
 test('airline suggestions start with Russian airlines and search by code and localized names', () => {
-  assert.deepEqual(findAirlines('').slice(0, 4).map(({ code }) => code), ['SU', 'DP', 'S7', 'U6']);
+  assert.deepEqual(
+    findAirlines('')
+      .slice(0, 4)
+      .map(({ code }) => code),
+    ['SU', 'DP', 'S7', 'U6'],
+  );
   assert.equal(findAirlines('u6')[0]?.label, 'Уральские авиалинии');
   assert.equal(findAirlines('Aeroflot')[0]?.code, 'SU');
   assert.equal(findAirlines('Турецкие')[0]?.code, 'TK');
@@ -52,8 +65,15 @@ test('price input groups thousands, preserves decimals and rejects invalid text'
 });
 
 test('Aviasales search links keep both airports and one adult, including a return in January', () => {
-  const outbound = { originCode: 'SVO', destinationCode: 'SVX', departureDate: '2026-12-28', returnDate: null };
+  const outbound = {
+    originCode: 'SVO',
+    destinationCode: 'SVX',
+    departureDate: '2026-12-28',
+    returnDate: null,
+  };
   assert.equal(aviasalesSearchUrl(outbound), 'https://www.aviasales.ru/search/SVO2812SVX1');
-  assert.equal(aviasalesSearchUrl({ ...outbound, returnDate: '2027-01-04' }),
-    'https://www.aviasales.ru/search/SVO2812SVX04011');
+  assert.equal(
+    aviasalesSearchUrl({ ...outbound, returnDate: '2027-01-04' }),
+    'https://www.aviasales.ru/search/SVO2812SVX04011',
+  );
 });

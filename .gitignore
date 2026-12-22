@@ -11,3 +11,7 @@ node_modules
 .playwright-mcp/
 dist/
 .astro/
+
+# Playwright artifacts
+playwright-report/
+test-results/
