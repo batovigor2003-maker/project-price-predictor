@@ -114,11 +114,14 @@ function normalize(value: string) {
 
 export function localAirportOptions(query: string, concreteOnly = false): AirportOption[] {
   const match = normalize(query);
-  return (concreteOnly ? priceCheckAirports : airports)
-    .filter(({ code, label, aliases }) => [code, label, aliases].some((value) => normalize(value).includes(match)))
-    .map(({ code, label, detail }) => ({
-      code, label, detail, ...(concreteOnly && { city: label.split(' — ', 1)[0] }),
-    }));
+  const available = concreteOnly ? priceCheckAirports : airports;
+  const exact = concreteOnly ? available.find(({ code }) => code.toLowerCase() === match) : undefined;
+  const matches = exact ? [exact] : available.filter(({ code, label, aliases }) =>
+    [code, label, aliases].some((value) => normalize(value).includes(match)),
+  );
+  return matches.map(({ code, label, detail }) => ({
+    code, label, detail, ...(concreteOnly && { city: label.split(' — ', 1)[0] }),
+  }));
 }
 
 export function airportLookupQuery(query: string) {

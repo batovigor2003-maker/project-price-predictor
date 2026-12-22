@@ -32,6 +32,7 @@
   --motion-fast: 140ms;
   --motion-standard: 220ms;
   --ease-out: cubic-bezier(.2,.75,.2,1);
+  --ease-form-out: cubic-bezier(.25,.55,.3,1);
 }
 html { scroll-behavior: smooth; }
 body { margin: 0; background: var(--page); color: var(--ink); }
@@ -73,6 +74,11 @@ button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible
   border-radius: var(--radius-field);
   background: white;
   box-shadow: 0 8px 24px rgba(13, 30, 65, .14);
+  animation: airport-options-enter 160ms var(--ease-form-out) both;
+}
+@keyframes airport-options-enter {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 .airport-options [role='option'] { display: grid; gap: 1px; min-height: 48px; padding: 7px 16px; cursor: pointer; }
 .airport-options [role='option']:hover, .airport-options [aria-selected='true'] { background: var(--field); }
@@ -100,8 +106,8 @@ html.flight-sheet-open { overflow: hidden; overscroll-behavior: none; }
 .flight-sheet {
   --sheet-padding: 20px;
   --sheet-offset: 16px;
-  --sheet-enter-motion: 280ms;
-  --sheet-exit-motion: 220ms;
+  --sheet-enter-motion: 340ms;
+  --sheet-exit-motion: 260ms;
   width: min(100% - 24px, var(--sheet-width));
   max-width: none;
   margin: auto;
@@ -114,21 +120,21 @@ html.flight-sheet-open { overflow: hidden; overscroll-behavior: none; }
   box-shadow: 0 20px 60px rgba(10,22,45,.2);
 }
 .flight-sheet[open] {
-  animation: flight-sheet-enter var(--sheet-enter-motion) var(--ease-out) backwards;
+  animation: flight-sheet-enter var(--sheet-enter-motion) var(--ease-form-out) backwards;
   transform: translateY(var(--sheet-drag, 0px));
-  transition: transform var(--sheet-exit-motion) var(--ease-out);
+  transition: transform var(--sheet-exit-motion) var(--ease-form-out);
 }
 .flight-sheet.is-dragging { transition: none; }
 .flight-sheet.is-closing {
   pointer-events: none;
   transition: none;
-  animation: flight-sheet-exit var(--sheet-exit-motion) cubic-bezier(.4, 0, 1, 1) both;
+  animation: flight-sheet-exit var(--sheet-exit-motion) cubic-bezier(.35, 0, .7, 1) both;
 }
 .flight-sheet::backdrop {
   background: rgba(10,22,45,.42);
-  animation: flight-backdrop-enter var(--sheet-enter-motion) ease-out both;
+  animation: flight-backdrop-enter var(--sheet-enter-motion) var(--ease-form-out) both;
 }
-.flight-sheet.is-closing::backdrop { animation: flight-backdrop-exit var(--sheet-exit-motion) ease-in both; }
+.flight-sheet.is-closing::backdrop { animation: flight-backdrop-exit var(--sheet-exit-motion) ease-in-out both; }
 .flight-sheet-content { display: flex; flex-direction: column; }
 .flight-sheet-header { flex-shrink: 0; padding: 8px var(--sheet-padding) 4px; }
 .flight-sheet-title:focus { outline: none; }
@@ -434,10 +440,13 @@ html:has(.story-dialog[open]) { overflow: hidden; overscroll-behavior: none; }
 @media (hover: hover) {
   .flight-date-cell button:not(:disabled):not([aria-pressed='true']):hover::before { background: var(--date-range); }
 }
-@keyframes flight-sheet-enter { from { transform: translateY(var(--sheet-offset)); } }
+@keyframes flight-sheet-enter {
+  from { opacity: .7; transform: translateY(var(--sheet-offset)); }
+  to { opacity: 1; transform: translateY(var(--sheet-drag, 0px)); }
+}
 @keyframes flight-sheet-exit {
-  from { transform: var(--sheet-close-start); }
-  to { transform: translateY(var(--sheet-offset)); }
+  from { opacity: 1; transform: var(--sheet-close-start); }
+  to { opacity: 0; transform: translateY(var(--sheet-offset)); }
 }
 @keyframes flight-backdrop-enter { from { opacity: 0; } }
 @keyframes flight-backdrop-exit { to { opacity: 0; } }
@@ -560,6 +569,7 @@ html:has(.story-dialog[open]) { overflow: hidden; overscroll-behavior: none; }
 .price-airline-field input { height: 24px; }
 .price-airline-field .airport-options { min-width: min(260px, calc(100vw - 64px)); }
 .price-airline-field .airport-options .ticket-airline-logo { flex: 0 0 22px; }
+.price-check-price-field { transition: background var(--motion-fast) var(--ease-form-out); }
 .price-check-price-field input:focus { outline: none; }
 .price-check-price-field:focus-within:not([data-field-invalid]) { background: #e8ecf4; }
 @media (forced-colors: active) {

@@ -11,7 +11,6 @@ import { AirlineLogo } from './airline-logo';
 import { AirportField } from './airport-field';
 import { FlightDateCalendar, type DateFieldName, type FlightDates } from './flight-date-calendar';
 import { FlightDateField } from './flight-date-field';
-import { FeaturedRoutes } from './featured-routes';
 import { PriceCheckNotice } from './price-check-notice';
 import { PriceCheckResults } from './price-check-results';
 import { PriceInput } from './price-input';
@@ -25,8 +24,7 @@ type CheckField = 'origin' | 'destination' | 'departure' | 'return' | 'airline' 
 
 const labelClass = 'block text-xs font-medium text-[var(--muted)]';
 
-export function PriceCheck({ featured, defaultDepartureDate, reset = false }: {
-  featured: (StoryRoute & { id: number })[];
+export function PriceCheck({ defaultDepartureDate, reset = false }: {
   defaultDepartureDate: string;
   reset?: boolean;
 }) {
@@ -316,7 +314,6 @@ export function PriceCheck({ featured, defaultDepartureDate, reset = false }: {
             </form>
         </div>}
       </section>
-      {!result && <FeaturedRoutes routes={featured} onSelect={selectFeaturedRoute}/>}
       {calendar && <FlightDateCalendar value={dates} {...calendar}
         onConfirm={(next) => {
           setDates(next);
