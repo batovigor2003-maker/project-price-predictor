@@ -1,0 +1,72 @@
+name: Pull request checks
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-checks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: PR checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      CI: 'true'
+      NEXT_TELEMETRY_DISABLED: '1'
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: checkbilet_test
+          POSTGRES_USER: checkbilet_test
+          POSTGRES_PASSWORD: checkbilet_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U checkbilet_test -d checkbilet_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Install dependencies
+        run: |
+          npm install --global pnpm@12.21.0
+          pnpm install --frozen-lockfile
+      - name: Check formatting of changed application and workflow files
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git diff --name-only --diff-filter=ACMR -z "$BASE_SHA" HEAD -- \
+            src scripts tests e2e .github/workflows '*.config.*' package.json .prettierrc.json \
+            | xargs -0 -r pnpm format:check --
+      - name: Lint, typecheck, and run Vitest
+        run: |
+          pnpm lint
+          pnpm typecheck
+          pnpm test
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Run Playwright against PostgreSQL
+        env:
+          DATABASE_URL: postgresql://checkbilet_test:checkbilet_test@127.0.0.1:5432/checkbilet_test
+        run: |
+          pnpm db:migrate
+          pnpm db:seed
+          pnpm build
+          pnpm test:e2e
+      - name: Build the release image
+        run: docker build -f deploy/Dockerfile --build-arg "RELEASE_SHA=$GITHUB_SHA" .

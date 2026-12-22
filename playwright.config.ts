@@ -1,0 +1,13 @@
+import { defineConfig, devices } from '@playwright/test';
+
+const baseURL = 'http://127.0.0.1:3101';
+
+export default defineConfig({
+  testDir: './e2e',
+  use: { baseURL, ...devices['Desktop Chrome'] },
+  webServer: {
+    command: 'pnpm exec next start --hostname 127.0.0.1 --port 3101',
+    url: `${baseURL}/health`,
+    env: { ENABLE_FLIGHT_SEARCH: '1' },
+  },
+});
