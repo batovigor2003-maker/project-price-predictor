@@ -294,7 +294,7 @@ export function PriceCheck({ featured, defaultDepartureDate, reset = false }: {
                     keepListWithinPage
                     noMatches="Авиакомпании не найдены"
                     renderOption={(option) => <span className="flex items-center gap-2">
-                      <AirlineLogo code={option.code}/>
+                      <AirlineLogo code={option.code} localOnly/>
                       <span>{option.label} <span className="text-[var(--muted)]">({option.code})</span></span>
                     </span>}
                   />

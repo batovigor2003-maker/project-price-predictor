@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { aviasalesSearchUrl, findAirlines, formatPriceInput, isCalendarDate, moscowDate, parseRubles } from '../src/lib/price-check.ts';
+import { airlines, aviasalesSearchUrl, findAirlines, formatPriceInput, isCalendarDate, moscowDate, parseRubles } from '../src/lib/price-check.ts';
 
 test('price checks accept ruble amounts copied with Russian thousands and decimal separators', () => {
   assert.equal(parseRubles('9 500,50'), 9500.5);
@@ -22,6 +22,20 @@ test('airline suggestions start with Russian airlines and search by code and loc
   assert.equal(findAirlines('u6')[0]?.label, 'Уральские авиалинии');
   assert.equal(findAirlines('Aeroflot')[0]?.code, 'SU');
   assert.equal(findAirlines('Турецкие')[0]?.code, 'TK');
+});
+
+test('expanded airline directory keeps unique IATA codes and finds international and regional airlines', () => {
+  const codes = airlines.map(({ code }) => code);
+  assert.equal(new Set(codes).size, codes.length);
+  assert.ok(codes.every((code) => /^[A-Z0-9]{2}$/.test(code)));
+
+  for (const query of ['Etihad', 'Ethihad', 'Этихад', 'ey']) {
+    assert.deepEqual(findAirlines(query)[0], { code: 'EY', label: 'Etihad Airways' });
+  }
+  assert.equal(findAirlines('Сербия')[0]?.code, 'JU');
+  assert.equal(findAirlines('Китайские южные')[0]?.code, 'CZ');
+  assert.equal(findAirlines('КрасАвиа')[0]?.code, 'KV');
+  assert.equal(findAirlines('rt')[0]?.label, 'ЮВТ Аэро');
 });
 
 test('the date used for the default and validation follows Moscow midnight', () => {

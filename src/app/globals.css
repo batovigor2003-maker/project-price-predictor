@@ -358,6 +358,7 @@ html:has(.story-dialog[open]) { overflow: hidden; overscroll-behavior: none; }
   place-items: center;
   color: var(--brand);
 }
+.ticket-airline-logo-tile { width: 20px; height: 20px; border-radius: 5px; background-repeat: no-repeat; }
 .ticket-airline-logo img { width: 20px; height: 20px; border-radius: 5px; object-fit: contain; }
 .ticket-airline-logo img:not([hidden]) + svg { display: none; }
 @media (max-width: 359px) {
