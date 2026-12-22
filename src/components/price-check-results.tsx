@@ -118,7 +118,7 @@ function HistoricalPrices({ amount, range: { min, max } }: { amount: number; ran
   const percent = singlePrice ? 50 : Math.max(0, Math.min(100, (amount - min) / (max - min) * 100));
 
   return <>
-    <h2 className="text-base font-semibold leading-snug">Исторический диапазон цен</h2>
+    <h2 className="text-center text-base font-semibold leading-snug">Исторический диапазон цен</h2>
     <div className="price-history" style={{ '--history-position': `${percent}%` } as CSSProperties}>
       <div className="price-history-value text-center tabular-nums">
         <p className="text-lg font-medium leading-tight"><HistoricalPrice amount={amount}/></p>
