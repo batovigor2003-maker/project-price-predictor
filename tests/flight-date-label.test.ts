@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { flightDateLabel } from '../src/lib/flight-date-label.ts';
 
 test('flight date labels use stable Russian month and weekday abbreviations', () => {

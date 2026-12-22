@@ -5,6 +5,7 @@
 !next-env.d.ts
 !tsconfig.json
 !postcss.config.mjs
+!eslint.config.mjs
 !tailwind.config.ts
 !.dockerignore
 !src/

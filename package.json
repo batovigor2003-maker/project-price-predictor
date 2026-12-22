@@ -8,9 +8,12 @@
     "build": "next build",
     "start": "next start -H 127.0.0.1",
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types --test tests/*.test.ts",
+    "test": "vitest run",
     "db:migrate": "drizzle-kit migrate",
-    "db:seed": "tsx scripts/seed.ts"
+    "db:seed": "tsx scripts/seed.ts",
+    "test:e2e": "playwright test",
+    "lint": "eslint --max-warnings 0 src scripts tests e2e \"*.config.*\"",
+    "format:check": "prettier --check --ignore-unknown"
   },
   "dependencies": {
     "@radix-ui/react-slot": "1.5.0",
@@ -25,15 +28,22 @@
     "tailwind-merge": "3.7.0"
   },
   "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@playwright/test": "1.66.1",
     "@types/node": "22.20.5",
     "@types/pg": "8.23.1",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "dotenv": "16.6.1",
     "drizzle-kit": "0.31.11",
+    "eslint": "10.17.0",
+    "eslint-plugin-react-hooks": "7.1.1",
     "postcss": "8.5.33",
+    "prettier": "3.10.3",
     "tailwindcss": "3.4.19",
     "tsx": "4.23.15",
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.77.0",
+    "vitest": "5.1.2"
   }
 }
