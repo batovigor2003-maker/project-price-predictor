@@ -15,6 +15,13 @@
       "when": 1795289321655,
       "tag": "0001_optional-ticket-forecast",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797927200508,
+      "tag": "0002_shared-forecasts",
+      "breakpoints": true
     }
   ]
 }
