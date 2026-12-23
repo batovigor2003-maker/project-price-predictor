@@ -58,6 +58,8 @@ jobs:
           pnpm lint
           pnpm typecheck
           pnpm test
+      - name: Check deployment script syntax
+        run: bash -n deploy/install-forecast-observation.sh
       - name: Install Chromium
         run: pnpm exec playwright install --with-deps chromium
       - name: Run Playwright against PostgreSQL
