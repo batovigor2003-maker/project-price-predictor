@@ -24,7 +24,7 @@ jobs:
       packages: write
     env:
       IMAGE_REPOSITORY: ghcr.io/batovigor2003-maker/project-price-predictor
-      DEPLOY_TARGET: checkbilet@157.22.204.85
+      DEPLOY_TARGET: checkbilet@194.58.90.153
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
