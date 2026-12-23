@@ -24,7 +24,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
-      DEPLOY_TARGET: checkbilet@157.22.204.85
+      DEPLOY_TARGET: checkbilet@194.58.90.153
       LANDING_URL: https://checkbilet.ru
       PUBLIC_APP_URL: https://app.checkbilet.ru
     steps:
