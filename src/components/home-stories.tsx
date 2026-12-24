@@ -2,7 +2,12 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import { ArrowDownRight, Plane, Play, TrendingDown, X } from 'lucide-react';
-import { homeStories, staticStoryDuration, type HomeStory, type StoryRoute } from '@/lib/home-stories';
+import {
+  homeStories,
+  staticStoryDuration,
+  type HomeStory,
+  type StoryRoute,
+} from '@/lib/home-stories';
 import { Button } from './ui/button';
 
 const storyIcons = { blue: TrendingDown, coast: Plane, mint: ArrowDownRight, sky: Play };
@@ -10,10 +15,14 @@ const viewedStoryKey = (id: string) => `checkbilet:story-viewed:${id}`;
 
 type StoryPosition = { index: number };
 
-export function HomeStories({ onRoute, routeActionLabel, iconsOnly = false }: {
+export function HomeStories({
+  onRoute,
+  routeActionLabel,
+  coverLabels = false,
+}: {
   onRoute: (route: StoryRoute) => void;
   routeActionLabel?: string;
-  iconsOnly?: boolean;
+  coverLabels?: boolean;
 }) {
   const [position, setPosition] = useState<StoryPosition | null>(null);
   const [viewed, setViewed] = useState<ReadonlySet<string>>(() => new Set());
@@ -24,7 +33,9 @@ export function HomeStories({ onRoute, routeActionLabel, iconsOnly = false }: {
   const keyboardInteraction = useRef(false);
   useEffect(() => {
     try {
-      const saved = homeStories.filter(({ id }) => window.localStorage.getItem(viewedStoryKey(id)) === '1');
+      const saved = homeStories.filter(
+        ({ id }) => window.localStorage.getItem(viewedStoryKey(id)) === '1',
+      );
       setViewed((current) => new Set([...current, ...saved.map(({ id }) => id)]));
     } catch {
       // Browsers with storage disabled can still track views for the current screen.
@@ -43,7 +54,7 @@ export function HomeStories({ onRoute, routeActionLabel, iconsOnly = false }: {
     activePosition.current = next;
     setPosition(next);
     const { id } = homeStories[index];
-    setViewed((current) => current.has(id) ? current : new Set([...current, id]));
+    setViewed((current) => (current.has(id) ? current : new Set([...current, id])));
     try {
       window.localStorage.setItem(viewedStoryKey(id), '1');
     } catch {
@@ -69,64 +80,89 @@ export function HomeStories({ onRoute, routeActionLabel, iconsOnly = false }: {
   }
 
   const currentStory = position ? homeStories[position.index] : null;
-  const storyForScreen = currentStory?.action && routeActionLabel
-    ? { ...currentStory, action: { ...currentStory.action, label: routeActionLabel } }
-    : currentStory;
+  const storyForScreen =
+    currentStory?.action && routeActionLabel
+      ? { ...currentStory, action: { ...currentStory.action, label: routeActionLabel } }
+      : currentStory;
 
-  return <>
-    <section className={iconsOnly ? 'story-list story-list-icons' : 'story-list'} aria-label="Сторис">
-      {homeStories.map((story, index) => {
-        const isViewed = viewed.has(story.id);
-        return <button
-          key={story.id}
-          type="button"
-          className="story-trigger"
-          aria-haspopup="dialog"
-          aria-description={isViewed ? 'Просмотрено' : 'Новая сторис'}
-          onBlur={(event) => event.currentTarget.removeAttribute('data-pointer-restored')}
-          onKeyDown={(event) => event.currentTarget.removeAttribute('data-pointer-restored')}
-          onClick={(event) => {
-            keyboardInteraction.current = event.detail === 0;
-            triggerRef.current = event.currentTarget;
-            show(index);
-          }}
-        >
-          <span className={`story-icon story-theme-${story.theme}${isViewed ? ' story-icon-viewed' : ''}`}>
-            <img src={story.thumbnail} alt=""/>
-          </span>
-          <span className={iconsOnly ? "sr-only" : undefined}>{story.label}</span>
-        </button>;
-      })}
-      {iconsOnly && [5, 6].map((slot) => <span key={slot} className="story-icon story-placeholder" aria-hidden="true"/>)}
-    </section>
-    <dialog ref={dialogRef} className="story-dialog" aria-labelledby="story-title" onPointerDownCapture={() => {
-      keyboardInteraction.current = false;
-    }} onKeyDown={(event) => {
-      keyboardInteraction.current = true;
-      if (!position || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return;
-      event.preventDefault();
-      if (!event.repeat) move(position, event.key === 'ArrowLeft' ? -1 : 1);
-    }} onCancel={(event) => {
-      event.preventDefault();
-      close();
-    }}>
-      {position && storyForScreen && <StoryScreen
-        key={position.index}
-        index={position.index}
-        story={storyForScreen}
-        screenRef={screenRef}
-        onClose={() => close()}
-        onMove={(direction) => move(position, direction)}
-        onRoute={(route) => {
-          close(false);
-          onRoute(route);
+  return (
+    <>
+      <section
+        className={coverLabels ? 'story-list story-list-covers' : 'story-list'}
+        aria-label="Сторис"
+      >
+        {homeStories.map((story, index) => {
+          const isViewed = viewed.has(story.id);
+          return (
+            <button
+              key={story.id}
+              type="button"
+              className="story-trigger"
+              aria-haspopup="dialog"
+              aria-description={isViewed ? 'Просмотрено' : 'Новая сторис'}
+              onBlur={(event) => event.currentTarget.removeAttribute('data-pointer-restored')}
+              onKeyDown={(event) => event.currentTarget.removeAttribute('data-pointer-restored')}
+              onClick={(event) => {
+                keyboardInteraction.current = event.detail === 0;
+                triggerRef.current = event.currentTarget;
+                show(index);
+              }}
+            >
+              <span
+                className={`story-icon story-theme-${story.theme}${isViewed ? ' story-icon-viewed' : ''}`}
+              >
+                <img src={story.thumbnail} alt="" />
+              </span>
+              <span>{coverLabels ? story.coverTitle : story.label}</span>
+            </button>
+          );
+        })}
+      </section>
+      <dialog
+        ref={dialogRef}
+        className="story-dialog"
+        aria-labelledby="story-title"
+        onPointerDownCapture={() => {
+          keyboardInteraction.current = false;
         }}
-      />}
-    </dialog>
-  </>;
+        onKeyDown={(event) => {
+          keyboardInteraction.current = true;
+          if (!position || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return;
+          event.preventDefault();
+          if (!event.repeat) move(position, event.key === 'ArrowLeft' ? -1 : 1);
+        }}
+        onCancel={(event) => {
+          event.preventDefault();
+          close();
+        }}
+      >
+        {position && storyForScreen && (
+          <StoryScreen
+            key={position.index}
+            index={position.index}
+            story={storyForScreen}
+            screenRef={screenRef}
+            onClose={() => close()}
+            onMove={(direction) => move(position, direction)}
+            onRoute={(route) => {
+              close(false);
+              onRoute(route);
+            }}
+          />
+        )}
+      </dialog>
+    </>
+  );
 }
 
-function StoryScreen({ index, story, screenRef, onClose, onMove, onRoute }: {
+function StoryScreen({
+  index,
+  story,
+  screenRef,
+  onClose,
+  onMove,
+  onRoute,
+}: {
   index: number;
   story: HomeStory;
   screenRef: React.RefObject<HTMLElement | null>;
@@ -199,46 +235,102 @@ function StoryScreen({ index, story, screenRef, onClose, onMove, onRoute }: {
   }
 
   const action = story.action;
-  return <article ref={screenRef} tabIndex={-1} className={`story-screen story-theme-${story.theme} ${content.kind === 'text' ? '' : 'story-screen-media'}`}>
-    {content.kind === 'image' && <img className="story-media" src={content.src} alt={content.alt} onLoad={() => setMediaReady(true)} onError={() => setMediaReady(true)}/>}
-    {content.kind === 'video' && <video
-      ref={videoRef}
-      className="story-media"
-      src={content.src}
-      poster={content.poster}
-      playsInline
-      muted
-      preload="metadata"
-      onLoadedData={(event) => { void event.currentTarget.play().catch(() => setVideoState('paused')); }}
-      onPlaying={() => setVideoState('playing')}
-      onError={() => setVideoState('error')}
-      onTimeUpdate={({ currentTarget: video }) => {
-        if (progressRef.current && Number.isFinite(video.duration) && video.duration > 0) {
-          progressRef.current.style.transform = `scaleX(${video.currentTime / video.duration})`;
-        }
-      }}
-      onEnded={() => onMove(1)}
-    />}
-    <div className="story-gesture" aria-hidden="true" onPointerDown={startGesture} onPointerUp={finishGesture} onPointerCancel={() => { gesture.current = null; }}/>
-    <div className="story-top">
-      <div className="story-progress" aria-hidden="true">
-        {homeStories.map(({ id }, step) => <span key={id}>
-          <span ref={step === index ? progressRef : undefined} style={{ transform: `scaleX(${step < index ? 1 : 0})` }}/>
-        </span>)}
+  return (
+    <article
+      ref={screenRef}
+      tabIndex={-1}
+      className={`story-screen story-theme-${story.theme} ${content.kind === 'text' ? '' : 'story-screen-media'}`}
+    >
+      {content.kind === 'image' && (
+        <img
+          className="story-media"
+          src={content.src}
+          alt={content.alt}
+          onLoad={() => setMediaReady(true)}
+          onError={() => setMediaReady(true)}
+        />
+      )}
+      {content.kind === 'video' && (
+        <video
+          ref={videoRef}
+          className="story-media"
+          src={content.src}
+          poster={content.poster}
+          playsInline
+          muted
+          preload="metadata"
+          onLoadedData={(event) => {
+            void event.currentTarget.play().catch(() => setVideoState('paused'));
+          }}
+          onPlaying={() => setVideoState('playing')}
+          onError={() => setVideoState('error')}
+          onTimeUpdate={({ currentTarget: video }) => {
+            if (progressRef.current && Number.isFinite(video.duration) && video.duration > 0) {
+              progressRef.current.style.transform = `scaleX(${video.currentTime / video.duration})`;
+            }
+          }}
+          onEnded={() => onMove(1)}
+        />
+      )}
+      <div
+        className="story-gesture"
+        aria-hidden="true"
+        onPointerDown={startGesture}
+        onPointerUp={finishGesture}
+        onPointerCancel={() => {
+          gesture.current = null;
+        }}
+      />
+      <div className="story-top">
+        <div className="story-progress" aria-hidden="true">
+          {homeStories.map(({ id }, step) => (
+            <span key={id}>
+              <span
+                ref={step === index ? progressRef : undefined}
+                style={{ transform: `scaleX(${step < index ? 1 : 0})` }}
+              />
+            </span>
+          ))}
+        </div>
+        <button
+          type="button"
+          className="story-control story-close"
+          aria-label="Закрыть сторис"
+          onClick={onClose}
+        >
+          <X size={22} aria-hidden="true" />
+        </button>
       </div>
-      <button type="button" className="story-control story-close" aria-label="Закрыть сторис" onClick={onClose}><X size={22} aria-hidden="true"/></button>
-    </div>
-    {videoState === 'paused' && <button type="button" className="story-control story-play" aria-label="Воспроизвести видео" onClick={() => {
-      void videoRef.current?.play().catch(() => setVideoState('error'));
-    }}><Play size={24} aria-hidden="true"/></button>}
-    <div className="story-copy">
-      {content.kind === 'text' && <ThemeIcon size={48} strokeWidth={1.6} aria-hidden="true"/>}
-      <h2 id="story-title">{story.title}</h2>
-      <p>{story.text}</p>
-      {videoState === 'error' && <p role="status">Видео не загрузилось</p>}
-    </div>
-    {action && <div className="story-footer">
-      <Button type="button" variant="highlight" className="w-full" onClick={() => onRoute(action.route)}>{action.label}</Button>
-    </div>}
-  </article>;
+      {videoState === 'paused' && (
+        <button
+          type="button"
+          className="story-control story-play"
+          aria-label="Воспроизвести видео"
+          onClick={() => {
+            void videoRef.current?.play().catch(() => setVideoState('error'));
+          }}
+        >
+          <Play size={24} aria-hidden="true" />
+        </button>
+      )}
+      <div className="story-copy">
+        {content.kind === 'text' && <ThemeIcon size={48} strokeWidth={1.6} aria-hidden="true" />}
+        <h2 id="story-title">{story.title}</h2>
+        <p>{story.text}</p>
+        {videoState === 'error' && <p role="status">Видео не загрузилось</p>}
+      </div>
+      {action && (
+        <div className="story-footer">
+          <Button
+            type="button"
+            variant="highlight"
+            className="w-full"
+            onClick={() => onRoute(action.route)}
+          >
+            {action.label}
+          </Button>
+        </div>
+      )}
+    </article>
+  );
 }
