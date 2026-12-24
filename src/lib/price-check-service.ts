@@ -1,3 +1,4 @@
+import { recordCheck } from './analytics';
 import { getAirHintApiKey, predictPrice } from './airhint';
 import { isKnownAirport } from './airport-directory';
 import {
@@ -53,9 +54,13 @@ export async function checkFareWithCache(
   fare: CheckedFare,
   signal: AbortSignal,
   client: string | null,
+  utm?: unknown,
 ): Promise<PriceCheckResult | null | 'daily_limit'> {
   const key = getAirHintApiKey();
-  if (!key || signal.aborted) return null;
+  if (!key || signal.aborted) {
+    await recordCheck(fare, null, 'check', utm);
+    return null;
+  }
 
   const cacheKey = JSON.stringify([
     fare.originCode,
@@ -67,10 +72,14 @@ export async function checkFareWithCache(
     fareCurrency,
   ]);
   const cached = forecastCache.get(cacheKey);
-  if (cached && Date.now() < cached.expiresAt) return cached.result;
+  if (cached && Date.now() < cached.expiresAt) {
+    await recordCheck(fare, cached.result, 'cache', utm);
+    return cached.result;
+  }
   forecastCache.delete(cacheKey);
 
   const result = await requestForecast(fare, key, signal, client);
+  await recordCheck(fare, result, 'check', utm);
   if (result === 'daily_limit') return result;
   if (result?.forecast && !signal.aborted) {
     forecastCache.delete(cacheKey);

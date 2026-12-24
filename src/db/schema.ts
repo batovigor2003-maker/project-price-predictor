@@ -1,6 +1,7 @@
 import {
   primaryKey,
   real,
+  doublePrecision,
   index,
   boolean,
   integer,
@@ -100,4 +101,39 @@ export const monitorRequests = pgTable(
     duration: integer('duration').notNull(),
   },
   (table) => [index('monitor_requests_time').on(table.recordedAt)],
+);
+
+export const priceChecks = pgTable(
+  'price_checks',
+  {
+    id: serial('id').primaryKey(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    originCode: text('origin_code').notNull(),
+    destinationCode: text('destination_code').notNull(),
+    airline: text('airline').notNull(),
+    departureDate: date('departure_date').notNull(),
+    returnDate: date('return_date'),
+    amount: doublePrecision('amount_rub').notNull(),
+    source: text('source').notNull(),
+    outcome: text('outcome').notNull(),
+    suggestion: text('suggestion'),
+    probability: real('drop_probability'),
+    minPrice: doublePrecision('min_price_rub'),
+    maxPrice: doublePrecision('max_price_rub'),
+    utm: jsonb('utm').notNull(),
+  },
+  (t) => [index('price_checks_created_at').on(t.createdAt)],
+);
+
+export const apiCalls = pgTable(
+  'api_calls',
+  {
+    id: serial('id').primaryKey(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    provider: text('provider').notNull(),
+    status: integer('http_status'),
+    cost: real('cost'),
+    currency: text('currency'),
+  },
+  (t) => [index('api_calls_created_at').on(t.createdAt)],
 );

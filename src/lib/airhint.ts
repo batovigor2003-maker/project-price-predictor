@@ -1,3 +1,4 @@
+import { trackedFetch } from './analytics';
 import { reserveAirHint, recordApiUsage } from './api-usage';
 import type { TicketInput } from './demo-data';
 import type { HistoricalPriceRange } from './price-check';
@@ -105,7 +106,11 @@ async function getPrediction(
     if (signal.aborted || !client) return { status: 'unavailable' };
     if (!(await reserveAirHint(client))) return { status: 'daily_limit' };
     if (signal.aborted) return { status: 'unavailable' };
-    const response = await fetch(endpoint, { signal, cache: 'no-store', redirect: 'manual' });
+    const response = await trackedFetch('airhint', endpoint, {
+      signal,
+      cache: 'no-store',
+      redirect: 'manual',
+    });
     if (response.status === 429) await recordApiUsage('airhint', '429');
     if ([401, 403, 429].includes(response.status)) return { status: 'stop' };
     if (response.status === 400 || response.status === 404) return { status: 'no_advice' };

@@ -1,3 +1,4 @@
+import { trackedFetch } from './analytics';
 import type { TicketInput } from './demo-data';
 import type { FlightLeg, ResultTicket } from './search-contract';
 
@@ -48,24 +49,36 @@ function mapLeg(leg?: IgnavLeg): FlightLeg | null {
 
   const first = leg.segments[0];
   const last = leg.segments.at(-1);
-  if (!first || !last || !localTimePattern.test(first.departure_time_local) ||
-    !localTimePattern.test(last.arrival_time_local) || !/^[A-Z]{3}$/.test(first.departure_airport) ||
-    !/^[A-Z]{3}$/.test(last.arrival_airport)) return null;
+  if (
+    !first ||
+    !last ||
+    !localTimePattern.test(first.departure_time_local) ||
+    !localTimePattern.test(last.arrival_time_local) ||
+    !/^[A-Z]{3}$/.test(first.departure_airport) ||
+    !/^[A-Z]{3}$/.test(last.arrival_airport)
+  )
+    return null;
 
   const departureDate = Date.parse(first.departure_time_local.slice(0, 10));
   const arrivalDate = Date.parse(last.arrival_time_local.slice(0, 10));
   if (!Number.isFinite(departureDate) || !Number.isFinite(arrivalDate)) return null;
 
   const stops = leg.segments.length - 1;
-  const elapsedMinutes = (Date.parse(last.arrival_time_utc ?? '') - Date.parse(first.departure_time_utc ?? '')) / 60_000;
+  const elapsedMinutes =
+    (Date.parse(last.arrival_time_utc ?? '') - Date.parse(first.departure_time_utc ?? '')) / 60_000;
   const duration = leg.duration_minutes ?? (stops === 0 ? first.duration_minutes : elapsedMinutes);
-  const code = leg.segments.every((segment) => segment?.marketing_carrier_code === first.marketing_carrier_code)
+  const code = leg.segments.every(
+    (segment) => segment?.marketing_carrier_code === first.marketing_carrier_code,
+  )
     ? first.marketing_carrier_code
     : null;
 
   return {
     airline: { code, name: leg.carrier || (code ? first.operating_carrier_name : null) || null },
-    flightNumber: stops === 0 && first.flight_number ? [code, first.flight_number].filter(Boolean).join(' ') : null,
+    flightNumber:
+      stops === 0 && first.flight_number
+        ? [code, first.flight_number].filter(Boolean).join(' ')
+        : null,
     departureAirport: first.departure_airport,
     departureTime: first.departure_time_local.slice(11, 16),
     arrivalAirport: last.arrival_airport,
@@ -78,8 +91,14 @@ function mapLeg(leg?: IgnavLeg): FlightLeg | null {
 
 function mapItinerary(itinerary: IgnavItinerary, roundTrip: boolean): ResultTicket | null {
   const price = itinerary?.price;
-  if (!itinerary?.ignav_id || !price || !Number.isFinite(price.amount) ||
-    price.amount <= 0 || !/^[A-Z]{3}$/.test(price.currency)) return null;
+  if (
+    !itinerary?.ignav_id ||
+    !price ||
+    !Number.isFinite(price.amount) ||
+    price.amount <= 0 ||
+    !/^[A-Z]{3}$/.test(price.currency)
+  )
+    return null;
 
   const outbound = mapLeg(itinerary.outbound);
   const inbound = roundTrip ? mapLeg(itinerary.inbound) : null;
@@ -87,15 +106,23 @@ function mapItinerary(itinerary: IgnavItinerary, roundTrip: boolean): ResultTick
 
   return {
     id: itinerary.ignav_id,
-    price: { amount: price.amount, currency: price.currency, approximate: price.status !== 'verified' },
+    price: {
+      amount: price.amount,
+      currency: price.currency,
+      approximate: price.status !== 'verified',
+    },
     outbound,
     inbound,
   };
 }
 
-export async function searchIgnav(input: TicketInput, apiKey: string, signal: AbortSignal): Promise<ResultTicket[]> {
+export async function searchIgnav(
+  input: TicketInput,
+  apiKey: string,
+  signal: AbortSignal,
+): Promise<ResultTicket[]> {
   const endpoint = input.returnDate ? 'round-trip' : 'one-way';
-  const response = await fetch(`${faresUrl}/${endpoint}`, {
+  const response = await trackedFetch('ignav', `${faresUrl}/${endpoint}`, {
     method: 'POST',
     cache: 'no-store',
     headers: { 'Content-Type': 'application/json', 'X-Api-Key': apiKey },
@@ -136,11 +163,15 @@ export async function searchIgnav(input: TicketInput, apiKey: string, signal: Ab
 
 type IgnavAirport = { code: string; name: string; city: string; country: string };
 
-export async function searchIgnavAirports(query: string, apiKey: string, signal: AbortSignal): Promise<IgnavAirport[]> {
+export async function searchIgnavAirports(
+  query: string,
+  apiKey: string,
+  signal: AbortSignal,
+): Promise<IgnavAirport[]> {
   if (query.length < 2) return [];
   const url = new URL('https://ignav.com/api/airports');
   url.search = new URLSearchParams({ q: query, limit: '12' }).toString();
-  const response = await fetch(url, {
+  const response = await trackedFetch('ignav', url, {
     headers: { 'X-Api-Key': apiKey },
     cache: 'no-store',
     signal: AbortSignal.any([signal, AbortSignal.timeout(4_000)]),
@@ -151,8 +182,14 @@ export async function searchIgnavAirports(query: string, apiKey: string, signal:
 
   const moscowAirports = new Set(['DME', 'SVO', 'VKO', 'ZIA']);
   return payload.filter((airport): airport is IgnavAirport => {
-    return Boolean(airport && typeof airport.code === 'string' && /^[A-Z]{3}$/.test(airport.code) &&
-      typeof airport.name === 'string' && typeof airport.city === 'string' && typeof airport.country === 'string' &&
-      (query.toLowerCase() !== 'moscow' || moscowAirports.has(airport.code)));
+    return Boolean(
+      airport &&
+      typeof airport.code === 'string' &&
+      /^[A-Z]{3}$/.test(airport.code) &&
+      typeof airport.name === 'string' &&
+      typeof airport.city === 'string' &&
+      typeof airport.country === 'string' &&
+      (query.toLowerCase() !== 'moscow' || moscowAirports.has(airport.code)),
+    );
   });
 }

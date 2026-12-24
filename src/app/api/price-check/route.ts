@@ -44,7 +44,7 @@ async function handleRequest(request: Request) {
     }
   }
 
-  const result = await checkFareWithCache(fare, request.signal, client);
+  const result = await checkFareWithCache(fare, request.signal, client, body.utm);
   if (result === 'daily_limit')
     return NextResponse.json(
       { code: result },

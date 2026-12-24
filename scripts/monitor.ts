@@ -80,6 +80,7 @@ if (process.argv.includes('--test')) {
   function startDailyReport(pool: Pool) {
     let previous = '';
     let reporting = false;
+    let cleanupDay = '';
 
     async function collect() {
       const now = new Date();
@@ -101,6 +102,14 @@ if (process.argv.includes('--test')) {
       reporting = true;
       try {
         await sendDueReports(pool, now, (text) => notifyMax(token, user, text));
+        const day = moscowDay(now);
+        if (cleanupDay !== day) {
+          await pool.query(
+            "DELETE FROM price_checks WHERE created_at < now() - interval '12 months'",
+          );
+          await pool.query("DELETE FROM api_calls WHERE created_at < now() - interval '12 months'");
+          cleanupDay = day;
+        }
       } catch {
         console.warn('Daily report failed');
       } finally {

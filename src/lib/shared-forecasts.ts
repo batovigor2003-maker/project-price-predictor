@@ -2,6 +2,7 @@ import { and, eq, isNull } from 'drizzle-orm';
 import { getDb } from '@/db/client';
 import { sharedForecasts } from '@/db/schema';
 import type { PriceCheckResult } from './price-check';
+import { recordCheck } from './analytics';
 import { checkFare, type CheckedFare } from './price-check-service';
 import { sharedForecastTiming, type SharedRefreshResponse } from './shared-forecast-status';
 
@@ -60,6 +61,7 @@ async function updateSharedForecast(
     if (!needsRefresh) return { status: 'ready', result: saved.latestResult, calculatedAt };
 
     const result = await checkFare(saved.fare, AbortSignal.timeout(20_000), client);
+    await recordCheck(saved.fare, result, 'refresh');
     const refreshedAt = new Date();
     if (sharedForecastTiming(saved, refreshedAt).expired) return { status: 'expired' };
     if (!result || result === 'daily_limit')
