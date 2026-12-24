@@ -1,3 +1,4 @@
+import { trackedFetch } from './analytics';
 import { reportEvent } from './report-event';
 import { clientHash, recordApiUsage } from './api-usage';
 import { isIP } from 'node:net';
@@ -50,13 +51,17 @@ export async function verifyForecastCaptcha(client: string, token: unknown, sign
   if (!secret) return 'unavailable';
 
   try {
-    const response = await fetch('https://smartcaptcha.cloud.yandex.ru/validate', {
-      method: 'POST',
-      body: new URLSearchParams({ secret, token }),
-      redirect: 'error',
-      cache: 'no-store',
-      signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]),
-    });
+    const response = await trackedFetch(
+      'smartcaptcha',
+      'https://smartcaptcha.cloud.yandex.ru/validate',
+      {
+        method: 'POST',
+        body: new URLSearchParams({ secret, token }),
+        redirect: 'error',
+        cache: 'no-store',
+        signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]),
+      },
+    );
     if (response.status === 429) await recordApiUsage('smartcaptcha', '429');
     if (!response.ok || signal.aborted) return 'unavailable';
     const verification = await response.json();

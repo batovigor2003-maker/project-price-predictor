@@ -1,4 +1,5 @@
 'use client';
+import { trackGoal } from '@/lib/attribution';
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { LoaderCircle } from 'lucide-react';
@@ -246,11 +247,14 @@ export function PriceCheck({
     setNotice(null);
     setPending(true);
     try {
+      trackGoal('price_submit');
       const outcome = await checkPrice(input, controller.signal);
       if (controller.signal.aborted) return;
       if ('notice' in outcome) {
+        trackGoal('price_error');
         setNotice({ text: outcome.notice });
       } else {
+        trackGoal('price_result');
         const checked = outcome.result;
         savePriceCheck({
           origin,
@@ -264,8 +268,8 @@ export function PriceCheck({
         setResult(checked);
       }
     } catch {
-      if (!controller.signal.aborted)
-        setNotice({ text: 'Не удалось получить прогноз. Попробуйте ещё раз.' });
+      if (!controller.signal.aborted) trackGoal('price_error');
+      setNotice({ text: 'Не удалось получить прогноз. Попробуйте ещё раз.' });
     } finally {
       if (!controller.signal.aborted) {
         request.current = null;

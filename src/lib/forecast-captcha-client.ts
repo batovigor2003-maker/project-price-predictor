@@ -1,3 +1,4 @@
+import { currentCampaign } from './attribution';
 import type { PriceCheckRequest, PriceCheckResponse } from './price-check';
 import { forecastRateLimitNotice, isForecastRateLimited } from './forecast-rate-limit';
 
@@ -100,10 +101,15 @@ export function createPriceCheckRequester(verify = requestCaptchaToken) {
       if (!captchaToken) return { notice: captchaNotice };
     }
 
+    const utm = currentCampaign();
     const response = await fetch('/api/price-check', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...input, captchaToken }),
+      body: JSON.stringify({
+        ...input,
+        captchaToken,
+        utm: Object.keys(utm).length ? utm : undefined,
+      }),
       signal: AbortSignal.any([signal, AbortSignal.timeout(25_000)]),
     });
     if (response.ok) {

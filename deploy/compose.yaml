@@ -31,6 +31,23 @@ services:
       MAX_USER_ID: ${MAX_USER_ID:?MAX_USER_ID is required}
     logging: *logging
 
+  metabase:
+    profiles: [analytics]
+    image: metabase/metabase:v0.66.3@sha256:cc45c3508f7d15b4cddcb5e23350d696ab58241a43fcecd9f19beb32465fcb2a
+    mem_limit: 850m
+    environment:
+      JAVA_TOOL_OPTIONS: -Xmx480m -XX:ActiveProcessorCount=1
+      MB_DB_TYPE: postgres
+      MB_DB_HOST: postgres
+      MB_DB_DBNAME: metabase
+      MB_DB_USER: metabase
+      MB_DB_PASS: ${METABASE_PASSWORD:-}
+      MB_ENCRYPTION_SECRET_KEY: ${METABASE_ENCRYPTION_KEY:-}
+      MB_ANON_TRACKING_ENABLED: 'false'
+    ports:
+      - '127.0.0.1:3200:3000'
+    logging: *logging
+
   postgres:
     image: postgres:17-alpine
     restart: unless-stopped

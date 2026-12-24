@@ -1,0 +1,72 @@
+import { expect, test, vi } from 'vitest';
+import { attribution, trackGoal } from '../src/lib/attribution';
+import { trackedFetch, recordCheck } from '../src/lib/analytics';
+const values = vi.fn();
+vi.mock('@/db/client', () => ({ getUsageDb: () => ({ insert: () => ({ values }) }) }));
+test('keeps only the first campaign and filters unrelated parameters', () => {
+  const storage = new Map<string, string>();
+  const session = {
+    getItem: (key: string) => storage.get(key) ?? null,
+    setItem: (key: string, value: string) => storage.set(key, value),
+  };
+  const first = attribution(
+    '?utm_source=vk&utm_medium=social&utm_campaign=winter&utm_term=air&utm_content=one&token=secret',
+    session,
+  );
+  expect(first).toEqual({
+    utm_source: 'vk',
+    utm_medium: 'social',
+    utm_campaign: 'winter',
+    utm_term: 'air',
+    utm_content: 'one',
+  });
+  expect(attribution('?utm_source=other', session)).toEqual(first);
+});
+test('records a failed API call without credentials or invented costs', async () => {
+  const failure = new Error('offline');
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(failure));
+  try {
+    await expect(trackedFetch('airhint', 'https://example.org/?key=secret', {})).rejects.toBe(
+      failure,
+    );
+    expect(values).toHaveBeenLastCalledWith({ provider: 'airhint', status: null });
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+test('records cached advice with price and sanitized attribution', async () => {
+  await recordCheck(
+    {
+      originCode: 'SVO',
+      destinationCode: 'AER',
+      airline: 'SU',
+      departureDate: '2027-01-18',
+      returnDate: null,
+      amount: 9500,
+    },
+    { forecast: { suggestion: 'Wait', dropProbability: 55 } },
+    'cache',
+    { utm_source: 'vk', token: 'secret' },
+  );
+  expect(values).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      amount: 9500,
+      source: 'cache',
+      suggestion: 'Wait',
+      probability: 55,
+      utm: { utm_source: 'vk' },
+    }),
+  );
+});
+test('sends only the goal name', () => {
+  const ym = vi.fn();
+  vi.stubGlobal('window', { ym });
+  try {
+    trackGoal('aviasales_click');
+    expect(ym).toHaveBeenCalledWith(115542691, 'reachGoal', 'aviasales_click');
+    trackGoal('price_submit');
+    expect(ym).toHaveBeenCalledWith(115542691, 'reachGoal', 'price_submit');
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

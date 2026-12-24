@@ -1,4 +1,5 @@
 'use client';
+import { trackGoal } from '@/lib/attribution';
 
 import { Share } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -104,6 +105,7 @@ export function ForecastShareActions({
       if (navigator.share && (!navigator.canShare || navigator.canShare(shareData))) {
         try {
           await navigator.share(shareData);
+          trackGoal('forecast_share');
           return;
         } catch (error) {
           if (error instanceof DOMException && error.name === 'AbortError') return;
@@ -111,6 +113,7 @@ export function ForecastShareActions({
       }
 
       const copied = await copyShareUrl(url);
+      if (copied) trackGoal('forecast_share');
       setNotice({
         text: copied ? 'Ссылка сохранена' : 'Не удалось сохранить ссылку',
         animated: copied,

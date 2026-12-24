@@ -1,4 +1,5 @@
 'use client';
+import { trackGoal } from '@/lib/attribution';
 
 import { useEffect, useState } from 'react';
 import { forecastRateLimitNotice, isForecastRateLimited } from '@/lib/forecast-rate-limit';
@@ -46,6 +47,7 @@ export function SharedForecastView({
         } else if ('result' in refreshed) {
           setCurrent({ result: refreshed.result, calculatedAt: refreshed.calculatedAt });
           setStatus(refreshed.status);
+          if (refreshed.status === 'ready') trackGoal('forecast_refresh');
         } else {
           setStatus('stale');
         }
