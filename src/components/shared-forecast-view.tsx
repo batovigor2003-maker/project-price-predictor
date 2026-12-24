@@ -1,13 +1,20 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { forecastRateLimitNotice, isForecastRateLimited } from '@/lib/forecast-rate-limit';
 import type { SharedRefreshResponse } from '@/lib/shared-forecast-status';
 import type { PriceCheckResult } from '@/lib/price-check';
 import { savePriceCheck, savePriceCheckDraft } from '@/lib/price-check-session';
 import type { sharedFareDetails } from '@/lib/shared-forecast-fare';
 import { PriceCheckResults } from './price-check-results';
 
-export function SharedForecastView({ id, details, result, needsRefresh, calculatedAt }: {
+export function SharedForecastView({
+  id,
+  details,
+  result,
+  needsRefresh,
+  calculatedAt,
+}: {
   id: string;
   needsRefresh: boolean;
   calculatedAt: string;
@@ -22,9 +29,17 @@ export function SharedForecastView({ id, details, result, needsRefresh, calculat
     const controller = new AbortController();
     void (async () => {
       try {
-        const response = await fetch(`/api/shared-forecasts/${id}`, { method: 'PATCH', signal: controller.signal });
+        const response = await fetch(`/api/shared-forecasts/${id}`, {
+          method: 'PATCH',
+          signal: controller.signal,
+        });
+        if (controller.signal.aborted) return;
+        if (isForecastRateLimited(response.status)) {
+          setStatus('rate-limited');
+          return;
+        }
         if (!response.ok) throw new Error('Forecast refresh failed');
-        const refreshed = await response.json() as SharedRefreshResponse;
+        const refreshed = (await response.json()) as SharedRefreshResponse;
         if (controller.signal.aborted) return;
         if (refreshed.status === 'expired') {
           window.location.replace('/?new=1');
@@ -54,12 +69,29 @@ export function SharedForecastView({ id, details, result, needsRefresh, calculat
     window.location.assign('/');
   }
 
-  return <>
-    {status !== 'ready' && <p role="status" className="search-result-width pt-3 text-sm text-[var(--muted)]">
-      {status === 'loading' ? 'Обновляем прогноз…' : `Обновление недоступно. Последний расчёт ${new Intl.DateTimeFormat('ru-RU', {
-        dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Moscow',
-      }).format(new Date(current.calculatedAt))} (мск).`}
-    </p>}
-    <PriceCheckResults {...details} result={current.result} sharePath={`/forecast/${id}`} onEdit={() => openForm(false)} onCheckAnother={() => openForm(true)}/>
-  </>;
+  const refreshMessage =
+    status === 'rate-limited' ? forecastRateLimitNotice : 'Обновление недоступно.';
+
+  return (
+    <>
+      {status !== 'ready' && (
+        <p role="status" className="search-result-width pt-3 text-sm text-[var(--muted)]">
+          {status === 'loading'
+            ? 'Обновляем прогноз…'
+            : `${refreshMessage} Последний расчёт ${new Intl.DateTimeFormat('ru-RU', {
+                dateStyle: 'medium',
+                timeStyle: 'short',
+                timeZone: 'Europe/Moscow',
+              }).format(new Date(current.calculatedAt))} (мск).`}
+        </p>
+      )}
+      <PriceCheckResults
+        {...details}
+        result={current.result}
+        sharePath={`/forecast/${id}`}
+        onEdit={() => openForm(false)}
+        onCheckAnother={() => openForm(true)}
+      />
+    </>
+  );
 }
