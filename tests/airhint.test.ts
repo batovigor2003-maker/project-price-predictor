@@ -3,6 +3,10 @@ import { afterEach, test, vi } from 'vitest';
 import { forecastTickets, predictPrice } from '../src/lib/airhint.ts';
 import type { FlightLeg, ResultTicket } from '../src/lib/search-contract.ts';
 
+vi.mock('@/lib/api-usage', () => ({
+  recordApiUsage: vi.fn(),
+  reserveAirHint: vi.fn(async () => true),
+}));
 afterEach(() => vi.restoreAllMocks());
 
 const input = {
@@ -48,6 +52,7 @@ test('forecast requests use actual airports and price and group identical AirHin
     input,
     'test-key',
     new AbortController().signal,
+    '192.0.2.1',
     (ids, forecast) => result.push({ ids, forecast }),
   );
   assert.equal(request.mock.calls.length, 1);
@@ -75,6 +80,7 @@ test('round trip uses total price and return date only for matching direct retur
     { ...input, returnDate: '2027-01-25' },
     'test-key',
     new AbortController().signal,
+    '192.0.2.1',
     (ids) => result.push(ids),
   );
   assert.equal(request.mock.calls.length, 1);
@@ -99,6 +105,7 @@ test('offers for the same airline and date have separate predictions when airpor
     input,
     'test-key',
     new AbortController().signal,
+    '192.0.2.1',
     () => {},
   );
 
@@ -143,7 +150,36 @@ test('price check parses only the historical boundaries, separately from advice'
       { ...input, airline: 'SU', amount: 5000, currency: 'RUB' },
       'test-key',
       new AbortController().signal,
+      '192.0.2.1',
     );
     assert.deepEqual(result, expected);
+  }
+});
+test('stops the forecast queue while keeping every offer', async () => {
+  const { reserveAirHint } = await import('@/lib/api-usage');
+  const { streamFlights } = await import('@/lib/flight-stream');
+  vi.stubEnv('AIRHINT_API_KEY', 'test-key');
+  const tickets = Array.from({ length: 30 }, (_, i) => ({
+    ...fare,
+    id: String(i),
+    price: { ...fare.price, amount: 9500 + i },
+  }));
+  const request = vi
+    .spyOn(globalThis, 'fetch')
+    .mockResolvedValue(Response.json({ suggestion: 'Wait', confidence: 45 }));
+  vi.mocked(reserveAirHint).mockClear().mockResolvedValueOnce(true).mockResolvedValue(false);
+  try {
+    const response = streamFlights(
+      { source: 'ignav', tickets },
+      input,
+      new AbortController().signal,
+      '192.0.2.1',
+    );
+    const [first] = (await response.text()).split('\n');
+    assert.equal(JSON.parse(first).tickets.length, 30);
+    assert.equal(request.mock.calls.length, 1);
+    assert.ok(vi.mocked(reserveAirHint).mock.calls.length <= 6);
+  } finally {
+    vi.unstubAllEnvs();
   }
 });

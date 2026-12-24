@@ -76,6 +76,10 @@ test('a successful verification cannot clear a newer limit event', async () => {
   expect(await verifyForecastCaptcha(client, undefined, signal)).toBe('allowed');
 });
 
+vi.mock('@/lib/api-usage', () => ({
+  recordApiUsage: vi.fn(),
+  reserveAirHint: vi.fn(async () => true),
+}));
 vi.mock('../src/lib/shared-forecasts', () => ({
   saveSharedForecast: vi.fn().mockResolvedValue('test-link'),
 }));
@@ -130,4 +134,20 @@ test('only the development server accepts a localhost verification', async () =>
   expect(await verifyForecastCaptcha(client, 'token', signal)).toBe('required');
   vi.stubEnv('NODE_ENV', 'development');
   expect(await verifyForecastCaptcha(client, 'token', signal)).toBe('allowed');
+});
+test('counts successful validations and provider throttling only', async () => {
+  const { recordApiUsage } = await import('@/lib/api-usage');
+  const { requireForecastCaptcha, verifyForecastCaptcha } =
+    await import('@/lib/forecast-captcha-server');
+  vi.mocked(recordApiUsage).mockClear();
+  requireForecastCaptcha(client);
+  vi.spyOn(globalThis, 'fetch')
+    .mockResolvedValueOnce(Response.json({ status: 'failed' }))
+    .mockResolvedValueOnce(new Response(null, { status: 429 }))
+    .mockResolvedValueOnce(Response.json({ status: 'ok', host: 'app.checkbilet.ru' }));
+  for (let i = 0; i < 3; i++) await verifyForecastCaptcha(client, 'token', signal);
+  expect(vi.mocked(recordApiUsage).mock.calls).toEqual([
+    ['smartcaptcha', '429'],
+    ['smartcaptcha', 'ok'],
+  ]);
 });

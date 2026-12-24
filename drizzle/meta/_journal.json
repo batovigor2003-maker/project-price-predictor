@@ -22,6 +22,20 @@
       "when": 1797927200508,
       "tag": "0002_shared-forecasts",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798107946663,
+      "tag": "0003_airhint_usage",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798108139911,
+      "tag": "0004_api_alerts",
+      "breakpoints": true
     }
   ]
 }

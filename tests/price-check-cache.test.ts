@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { CheckedFare } from '../src/lib/price-check-service';
 
+vi.mock('@/lib/api-usage', () => ({
+  recordApiUsage: vi.fn(),
+  reserveAirHint: vi.fn(async () => true),
+}));
 const fare: CheckedFare = {
   airline: 'SU',
   originCode: 'SVO',
@@ -31,17 +35,17 @@ test('reuses the full forecast until three hours after receiving it', async () =
     return Response.json(forecast);
   });
 
-  const first = await checkFareWithCache(fare, signal);
+  const first = await checkFareWithCache(fare, signal, '192.0.2.1');
   expect(first).toEqual({
     forecast: { suggestion: 'Buy', dropProbability: 31 },
     historicalRange: { min: 8000, max: 12000 },
   });
   clock.mockReturnValue(1000 + threeHours - 1);
-  expect(await checkFareWithCache(fare, signal)).toEqual(first);
+  expect(await checkFareWithCache(fare, signal, '192.0.2.1')).toEqual(first);
   expect(request).toHaveBeenCalledTimes(1);
 
   clock.mockReturnValue(1000 + threeHours);
-  expect(await checkFareWithCache(fare, signal)).toEqual(first);
+  expect(await checkFareWithCache(fare, signal, '192.0.2.1')).toEqual(first);
   expect(request).toHaveBeenCalledTimes(2);
 });
 
@@ -58,8 +62,8 @@ test.each<Partial<CheckedFare>>([
     .spyOn(globalThis, 'fetch')
     .mockImplementation(async () => Response.json(forecast));
 
-  await checkFareWithCache(fare, signal);
-  await checkFareWithCache({ ...fare, ...changes }, signal);
+  await checkFareWithCache(fare, signal, '192.0.2.1');
+  await checkFareWithCache({ ...fare, ...changes }, signal, '192.0.2.1');
 
   expect(request).toHaveBeenCalledTimes(2);
 });
@@ -71,12 +75,12 @@ test('evicts the oldest entry when the cache reaches its capacity', async () => 
     .mockImplementation(async () => Response.json(forecast));
 
   for (let index = 0; index <= 1000; index += 1) {
-    await checkFareWithCache({ ...fare, amount: fare.amount + index }, signal);
+    await checkFareWithCache({ ...fare, amount: fare.amount + index }, signal, '192.0.2.1');
   }
-  await checkFareWithCache({ ...fare, amount: fare.amount + 1000 }, signal);
+  await checkFareWithCache({ ...fare, amount: fare.amount + 1000 }, signal, '192.0.2.1');
   expect(request).toHaveBeenCalledTimes(1001);
 
-  await checkFareWithCache(fare, signal);
+  await checkFareWithCache(fare, signal, '192.0.2.1');
   expect(request).toHaveBeenCalledTimes(1002);
 });
 
@@ -91,10 +95,42 @@ test.each([
     .mockResolvedValueOnce(reply())
     .mockResolvedValueOnce(Response.json(forecast));
 
-  await checkFareWithCache(fare, signal);
-  expect((await checkFareWithCache(fare, signal))?.forecast).toEqual({
-    suggestion: 'Buy',
-    dropProbability: 31,
+  await checkFareWithCache(fare, signal, '192.0.2.1');
+  if (request.mock.results.length && reply().status === 429) {
+    const { recordApiUsage } = await import('@/lib/api-usage');
+    expect(recordApiUsage).toHaveBeenCalledWith('airhint', '429');
+  }
+  expect(await checkFareWithCache(fare, signal, '192.0.2.1')).toMatchObject({
+    forecast: {
+      suggestion: 'Buy',
+      dropProbability: 31,
+    },
   });
   expect(request).toHaveBeenCalledTimes(2);
+});
+test('cache bypasses reservations and database failure blocks new calls', async () => {
+  const { reserveAirHint } = await import('@/lib/api-usage');
+  const { checkFareWithCache } = await import('@/lib/price-check-service');
+  const request = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json(forecast));
+  const first = await checkFareWithCache(fare, signal, '192.0.2.1');
+  vi.mocked(reserveAirHint).mockRejectedValueOnce(new Error('database unavailable'));
+  expect(await checkFareWithCache(fare, signal, '192.0.2.1')).toEqual(first);
+  expect(await checkFareWithCache({ ...fare, amount: 20000 }, signal, '192.0.2.1')).toBeNull();
+  expect(request).toHaveBeenCalledTimes(1);
+});
+
+test('a timeout consumes a slot and cannot be retried after exhaustion', async () => {
+  const { reserveAirHint } = await import('@/lib/api-usage');
+  const { checkFareWithCache } = await import('@/lib/price-check-service');
+  const request = vi
+    .spyOn(globalThis, 'fetch')
+    .mockRejectedValue(new DOMException('timeout', 'TimeoutError'));
+  vi.mocked(reserveAirHint).mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+  await checkFareWithCache(fare, signal, '192.0.2.1');
+  await checkFareWithCache(fare, signal, '192.0.2.1');
+  expect(request).toHaveBeenCalledTimes(1);
+  vi.mocked(reserveAirHint).mockClear();
+  expect(await checkFareWithCache(fare, AbortSignal.abort(), '192.0.2.1')).toBeNull();
+  expect(reserveAirHint).not.toHaveBeenCalled();
+  expect(request).toHaveBeenCalledTimes(1);
 });

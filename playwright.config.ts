@@ -8,6 +8,6 @@ export default defineConfig({
   webServer: {
     command: 'pnpm exec next start --hostname 127.0.0.1 --port 3101',
     url: `${baseURL}/health`,
-    env: { ENABLE_FLIGHT_SEARCH: '1' },
+    env: { ENABLE_FLIGHT_SEARCH: '1', AIRHINT_API_KEY: 'unused-in-limit-test' },
   },
 });

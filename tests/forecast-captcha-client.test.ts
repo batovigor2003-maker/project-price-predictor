@@ -92,3 +92,13 @@ test('a form or card can retry after the mark expires without loading the widget
   expect(await check(fare, signal)).toEqual({ result });
   expect(verify).not.toHaveBeenCalled();
 });
+test('daily exhaustion shows a notice without a captcha', async () => {
+  const verify = vi.fn();
+  const check = createPriceCheckRequester(verify);
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
+    Response.json({ code: 'daily_limit' }, { status: 503 }),
+  );
+  for (let i = 0; i < 2; i++)
+    expect(await check(fare, signal)).toEqual({ notice: 'Прогноз временно недоступен' });
+  expect(verify).not.toHaveBeenCalled();
+});
