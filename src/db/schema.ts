@@ -1,5 +1,8 @@
 import {
   primaryKey,
+  real,
+  index,
+  boolean,
   integer,
   jsonb,
   pgTable,
@@ -70,4 +73,31 @@ export const apiAlerts = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [primaryKey({ columns: [table.provider, table.period, table.kind] })],
+);
+
+export const reportDays = pgTable('report_days', {
+  day: date('day').primaryKey(),
+  captcha: integer('captcha').notNull().default(0),
+  captcha429: integer('captcha_429').notNull().default(0),
+  sentAt: timestamp('sent_at', { withTimezone: true }),
+});
+
+export const monitorSamples = pgTable('monitor_samples', {
+  minute: timestamp('minute', { withTimezone: true }).primaryKey(),
+  healthy: boolean('healthy'),
+  cpu: real('cpu'),
+  ram: real('ram'),
+  disk: real('disk'),
+});
+
+export const monitorRequests = pgTable(
+  'monitor_requests',
+  {
+    id: serial('id').primaryKey(),
+    recordedAt: timestamp('recorded_at', { withTimezone: true }).notNull(),
+    route: text('route').notNull(),
+    status: integer('status').notNull(),
+    duration: integer('duration').notNull(),
+  },
+  (table) => [index('monitor_requests_time').on(table.recordedAt)],
 );

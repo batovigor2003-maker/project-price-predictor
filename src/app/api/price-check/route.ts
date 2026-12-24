@@ -1,3 +1,4 @@
+import { trackRequest } from '@/lib/daily-report';
 import { reportEvent } from '@/lib/report-event';
 import { NextResponse } from 'next/server';
 import {
@@ -12,6 +13,10 @@ import { saveSharedForecast } from '@/lib/shared-forecasts';
 import { checkFareWithCache, parseCheckedFare } from '@/lib/price-check-service';
 
 export async function POST(request: Request) {
+  return trackRequest('price', () => handleRequest(request));
+}
+
+async function handleRequest(request: Request) {
   const siteKey = getForecastCaptchaSiteKey();
   const client = getForecastClient(request.headers);
   if (request.headers.get(forecastRejectionHeader) === '1') {

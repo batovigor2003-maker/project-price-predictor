@@ -1,3 +1,12 @@
+import { readFile, statfs } from 'node:fs/promises';
+import { Pool } from 'pg';
+import { hostUsage, moscowDay } from '../src/lib/daily-report.ts';
+import {
+  loadReport,
+  recordRequest,
+  recordSample,
+  sendDueReports,
+} from '../src/lib/daily-report-store.ts';
 import { createServer } from 'node:http';
 import { checkSite, createMonitor } from '../src/lib/monitoring.ts';
 import { notifyMax } from '../src/lib/max-notifications.ts';
@@ -40,17 +49,73 @@ if (process.argv.includes('--test')) {
   }
 
   const probe = async () => monitor.health(await checkSite());
-  if (process.env.MONITOR_HEALTH !== '0' || process.argv.includes('--health-only')) {
+  if (process.argv.includes('--health-only')) {
     void probe();
     setInterval(probe, 60000);
-  }
-  if (process.argv.includes('--health-only')) {
     console.log('Monitoring public health only');
   } else {
-    startEventReceiver();
+    if (!process.env.DATABASE_URL) throw new Error('Missing monitoring database');
+    const pool = new Pool({
+      connectionString: process.env.DATABASE_URL,
+      max: 3,
+      connectionTimeoutMillis: 3000,
+    });
+    pool.on('error', () => console.warn('Monitoring database connection failed'));
+    if (process.argv.includes('--report-test')) {
+      try {
+        const report = await loadReport(pool, moscowDay(new Date()));
+        await notifyMax(token, user, 'Тестовый отчёт за сегодня, день ещё не завершён.\n' + report);
+        console.log('MAX accepted the test report');
+      } catch {
+        throw new Error('Daily report test failed');
+      } finally {
+        await pool.end();
+      }
+    } else {
+      startEventReceiver(pool);
+      startDailyReport(pool);
+    }
   }
 
-  function startEventReceiver() {
+  function startDailyReport(pool: Pool) {
+    let previous = '';
+    let reporting = false;
+
+    async function collect() {
+      const now = new Date();
+      const [stat, memory, disk, healthy] = await Promise.all([
+        readFile('/proc/stat', 'utf8').catch(() => ''),
+        readFile('/proc/meminfo', 'utf8').catch(() => ''),
+        statfs('/')
+          .then((fs) => (fs.bavail * fs.bsize) / 1024 ** 3)
+          .catch(() => null),
+        process.env.MONITOR_HEALTH === '0' ? null : checkSite(),
+      ]);
+      if (healthy !== null) monitor.health(healthy);
+      const usage = hostUsage(previous, stat, memory);
+      previous = stat;
+      await recordSample(pool, now, healthy, { ...usage, disk }).catch(() => {
+        console.warn('Monitoring sample failed');
+      });
+      if (reporting) return;
+      reporting = true;
+      try {
+        await sendDueReports(pool, now, (text) => notifyMax(token, user, text));
+      } catch {
+        console.warn('Daily report failed');
+      } finally {
+        reporting = false;
+      }
+    }
+
+    function schedule() {
+      void collect();
+      setTimeout(schedule, 60000 - (Date.now() % 60000));
+    }
+    schedule();
+  }
+
+  function startEventReceiver(pool: Pool) {
     const server = createServer(async (req, res) => {
       if (req.method !== 'POST' || req.url !== '/') {
         res.writeHead(404).end();
@@ -62,7 +127,10 @@ if (process.argv.includes('--test')) {
           body += chunk;
           if (body.length > 512) throw new Error('Event too large');
         }
-        monitor.event(JSON.parse(body), Date.now());
+        const event = JSON.parse(body);
+        const now = new Date();
+        if (event.type === 'request') await recordRequest(pool, event, now);
+        else monitor.event(event, now.getTime());
         res.writeHead(204).end();
       } catch {
         res.writeHead(400).end();
