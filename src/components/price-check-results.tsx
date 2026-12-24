@@ -121,6 +121,12 @@ export function PriceCheckResults({
   );
 }
 
+function probabilityColor(probability: number) {
+  if (probability <= 30) return 'var(--check-red)';
+  if (probability < 70) return 'var(--check-yellow)';
+  return 'var(--check-green)';
+}
+
 function ForecastCard({ amount, result }: { amount: number; result: PriceCheckResult }) {
   const { forecast, historicalRange } = result;
 
@@ -137,7 +143,15 @@ function ForecastCard({ amount, result }: { amount: number; result: PriceCheckRe
             <p>
               Вероятность снижения цены <span className="inline-block">до вылета</span>
             </p>
-            <div className="probability-track" aria-hidden="true">
+            <div
+              className="probability-track"
+              style={
+                {
+                  '--probability-color': probabilityColor(forecast.dropProbability),
+                } as CSSProperties
+              }
+              aria-hidden="true"
+            >
               {Array.from({ length: 10 }, (_, index) => (
                 <span
                   key={index}

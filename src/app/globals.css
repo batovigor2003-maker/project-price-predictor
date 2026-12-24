@@ -1549,7 +1549,7 @@ html:has(.story-dialog[open]) {
   flex: 1;
   background: linear-gradient(
     to right,
-    var(--check-red) var(--fill),
+    var(--probability-color) var(--fill),
     var(--check-border) var(--fill)
   );
   border-radius: var(--check-small);
