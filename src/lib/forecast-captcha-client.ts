@@ -113,6 +113,10 @@ export function createPriceCheckRequester(verify = requestCaptchaToken) {
     if (response.status === 400) return { notice: 'Проверьте аэропорты, даты и цену билета.' };
     const limited = isForecastRateLimited(response.status);
     const error = await response.json().catch(() => null);
+    if (error?.code === 'daily_limit') {
+      requirement = undefined;
+      return { notice: 'Прогноз временно недоступен' };
+    }
     if (
       typeof error?.captchaSiteKey === 'string' &&
       error.captchaSiteKey &&

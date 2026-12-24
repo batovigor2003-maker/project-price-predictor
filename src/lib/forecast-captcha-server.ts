@@ -1,3 +1,4 @@
+import { recordApiUsage } from './api-usage';
 import { isIP } from 'node:net';
 
 const requirements = new Map<string, { expiresAt: number }>();
@@ -49,8 +50,10 @@ export async function verifyForecastCaptcha(client: string, token: unknown, sign
       cache: 'no-store',
       signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]),
     });
+    if (response.status === 429) await recordApiUsage('smartcaptcha', '429');
     if (!response.ok || signal.aborted) return 'unavailable';
     const verification = await response.json();
+    if (verification?.status === 'ok') await recordApiUsage('smartcaptcha', 'ok');
     if (signal.aborted) return 'unavailable';
     const validHost =
       process.env.NODE_ENV === 'development'

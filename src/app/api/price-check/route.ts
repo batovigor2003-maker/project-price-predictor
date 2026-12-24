@@ -35,7 +35,12 @@ export async function POST(request: Request) {
     }
   }
 
-  const result = await checkFareWithCache(fare, request.signal);
+  const result = await checkFareWithCache(fare, request.signal, client);
+  if (result === 'daily_limit')
+    return NextResponse.json(
+      { code: result },
+      { status: 503, headers: { 'Cache-Control': 'no-store' } },
+    );
   if (!result) return NextResponse.json({ code: 'unavailable' }, { status: 503 });
 
   const id = result.forecast ? await saveSharedForecast(fare, result).catch(() => null) : null;

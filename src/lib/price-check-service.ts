@@ -43,15 +43,17 @@ export function parseCheckedFare(body: unknown): CheckedFare | null {
 export async function checkFare(
   fare: CheckedFare,
   signal: AbortSignal,
-): Promise<PriceCheckResult | null> {
+  client: string | null,
+): Promise<PriceCheckResult | null | 'daily_limit'> {
   const key = getAirHintApiKey();
-  return key ? requestForecast(fare, key, signal) : null;
+  return key ? requestForecast(fare, key, signal, client) : null;
 }
 
 export async function checkFareWithCache(
   fare: CheckedFare,
   signal: AbortSignal,
-): Promise<PriceCheckResult | null> {
+  client: string | null,
+): Promise<PriceCheckResult | null | 'daily_limit'> {
   const key = getAirHintApiKey();
   if (!key || signal.aborted) return null;
 
@@ -68,7 +70,8 @@ export async function checkFareWithCache(
   if (cached && Date.now() < cached.expiresAt) return cached.result;
   forecastCache.delete(cacheKey);
 
-  const result = await requestForecast(fare, key, signal);
+  const result = await requestForecast(fare, key, signal, client);
+  if (result === 'daily_limit') return result;
   if (result?.forecast && !signal.aborted) {
     forecastCache.delete(cacheKey);
     if (forecastCache.size >= forecastCacheCapacity) {
@@ -84,8 +87,10 @@ async function requestForecast(
   fare: CheckedFare,
   key: string,
   signal: AbortSignal,
-): Promise<PriceCheckResult | null> {
-  const result = await predictPrice({ ...fare, currency: fareCurrency }, key, signal);
+  client: string | null,
+): Promise<PriceCheckResult | null | 'daily_limit'> {
+  const result = await predictPrice({ ...fare, currency: fareCurrency }, key, signal, client);
+  if (result.status === 'daily_limit') return 'daily_limit';
   if (result.status !== 'advice' && result.status !== 'no_advice') return null;
   return {
     forecast: result.status === 'advice' ? result.forecast : null,

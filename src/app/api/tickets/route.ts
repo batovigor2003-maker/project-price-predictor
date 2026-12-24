@@ -5,6 +5,7 @@ import { flightStreamType, type FlightResponse } from '@/lib/search-contract';
 import { getIgnavApiKey, IgnavError, searchIgnav } from '@/lib/ignav';
 import { findDemoResults, listTickets } from '@/lib/ticket-service';
 
+import { getForecastClient } from '@/lib/forecast-captcha-server';
 import { streamFlights } from '@/lib/flight-stream';
 
 export const dynamic = 'force-dynamic';
@@ -29,7 +30,7 @@ export async function POST(request: Request) {
       const tickets = await searchIgnav(input, apiKey, request.signal);
       const result = { source: 'ignav', tickets } satisfies FlightResponse;
       if (request.headers.get('accept') === flightStreamType) {
-        return streamFlights(result, input, request.signal);
+        return streamFlights(result, input, request.signal, getForecastClient(request.headers));
       }
       return NextResponse.json(result);
     } catch (error) {
@@ -41,5 +42,8 @@ export async function POST(request: Request) {
   }
 
   const results = await findDemoResults(input);
-  return NextResponse.json({ source: 'demo', tickets: results.map(({ ticket }) => ticket) } satisfies FlightResponse);
+  return NextResponse.json({
+    source: 'demo',
+    tickets: results.map(({ ticket }) => ticket),
+  } satisfies FlightResponse);
 }

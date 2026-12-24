@@ -2,7 +2,12 @@ import type { TicketInput } from './demo-data';
 import { forecastTickets, getAirHintApiKey } from './airhint';
 import { flightStreamType, type FlightResponse, type FlightStreamEvent } from './search-contract';
 
-export function streamFlights(flights: FlightResponse, input: TicketInput, signal: AbortSignal) {
+export function streamFlights(
+  flights: FlightResponse,
+  input: TicketInput,
+  signal: AbortSignal,
+  client: string | null,
+) {
   const encoder = new TextEncoder();
   const cancellation = new AbortController();
   const deadline = AbortSignal.any([signal, cancellation.signal]);
@@ -17,7 +22,7 @@ export function streamFlights(flights: FlightResponse, input: TicketInput, signa
       try {
         const key = getAirHintApiKey();
         if (key && flights.source === 'ignav') {
-          await forecastTickets(flights.tickets, input, key, deadline, (ids, forecast) => {
+          await forecastTickets(flights.tickets, input, key, deadline, client, (ids, forecast) => {
             send({ type: 'forecast', ids, forecast });
           });
         }
