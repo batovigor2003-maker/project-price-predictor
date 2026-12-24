@@ -1,3 +1,4 @@
+import { defaultPeriod, periods, rangeFor } from './periods';
 import { getPool } from '@/db/client';
 import { authorized } from '@/lib/dashboard-auth';
 import { loadDashboard } from '@/lib/dashboard';
@@ -30,8 +31,13 @@ export async function GET(request: Request) {
   }
   const params = new URL(request.url).searchParams;
   const today = moscowDate();
-  const to = params.get('to') ?? today;
-  const from = params.get('from') ?? moscowDate(new Date(Date.now() - 6 * 86400000));
+  const period = periods.find((item) => item.key === params.get('period'));
+  const { from, to } = period
+    ? rangeFor(today, period)
+    : {
+        from: params.get('from') ?? rangeFor(today, defaultPeriod).from,
+        to: params.get('to') ?? today,
+      };
   if (
     !isCalendarDate(from) ||
     !isCalendarDate(to) ||
