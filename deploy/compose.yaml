@@ -1,8 +1,8 @@
 x-logging: &logging
   driver: json-file
   options:
-    max-size: "10m"
-    max-file: "3"
+    max-size: '10m'
+    max-file: '3'
 
 services:
   app:
@@ -11,10 +11,12 @@ services:
     environment:
       DATABASE_URL: postgres://checkbilet:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@postgres:5432/checkbilet
       IGNAV_API_KEY: ${IGNAV_API_KEY:-}
+      SMARTCAPTCHA_SITE_KEY: ${SMARTCAPTCHA_SITE_KEY:-}
+      SMARTCAPTCHA_SERVER_KEY: ${SMARTCAPTCHA_SERVER_KEY:-}
       AIRHINT_API_KEY: ${AIRHINT_API_KEY:-}
       ENABLE_FLIGHT_SEARCH: ${ENABLE_FLIGHT_SEARCH:-0}
     ports:
-      - "127.0.0.1:3100:3000"
+      - '127.0.0.1:3100:3000'
     logging: *logging
 
   postgres:
@@ -27,7 +29,7 @@ services:
     volumes:
       - checkbilet_postgres:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U checkbilet -d checkbilet"]
+      test: ['CMD-SHELL', 'pg_isready -U checkbilet -d checkbilet']
       interval: 3s
       timeout: 3s
       retries: 20

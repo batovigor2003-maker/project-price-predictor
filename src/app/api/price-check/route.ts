@@ -1,10 +1,39 @@
 import { NextResponse } from 'next/server';
+import {
+  forecastRejectionHeader,
+  getForecastCaptchaSiteKey,
+  getForecastClient,
+  requireForecastCaptcha,
+  verifyForecastCaptcha,
+} from '@/lib/forecast-captcha-server';
 import { saveSharedForecast } from '@/lib/shared-forecasts';
 import { checkFareWithCache, parseCheckedFare } from '@/lib/price-check-service';
 
 export async function POST(request: Request) {
-  const fare = parseCheckedFare(await request.json().catch(() => null));
+  const siteKey = getForecastCaptchaSiteKey();
+  const client = getForecastClient(request.headers);
+  if (request.headers.get(forecastRejectionHeader) === '1') {
+    if (siteKey && client) requireForecastCaptcha(client);
+    return NextResponse.json(
+      { code: 'rate_limited', captchaSiteKey: client ? siteKey : undefined },
+      { status: 429, headers: { 'Retry-After': '5', 'Cache-Control': 'no-store' } },
+    );
+  }
+
+  const body = await request.json().catch(() => null);
+  const fare = parseCheckedFare(body);
   if (!fare) return NextResponse.json({ code: 'invalid_price_check' }, { status: 400 });
+  if (siteKey && !client) return NextResponse.json({ code: 'unavailable' }, { status: 503 });
+  if (siteKey && client) {
+    const verification = await verifyForecastCaptcha(client, body?.captchaToken, request.signal);
+    if (verification !== 'allowed') {
+      const unavailable = verification === 'unavailable';
+      return NextResponse.json(
+        { code: unavailable ? 'captcha_unavailable' : 'captcha_required', captchaSiteKey: siteKey },
+        { status: unavailable ? 503 : 403, headers: { 'Cache-Control': 'no-store' } },
+      );
+    }
+  }
 
   const result = await checkFareWithCache(fare, request.signal);
   if (!result) return NextResponse.json({ code: 'unavailable' }, { status: 503 });
