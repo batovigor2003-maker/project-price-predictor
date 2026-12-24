@@ -73,6 +73,27 @@ test('shows a single forecast card and keeps the second action below the first s
     const animations = () =>
       badge.evaluate((element) => element.getAnimations({ subtree: true }).length);
     expect(await animations()).toBe(13);
+    const transitions = () =>
+      page.evaluate(() =>
+        document
+          .getAnimations()
+          .filter(
+            (animation) =>
+              animation instanceof CSSAnimation && animation.animationName === 'forecast-reveal',
+          )
+          .map((animation) => {
+            const { delay, duration } = animation.effect!.getTiming();
+            return [delay ?? 0, duration];
+          })
+          .sort((a, b) => Number(a[0]) - Number(b[0])),
+      );
+    expect(await transitions()).toEqual([
+      [0, 220],
+      [60, 220],
+      [120, 220],
+      [180, 220],
+      [180, 220],
+    ]);
     const title = card.getByRole('heading', { name: 'Лучше купить сейчас' });
     const textPosition = await title.evaluate((el) => (el as HTMLElement).offsetTop);
     await badge.evaluate(async (element) => {
@@ -82,6 +103,9 @@ test('shows a single forecast card and keeps the second action below the first s
     });
     expect(await title.evaluate((el) => (el as HTMLElement).offsetTop)).toEqual(textPosition);
     expect(await animations()).toBe(0);
+    await page.reload();
+    await expect(title).toBeVisible();
+    expect(await transitions()).toEqual([]);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.reload();
     await expect(title).toBeVisible();

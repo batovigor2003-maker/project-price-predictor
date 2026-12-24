@@ -28,8 +28,24 @@ test('a full daily allowance blocks a new price check', async ({ page }) => {
     await page.getByPlaceholder('Название или код').fill('SU');
     await page.getByRole('option', { name: /SU/ }).first().click();
     await page.getByLabel('Цена найденного билета').fill('9500');
+    await page.evaluate(() => {
+      const shown = document.createElement('meta');
+      shown.name = 'loader-seen';
+      const observer = new MutationObserver(() => {
+        if (
+          document.querySelector('[role="status"] .forecast-plane') &&
+          document.querySelectorAll('.forecast-dots i').length === 3
+        ) {
+          document.head.append(shown);
+          observer.disconnect();
+        }
+      });
+      observer.observe(document.body, { childList: true, subtree: true });
+    });
     await page.locator('form button[type=submit]').click();
     await expect(page.getByText('Прогноз временно недоступен', { exact: true })).toBeVisible();
+    await expect(page.locator('meta[name=loader-seen]')).toHaveCount(1);
+    await expect(page.getByLabel('Цена найденного билета')).toHaveValue('9 500 ₽');
   } finally {
     await db.end();
   }

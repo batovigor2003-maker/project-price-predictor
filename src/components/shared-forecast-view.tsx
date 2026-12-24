@@ -1,7 +1,7 @@
 'use client';
 import { trackGoal, trackStep } from '@/lib/attribution';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { forecastRateLimitNotice, isForecastRateLimited } from '@/lib/forecast-rate-limit';
 import type { SharedRefreshResponse } from '@/lib/shared-forecast-status';
 import type { PriceCheckResult } from '@/lib/price-check';
@@ -22,6 +22,20 @@ export function SharedForecastView({
   details: ReturnType<typeof sharedFareDetails>;
   result: PriceCheckResult;
 }) {
+  const [animateEntry, setAnimateEntry] = useState(false);
+  const viewedId = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (viewedId.current === id) return;
+    viewedId.current = id;
+    const key = 'checkbilet:forecast-viewed:' + id;
+    try {
+      setAnimateEntry(!sessionStorage.getItem(key));
+      sessionStorage.setItem(key, '1');
+    } catch {
+      setAnimateEntry(true);
+    }
+  }, [id]);
+
   const [current, setCurrent] = useState({ result, calculatedAt });
   const [status, setStatus] = useState(needsRefresh ? 'loading' : 'ready');
 
@@ -96,6 +110,7 @@ export function SharedForecastView({
       )}
       <PriceCheckResults
         {...details}
+        animateEntry={animateEntry}
         result={current.result}
         sharePath={`/forecast/${id}`}
         onEdit={() => openForm(false)}
