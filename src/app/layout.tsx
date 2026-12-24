@@ -1,3 +1,4 @@
+import { driveScript } from '@/lib/drive';
 import { Analytics } from '@/components/analytics';
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
@@ -12,6 +13,9 @@ export const viewport: Viewport = { viewportFit: 'cover', interactiveWidget: 're
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="ru">
+      <head>
+        <script data-cmp-ab="2" dangerouslySetInnerHTML={{ __html: driveScript }} />
+      </head>
       <body>
         <Analytics />
         {children}
