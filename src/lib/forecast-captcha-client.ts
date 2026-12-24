@@ -1,4 +1,4 @@
-import { currentCampaign } from './attribution';
+import { currentCampaign, trackStep } from './attribution';
 import type { PriceCheckRequest, PriceCheckResponse } from './price-check';
 import { forecastRateLimitNotice, isForecastRateLimited } from './forecast-rate-limit';
 
@@ -90,15 +90,24 @@ export function createPriceCheckRequester(verify = requestCaptchaToken) {
   return async (input: PriceCheckRequest, signal: AbortSignal): Promise<PriceCheckOutcome> => {
     const now = Date.now();
     if (requirement && now >= requirement.expiresAt) requirement = undefined;
-    if (requirement && now < requirement.retryAt) return { notice: forecastRateLimitNotice };
+    if (requirement && now < requirement.retryAt) {
+      trackStep('request_error', 'retry_too_soon');
+      return { notice: forecastRateLimitNotice };
+    }
     let captchaToken: string | undefined;
     if (requirement) {
       try {
+        trackStep('captcha', 'start');
         captchaToken = await verify(requirement.siteKey, signal);
       } catch {
+        trackStep('captcha', 'failed');
         return { notice: captchaNotice };
       }
-      if (!captchaToken) return { notice: captchaNotice };
+      if (!captchaToken) {
+        trackStep('captcha', 'empty');
+        return { notice: captchaNotice };
+      }
+      trackStep('captcha', 'token_received');
     }
 
     const utm = currentCampaign();
@@ -116,9 +125,22 @@ export function createPriceCheckRequester(verify = requestCaptchaToken) {
       requirement = undefined;
       return { result: (await response.json()) as PriceCheckResponse };
     }
+    if (response.status === 400) trackStep('request_error', 'invalid');
     if (response.status === 400) return { notice: 'Проверьте аэропорты, даты и цену билета.' };
     const limited = isForecastRateLimited(response.status);
     const error = await response.json().catch(() => null);
+    trackStep(
+      'request_error',
+      limited
+        ? 'rate_limit'
+        : error?.code === 'daily_limit'
+          ? 'daily_limit'
+          : error?.code === 'captcha_required'
+            ? 'captcha_required'
+            : error?.code === 'captcha_unavailable'
+              ? 'captcha_unavailable'
+              : 'unavailable',
+    );
     if (error?.code === 'daily_limit') {
       requirement = undefined;
       return { notice: 'Прогноз временно недоступен' };

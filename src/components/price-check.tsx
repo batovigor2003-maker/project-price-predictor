@@ -1,5 +1,5 @@
 'use client';
-import { trackGoal } from '@/lib/attribution';
+import { trackGoal, trackStep } from '@/lib/attribution';
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { LoaderCircle } from 'lucide-react';
@@ -69,6 +69,8 @@ export function PriceCheck({
   const [invalid, setInvalid] = useState<Partial<Record<CheckField, string>>>({});
   const [pending, setPending] = useState(false);
   const request = useRef<AbortController | null>(null);
+  const started = useRef(false);
+  const datesConfirmed = useRef(false);
   const [checkPrice] = useState(createPriceCheckRequester);
   const searchHeading = useRef<HTMLHeadingElement>(null);
   const resultHeading = useRef<HTMLHeadingElement>(null);
@@ -80,7 +82,13 @@ export function PriceCheck({
   const returnToForm = useRef(false);
 
   useKeyboardScrollRestore(formRef, !result);
-  useEffect(() => () => request.current?.abort(), []);
+  useEffect(
+    () => () => {
+      if (request.current) trackStep('request_cancelled');
+      request.current?.abort();
+    },
+    [],
+  );
   useEffect(() => {
     if (reset) {
       savePriceCheck(null);
@@ -99,6 +107,8 @@ export function PriceCheck({
       setDates(saved.dates);
       setPrice(saved.price);
     }
+    if (savedResult) trackStep('restore', 'result');
+    if (savedDraft) trackStep('restore', 'draft');
     if (savedResult) setResult(savedResult.result);
     if (savedDraft) setQueries(savedDraft.queries);
     setRestored(true);
@@ -144,10 +154,12 @@ export function PriceCheck({
   }, [result]);
 
   function openForm(clearPrice: boolean) {
+    trackStep('return_to_form', clearPrice ? 'another' : 'edit');
     savePriceCheck(null);
     returnToForm.current = true;
     if (clearPrice) setPrice('');
     setResult(null);
+    started.current = false;
     setShowShareHint(false);
   }
 
@@ -157,6 +169,7 @@ export function PriceCheck({
 
   function selectFeaturedRoute({ originCode, destinationCode }: StoryRoute) {
     if (request.current) return;
+    trackStep('featured_route');
     const originAirport =
       localAirportOptions(originCode, true).find(({ code }) => code === originCode) ?? null;
     const destinationAirport =
@@ -236,6 +249,9 @@ export function PriceCheck({
     setInvalid(nextInvalid);
     const messages = [...new Set(Object.values(nextInvalid))];
     if (messages.length) {
+      if (origin && destination && origin.code === destination.code)
+        trackStep('validation_error', 'same_airport');
+      for (const field of Object.keys(nextInvalid)) trackStep('validation_error', field);
       setNotice({ text: messages.length === 1 ? messages[0] : 'Проверьте выделенные поля.' });
       return;
     }
@@ -255,6 +271,8 @@ export function PriceCheck({
         setNotice({ text: outcome.notice });
       } else {
         trackGoal('price_result');
+        trackStep('advice', outcome.result.forecast?.suggestion ?? 'none');
+        if (outcome.result.forecast && !outcome.result.sharePath) trackStep('share_link_missing');
         const checked = outcome.result;
         savePriceCheck({
           origin,
@@ -268,7 +286,9 @@ export function PriceCheck({
         setResult(checked);
       }
     } catch {
-      if (!controller.signal.aborted) trackGoal('price_error');
+      if (controller.signal.aborted) return;
+      trackStep('request_error', 'network_or_timeout');
+      trackGoal('price_error');
       setNotice({ text: 'Не удалось получить прогноз. Попробуйте ещё раз.' });
     } finally {
       if (!controller.signal.aborted) {
@@ -324,6 +344,12 @@ export function PriceCheck({
               <form
                 ref={formRef}
                 onSubmit={submit}
+                onFocusCapture={() => {
+                  if (!started.current) {
+                    started.current = true;
+                    trackStep('form_start');
+                  }
+                }}
                 aria-labelledby="search-title"
                 aria-describedby="price-check-scope"
               >
@@ -343,6 +369,7 @@ export function PriceCheck({
                           setQueries((previous) => ({ ...previous, origin: value })),
                       }}
                       onSelect={(option) => {
+                        if (option) trackStep('field', 'origin');
                         setOrigin(option);
                         if (option && option.code !== destination?.code) {
                           clearInvalid('origin');
@@ -363,6 +390,7 @@ export function PriceCheck({
                           setQueries((previous) => ({ ...previous, destination: value })),
                       }}
                       onSelect={(option) => {
+                        if (option) trackStep('field', 'destination');
                         setDestination(option);
                         if (option && option.code !== origin?.code) {
                           clearInvalid('destination');
@@ -407,6 +435,7 @@ export function PriceCheck({
                       }}
                       invalid={Boolean(invalid.airline)}
                       onSelect={(option) => {
+                        if (option) trackStep('field', 'airline');
                         setSelectedAirline(option);
                         if (option) {
                           clearInvalid('airline');
@@ -438,6 +467,8 @@ export function PriceCheck({
                         value={price}
                         invalid={Boolean(invalid.price)}
                         onChange={(next) => {
+                          if (parseRubles(price) === null && parseRubles(next) !== null)
+                            trackStep('field', 'price');
                           setPrice(next);
                           if (parseRubles(next) !== null) clearInvalid('price');
                         }}
@@ -469,11 +500,17 @@ export function PriceCheck({
             value={dates}
             {...calendar}
             onConfirm={(next) => {
+              datesConfirmed.current = true;
+              trackStep('dates', next.returnDate ? 'round_trip' : 'one_way');
               setDates(next);
               clearInvalid('departure');
               clearInvalid('return');
             }}
-            onClose={() => setCalendar(null)}
+            onClose={() => {
+              if (!datesConfirmed.current) trackStep('dates', 'cancelled');
+              datesConfirmed.current = false;
+              setCalendar(null);
+            }}
             focusAfterConfirm={
               calendar.field === 'departure' ? () => airlineInput.current?.focus() : undefined
             }

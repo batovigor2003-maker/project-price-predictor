@@ -1,5 +1,5 @@
 'use client';
-import { trackGoal } from '@/lib/attribution';
+import { trackGoal, trackStep } from '@/lib/attribution';
 
 import { useEffect, useState } from 'react';
 import { forecastRateLimitNotice, isForecastRateLimited } from '@/lib/forecast-rate-limit';
@@ -26,6 +26,7 @@ export function SharedForecastView({
   const [status, setStatus] = useState(needsRefresh ? 'loading' : 'ready');
 
   useEffect(() => {
+    trackStep('shared_view', needsRefresh ? 'needs_refresh' : 'ready');
     if (!needsRefresh) return;
     const controller = new AbortController();
     void (async () => {
@@ -36,12 +37,14 @@ export function SharedForecastView({
         });
         if (controller.signal.aborted) return;
         if (isForecastRateLimited(response.status)) {
+          trackStep('refresh', 'rate_limit');
           setStatus('rate-limited');
           return;
         }
         if (!response.ok) throw new Error('Forecast refresh failed');
         const refreshed = (await response.json()) as SharedRefreshResponse;
         if (controller.signal.aborted) return;
+        trackStep('refresh', refreshed.status);
         if (refreshed.status === 'expired') {
           window.location.replace('/?new=1');
         } else if ('result' in refreshed) {
@@ -52,13 +55,17 @@ export function SharedForecastView({
           setStatus('stale');
         }
       } catch {
-        if (!controller.signal.aborted) setStatus('stale');
+        if (!controller.signal.aborted) {
+          trackStep('refresh', 'failed');
+          setStatus('stale');
+        }
       }
     })();
     return () => controller.abort();
   }, [id, needsRefresh]);
 
   function openForm(clearPrice: boolean) {
+    trackStep('return_to_form', clearPrice ? 'another' : 'edit');
     savePriceCheck(null);
     savePriceCheckDraft({
       origin: details.origin,

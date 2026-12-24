@@ -1,9 +1,9 @@
 'use client';
-import { useEffect } from 'react';
-import { counter, currentCampaign } from '@/lib/attribution';
+import { useLayoutEffect } from 'react';
+import { counter, currentCampaign, trackStep } from '@/lib/attribution';
 
 export function Analytics() {
-  useEffect(() => {
+  useLayoutEffect(() => {
     currentCampaign();
     if (location.hostname !== 'app.checkbilet.ru' || window.ym) return;
     const queue: unknown[][] = [];
@@ -17,6 +17,10 @@ export function Analytics() {
       trackLinks: false,
       accurateTrackBounce: true,
     });
+    if (document.referrer && new URL(document.referrer).hostname === 'checkbilet.ru')
+      trackStep('entry', 'landing');
+    if (new URLSearchParams(location.search).get('expired') === '1')
+      trackStep('shared_view', 'expired');
     const script = document.createElement('script');
     script.async = true;
     script.src = 'https://mc.yandex.ru/metrika/tag.js?id=' + counter;
