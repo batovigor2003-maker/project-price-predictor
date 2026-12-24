@@ -98,6 +98,7 @@ export function HomeStories({
               key={story.id}
               type="button"
               className="story-trigger"
+              aria-label={coverLabels ? story.coverTitle : undefined}
               aria-haspopup="dialog"
               aria-description={isViewed ? 'Просмотрено' : 'Новая сторис'}
               onBlur={(event) => event.currentTarget.removeAttribute('data-pointer-restored')}
@@ -113,7 +114,7 @@ export function HomeStories({
               >
                 <img src={story.thumbnail} alt="" />
               </span>
-              <span>{coverLabels ? story.coverTitle : story.label}</span>
+              {coverLabels ? null : <span>{story.label}</span>}
             </button>
           );
         })}

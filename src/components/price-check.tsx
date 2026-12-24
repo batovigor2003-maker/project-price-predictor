@@ -1,7 +1,7 @@
 'use client';
 import { trackGoal, trackStep } from '@/lib/attribution';
 
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { LoaderCircle } from 'lucide-react';
 import { cityName } from '@/lib/demo-data';
 import type { StoryRoute } from '@/lib/home-stories';
@@ -144,9 +144,29 @@ export function PriceCheck({
     const timeout = window.setTimeout(() => setNotice(null), 1800);
     return () => window.clearTimeout(timeout);
   }, [notice]);
-  useEffect(() => {
-    if (result) resultHeading.current?.focus();
-    else if (returnToForm.current) {
+  useLayoutEffect(() => {
+    if (result) {
+      resultHeading.current?.focus({ preventScroll: true });
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      const viewport = window.visualViewport;
+      if (!viewport || viewport.scale !== 1 || !window.matchMedia('(pointer: coarse)').matches)
+        return;
+      // The keyboard may still be closing when the forecast replaces the form.
+      const restore = () => {
+        if (viewport.scale === 1) window.scrollTo({ top: 0, behavior: 'instant' });
+      };
+      const stop = () => {
+        viewport.removeEventListener('resize', restore);
+        window.removeEventListener('pointerdown', stop);
+      };
+      viewport.addEventListener('resize', restore);
+      window.addEventListener('pointerdown', stop, { once: true });
+      const timeout = window.setTimeout(stop, 500);
+      return () => {
+        stop();
+        window.clearTimeout(timeout);
+      };
+    } else if (returnToForm.current) {
       returnToForm.current = false;
       window.scrollTo({ top: 0, behavior: 'instant' });
       searchHeading.current?.focus({ preventScroll: true });
