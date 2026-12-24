@@ -1,3 +1,4 @@
+import { trackGoal } from '@/lib/attribution';
 import { ArrowRight, ArrowRightLeft, Check, Clock } from 'lucide-react';
 import type { CSSProperties, Ref } from 'react';
 import type { AirportOption } from '@/lib/airport-options';
@@ -94,6 +95,7 @@ export function PriceCheckResults({
             className="w-full px-2 text-center leading-5 hover:bg-[var(--cta)] sm:px-4"
           >
             <a
+              onClick={() => trackGoal('aviasales_click')}
               href={aviasalesSearchUrl({
                 originCode: origin.code,
                 destinationCode: destination.code,

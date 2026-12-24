@@ -62,6 +62,8 @@ test('sends only the goal name', () => {
   const ym = vi.fn();
   vi.stubGlobal('window', { ym });
   try {
+    trackGoal('aviasales_click');
+    expect(ym).toHaveBeenCalledWith(115542691, 'reachGoal', 'aviasales_click');
     trackGoal('price_submit');
     expect(ym).toHaveBeenCalledWith(115542691, 'reachGoal', 'price_submit');
   } finally {

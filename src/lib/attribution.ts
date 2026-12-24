@@ -37,7 +37,13 @@ declare global {
   }
 }
 export function trackGoal(
-  goal: 'price_submit' | 'price_result' | 'price_error' | 'forecast_refresh' | 'forecast_share',
+  goal:
+    | 'price_submit'
+    | 'price_result'
+    | 'price_error'
+    | 'forecast_refresh'
+    | 'forecast_share'
+    | 'aviasales_click',
 ) {
   try {
     window.ym?.(counter, 'reachGoal', goal);
