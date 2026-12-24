@@ -1,0 +1,58 @@
+import { getPool } from '@/db/client';
+import { authorized } from '@/lib/dashboard-auth';
+import { loadDashboard } from '@/lib/dashboard';
+import { metrikaReport } from '@/lib/metrika-report';
+import { isCalendarDate, moscowDate } from '@/lib/price-check';
+import { dashboardHtml } from './report';
+
+export const dynamic = 'force-dynamic';
+const headers = {
+  'Cache-Control': 'private, no-store',
+  'X-Robots-Tag': 'noindex, nofollow',
+  'X-Content-Type-Options': 'nosniff',
+  'Content-Security-Policy':
+    "default-src 'none'; style-src 'self'; font-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+  'Referrer-Policy': 'no-referrer',
+};
+
+export async function GET(request: Request) {
+  if (
+    !authorized(
+      request.headers.get('authorization'),
+      process.env.DASHBOARD_USER,
+      process.env.DASHBOARD_PASSWORD,
+    )
+  ) {
+    return new Response('Authentication required', {
+      status: 401,
+      headers: { ...headers, 'WWW-Authenticate': 'Basic realm="Checkbilet analytics"' },
+    });
+  }
+  const params = new URL(request.url).searchParams;
+  const today = moscowDate();
+  const to = params.get('to') ?? today;
+  const from = params.get('from') ?? moscowDate(new Date(Date.now() - 6 * 86400000));
+  if (
+    !isCalendarDate(from) ||
+    !isCalendarDate(to) ||
+    from > to ||
+    to > today ||
+    Date.parse(to) - Date.parse(from) > 365 * 86400000
+  )
+    return new Response('Проверьте даты. Выберите период до 366 дней, включая сегодня.', {
+      status: 400,
+      headers,
+    });
+  try {
+    const pool = getPool();
+    if (!pool) throw new Error('Database unavailable');
+    const client = await pool.connect();
+    const data = await loadDashboard(client, from, to).finally(() => client.release());
+    const metrika = await metrikaReport(from, to);
+    return new Response(dashboardHtml(data, metrika, from, to, today), {
+      headers: { ...headers, 'Content-Type': 'text/html; charset=utf-8' },
+    });
+  } catch {
+    return new Response('Отчёт временно недоступен', { status: 503, headers });
+  }
+}

@@ -1,0 +1,130 @@
+@font-face {
+  font-family: Rubik;
+  src: url('/fonts/rubik-cyrillic-400.woff2');
+  font-display: swap;
+}
+:root {
+  --page: #f3f4f6;
+  --surface: #fff;
+  --ink: #172033;
+  --muted: #53617b;
+  --line: #e7e9ed;
+  --brand: #1951fc;
+  --radius-card: 18px;
+  --radius-field: 12px;
+  --space-sm: 0.5rem;
+  --space-md: 1rem;
+  --space-lg: 1.5rem;
+  --space-xl: 2rem;
+  --label-size: 0.9rem;
+  --metric-size: 1.65rem;
+  --heading-size: 1.8rem;
+  --font: Rubik, system-ui, sans-serif;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font-family: var(--font);
+  font-variant-numeric: tabular-nums;
+}
+main {
+  max-width: 70rem;
+  margin: auto;
+  padding: var(--space-md);
+}
+header,
+form,
+nav {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  flex-wrap: wrap;
+}
+header {
+  justify-content: space-between;
+}
+h1 {
+  font-size: var(--heading-size);
+}
+a {
+  color: var(--brand);
+}
+button,
+input {
+  font: inherit;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-field);
+  padding: var(--space-sm);
+  background: var(--surface);
+  color: var(--ink);
+}
+button {
+  background: var(--brand);
+  color: var(--surface);
+  cursor: pointer;
+}
+section {
+  padding: var(--space-lg);
+  margin-block: var(--space-lg);
+  background: var(--surface);
+  border-radius: var(--radius-card);
+}
+h2 {
+  margin-top: 0;
+}
+dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: var(--space-md);
+}
+dl div {
+  border-top: 1px solid var(--line);
+  padding-block: var(--space-md);
+}
+dt,
+p {
+  line-height: 1.5;
+  color: var(--muted);
+  font-size: var(--label-size);
+}
+dd {
+  margin: var(--space-sm) 0 0;
+  font-size: var(--metric-size);
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--label-size);
+}
+th,
+td {
+  padding: var(--space-sm);
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+}
+th:first-child {
+  text-align: left;
+}
+meter {
+  width: 100%;
+  accent-color: var(--brand);
+}
+meter::-webkit-meter-optimum-value {
+  background: var(--brand);
+}
+@media (max-width: 35rem) {
+  section {
+    padding: var(--space-md);
+  }
+  th,
+  td {
+    padding: var(--space-sm) 0;
+  }
+  dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
