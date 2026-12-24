@@ -128,3 +128,48 @@ meter::-webkit-meter-optimum-value {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+nav,
+.periods {
+  display: flex;
+  gap: var(--space-sm);
+  flex-wrap: wrap;
+}
+.periods {
+  width: 100%;
+}
+nav a,
+.periods button {
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-field);
+  padding: var(--space-sm) var(--space-md);
+  text-decoration: none;
+}
+nav a:target,
+nav:not(:has(:target)) a:first-child,
+.periods button[aria-pressed='true'] {
+  background: var(--brand);
+  color: var(--surface);
+  border-color: var(--brand);
+}
+nav a {
+  scroll-margin-top: var(--space-xl);
+}
+section {
+  display: none;
+}
+main:not(:has(nav :target)) section[aria-labelledby='product'],
+main:has(#product:target) section[aria-labelledby='product'],
+main:has(#business:target) section[aria-labelledby='business'],
+main:has(#service:target) section[aria-labelledby='service'] {
+  display: block;
+}
+@media (max-width: 35rem) {
+  nav a,
+  .periods button {
+    padding: var(--space-sm);
+    font-size: var(--label-size);
+  }
+}
