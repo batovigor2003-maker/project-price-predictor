@@ -2,7 +2,6 @@
 import { trackGoal, trackStep } from '@/lib/attribution';
 
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
-import { LoaderCircle } from 'lucide-react';
 import { cityName } from '@/lib/demo-data';
 import type { StoryRoute } from '@/lib/home-stories';
 import {
@@ -23,7 +22,7 @@ import { AirlineLogo } from './airline-logo';
 import { AirportField } from './airport-field';
 import { FlightDateCalendar, type DateFieldName, type FlightDates } from './flight-date-calendar';
 import { FlightDateField } from './flight-date-field';
-import { createPriceCheckRequester } from '@/lib/forecast-captcha-client';
+import { createPriceCheckRequester, waitForForecastDisplay } from '@/lib/forecast-captcha-client';
 import { PriceCheckNotice } from './price-check-notice';
 import { PriceCheckResults } from './price-check-results';
 import { PriceInput } from './price-input';
@@ -145,7 +144,7 @@ export function PriceCheck({
     return () => window.clearTimeout(timeout);
   }, [notice]);
   useLayoutEffect(() => {
-    if (result) {
+    if (result || pending) {
       resultHeading.current?.focus({ preventScroll: true });
       window.scrollTo({ top: 0, behavior: 'instant' });
       const viewport = window.visualViewport;
@@ -171,7 +170,7 @@ export function PriceCheck({
       window.scrollTo({ top: 0, behavior: 'instant' });
       searchHeading.current?.focus({ preventScroll: true });
     }
-  }, [result]);
+  }, [result, pending]);
 
   function openForm(clearPrice: boolean) {
     trackStep('return_to_form', clearPrice ? 'another' : 'edit');
@@ -281,6 +280,7 @@ export function PriceCheck({
     const controller = new AbortController();
     request.current = controller;
     setNotice(null);
+    const started = performance.now();
     setPending(true);
     try {
       trackGoal('price_submit');
@@ -290,6 +290,8 @@ export function PriceCheck({
         trackGoal('price_error');
         setNotice({ text: outcome.notice });
       } else {
+        await waitForForecastDisplay(started, controller.signal);
+        if (controller.signal.aborted) return;
         trackGoal('price_result');
         trackStep('advice', outcome.result.forecast?.suggestion ?? 'none');
         if (outcome.result.forecast && !outcome.result.sharePath) trackStep('share_link_missing');
@@ -321,7 +323,7 @@ export function PriceCheck({
   return (
     <div
       className={
-        result
+        result || pending
           ? 'app-shell app-shell-results price-check-results-shell'
           : 'app-shell price-check-form-shell'
       }
@@ -342,7 +344,7 @@ export function PriceCheck({
       </header>
       <main className="app-main mx-auto max-w-[960px] pb-6 sm:pb-8">
         <section id="search" className="scroll-mt-4" aria-labelledby="search-title">
-          {result && origin && destination && selectedAirline && amount !== null ? (
+          {(result || pending) && origin && destination && selectedAirline && amount !== null ? (
             <PriceCheckResults
               origin={origin}
               destination={destination}
@@ -350,15 +352,17 @@ export function PriceCheck({
               airline={{ code: selectedAirline.code, name: selectedAirline.label }}
               amount={amount}
               result={result}
-              sharePath={result.sharePath}
+              sharePath={result?.sharePath}
+              animateEntry={showShareHint}
               showShareHint={showShareHint}
               prepareShare={prepareShare}
               headingRef={resultHeading}
               onEdit={() => openForm(false)}
               onCheckAnother={() => openForm(true)}
             />
-          ) : (
-            <>
+          ) : null}
+          {!result && (
+            <div hidden={pending}>
               <div className="price-check-hero">
                 <h1 id="search-title" ref={searchHeading} tabIndex={-1} className="search-heading">
                   Покупать сейчас или подождать?
@@ -510,10 +514,7 @@ export function PriceCheck({
                       aria-busy={pending}
                       className="w-full gap-2 disabled:opacity-80"
                     >
-                      {pending && (
-                        <LoaderCircle size={18} className="animate-spin" aria-hidden="true" />
-                      )}
-                      {pending ? 'Проверяем цену…' : 'Проверить цену'}
+                      Проверить цену
                     </Button>
                   </div>
                 </form>
@@ -523,7 +524,7 @@ export function PriceCheck({
                 onRoute={selectFeaturedRoute}
                 routeActionLabel="Проверить цену"
               />
-            </>
+            </div>
           )}
         </section>
         {calendar && (

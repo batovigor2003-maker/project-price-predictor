@@ -84,6 +84,20 @@ const captchaNotice = 'Не удалось подтвердить проверк
 const unavailableNotice = 'Не удалось получить прогноз. Попробуйте ещё раз.';
 type PriceCheckOutcome = { result: PriceCheckResponse } | { notice: string };
 
+export async function waitForForecastDisplay(start: number, signal: AbortSignal) {
+  const remaining = 2000 - (performance.now() - start);
+  if (remaining <= 0 || signal.aborted) return;
+  await new Promise<void>((resolve) => {
+    const finish = () => {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', finish);
+      resolve();
+    };
+    const timer = setTimeout(finish, remaining);
+    signal.addEventListener('abort', finish, { once: true });
+  });
+}
+
 export function createPriceCheckRequester(verify = requestCaptchaToken) {
   let requirement: { siteKey: string; retryAt: number; expiresAt: number } | undefined;
 

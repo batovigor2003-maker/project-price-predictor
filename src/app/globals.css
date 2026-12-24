@@ -1492,6 +1492,115 @@ html:has(.story-dialog[open]) {
 .price-check-result-viewport .forecast-share-control {
   align-self: center;
 }
+@media (prefers-reduced-motion: no-preference) {
+  .forecast-entry .price-check-result-viewport > header,
+  .forecast-entry .price-forecast-card,
+  .forecast-entry .forecast-metrics,
+  .forecast-entry .price-check-result-viewport > :last-child,
+  .forecast-entry > button {
+    animation: forecast-reveal var(--motion-standard) var(--ease-out) backwards;
+  }
+  .forecast-entry .price-forecast-card {
+    animation-delay: 60ms;
+  }
+  .forecast-entry .forecast-metrics {
+    animation-delay: 120ms;
+  }
+  .forecast-entry .price-check-result-viewport > :last-child,
+  .forecast-entry > button {
+    animation-delay: 180ms;
+  }
+  .forecast-entry .price-check-result-viewport > header:has(button:focus-visible, button:active),
+  .forecast-entry .price-check-result-viewport > :last-child:has(:focus-visible, :active),
+  .forecast-entry > button:is(:focus-visible, :active) {
+    animation: none;
+  }
+}
+@keyframes forecast-reveal {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.forecast-loading {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--check-space-badge);
+  min-height: 19rem;
+  margin-bottom: calc(var(--check-action) + 0.75rem);
+}
+.forecast-plane {
+  width: min(45vw, 11rem);
+  aspect-ratio: 600 / 308;
+  background: var(--check-plane);
+  mask: url('/checkbilet-plane.webp') center / contain no-repeat;
+}
+.forecast-plane::after {
+  content: '';
+  display: block;
+  height: 100%;
+  background: linear-gradient(110deg, transparent 30%, var(--check-shade) 50%, transparent 70%);
+}
+.forecast-dots {
+  display: inline-flex;
+  gap: 3px;
+  margin-left: var(--check-small);
+}
+.forecast-dots i {
+  width: var(--check-small);
+  height: var(--check-small);
+  background: currentColor;
+  border-radius: 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .forecast-plane {
+    animation: forecast-fly 1.2s ease-in-out infinite;
+  }
+  .forecast-plane::after {
+    animation: forecast-glint 1.2s ease-in-out infinite;
+  }
+  .forecast-dots i {
+    animation: forecast-dot 1.2s ease-in-out infinite;
+  }
+  .forecast-dots i:nth-child(2) {
+    animation-delay: 160ms;
+  }
+  .forecast-dots i:nth-child(3) {
+    animation-delay: 320ms;
+  }
+}
+@keyframes forecast-fly {
+  0%,
+  100% {
+    transform: translate(-6px, 3px);
+  }
+  50% {
+    transform: translate(6px, -6px) rotate(-5deg);
+  }
+}
+@keyframes forecast-glint {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes forecast-dot {
+  0%,
+  55%,
+  100% {
+    opacity: 0.3;
+    transform: translateY(0);
+  }
+  25% {
+    opacity: 1;
+    transform: translateY(-2px);
+  }
+}
 .price-forecast-card {
   padding: var(--check-space);
 }
@@ -1528,10 +1637,10 @@ html:has(.story-dialog[open]) {
 }
 @media (prefers-reduced-motion: no-preference) {
   .purchase-badge > svg {
-    animation: purchase-pop var(--motion-celebrate) ease-out;
+    animation: purchase-pop var(--motion-celebrate) ease-out 60ms;
   }
   .purchase-badge i {
-    animation: purchase-burst var(--motion-celebrate) ease-out 90ms;
+    animation: purchase-burst var(--motion-celebrate) ease-out 150ms;
   }
 }
 @keyframes purchase-pop {
@@ -1674,6 +1783,7 @@ html:has(.story-dialog[open]) {
   --check-overlap: 1.625rem;
   --check-cover-outline: 2px;
   --check-shade: #eaf0fa;
+  --check-plane: #c2cad7;
   --check-field: #f2f4f8;
   --check-text: #4a5677;
   --check-ink: #0c1743;

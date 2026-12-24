@@ -1,5 +1,8 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { createPriceCheckRequester } from '../src/lib/forecast-captcha-client';
+import {
+  waitForForecastDisplay,
+  createPriceCheckRequester,
+} from '../src/lib/forecast-captcha-client';
 import { forecastRateLimitNotice } from '../src/lib/forecast-rate-limit';
 
 const fare = {
@@ -101,4 +104,28 @@ test('daily exhaustion shows a notice without a captcha', async () => {
   for (let i = 0; i < 2; i++)
     expect(await check(fare, signal)).toEqual({ notice: 'Прогноз временно недоступен' });
   expect(verify).not.toHaveBeenCalled();
+});
+
+test('waits only for the remaining part of the two-second forecast preview', async () => {
+  vi.useFakeTimers({ toFake: ['performance', 'setTimeout', 'clearTimeout'] });
+  try {
+    const controller = new AbortController();
+    const start = performance.now();
+    await vi.advanceTimersByTimeAsync(500);
+    const ready = vi.fn();
+    const pending = waitForForecastDisplay(start, controller.signal).then(ready);
+    await vi.advanceTimersByTimeAsync(1499);
+    expect(ready).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    await pending;
+    expect(ready).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(500);
+    await waitForForecastDisplay(start, controller.signal);
+    const cancelled = waitForForecastDisplay(performance.now(), controller.signal);
+    controller.abort();
+    await cancelled;
+    expect(vi.getTimerCount()).toBe(0);
+  } finally {
+    vi.useRealTimers();
+  }
 });

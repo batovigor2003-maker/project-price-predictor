@@ -34,16 +34,18 @@ export function PriceCheckResults({
   sharePath,
   prepareShare,
   showShareHint,
+  animateEntry,
 }: {
   origin: AirportOption;
   destination: AirportOption;
   dates: FlightDates;
   airline: { code: string; name: string };
   amount: number;
-  result: PriceCheckResult;
+  result: PriceCheckResult | null;
   headingRef?: Ref<HTMLHeadingElement>;
   sharePath?: string;
   showShareHint?: boolean;
+  animateEntry: boolean;
   prepareShare?: () => Promise<{ sharePath?: string; notice?: string } | undefined>;
   onEdit: () => void;
   onCheckAnother: () => void;
@@ -51,9 +53,9 @@ export function PriceCheckResults({
   const RouteArrow = dates.returnDate ? ArrowRightLeft : ArrowRight;
 
   return (
-    <div className="search-result-width grid gap-3">
+    <div className={`search-result-width grid gap-3 ${animateEntry ? 'forecast-entry' : ''}`}>
       <div className="price-check-result-viewport grid gap-3">
-        <header className="state-enter relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 py-3">
+        <header className="relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 py-3">
           <div className="min-w-0">
             <p className="mb-1.5 flex items-center gap-1.5 text-sm leading-5 text-[var(--muted)]">
               <AirlineLogo code={airline.code} />
@@ -79,44 +81,62 @@ export function PriceCheckResults({
               {dates.returnDate && ` — ${flightDateLabel(dates.returnDate)}`}
             </p>
           </div>
-          <EditFlightButton onClick={onEdit} />
+          {result && <EditFlightButton onClick={onEdit} />}
         </header>
-        <ForecastCard amount={amount} result={result} />
-        <ForecastShareActions
-          showHint={showShareHint}
-          sharePath={result.forecast ? sharePath : undefined}
-          prepareShare={result.forecast ? prepareShare : undefined}
-        >
-          <Button
-            asChild
-            variant="highlight"
-            size="lg"
-            className="w-full px-2 text-center leading-5 hover:bg-[var(--cta)] sm:px-4"
-          >
-            <a
-              onClick={() => trackGoal('aviasales_click')}
-              href={aviasalesSearchUrl({
-                originCode: origin.code,
-                destinationCode: destination.code,
-                ...dates,
-              })}
-              target="_blank"
-              rel="noopener noreferrer"
+        {result ? (
+          <>
+            <ForecastCard amount={amount} result={result} />
+            <ForecastShareActions
+              showHint={showShareHint}
+              sharePath={result.forecast ? sharePath : undefined}
+              prepareShare={result.forecast ? prepareShare : undefined}
             >
-              Купить билет на Авиасейлс
-            </a>
-          </Button>
-        </ForecastShareActions>
+              <Button
+                asChild
+                variant="highlight"
+                size="lg"
+                className="w-full px-2 text-center leading-5 hover:bg-[var(--cta)] sm:px-4"
+              >
+                <a
+                  onClick={() => trackGoal('aviasales_click')}
+                  href={aviasalesSearchUrl({
+                    originCode: origin.code,
+                    destinationCode: destination.code,
+                    ...dates,
+                  })}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Купить билет на Авиасейлс
+                </a>
+              </Button>
+            </ForecastShareActions>
+          </>
+        ) : (
+          <div className="result-card forecast-loading" role="status">
+            <span className="forecast-plane" aria-hidden="true" />
+            <p className="text-lg font-semibold">
+              Проверяем цену
+              <span className="forecast-dots" aria-hidden="true">
+                <i />
+                <i />
+                <i />
+              </span>
+            </p>
+          </div>
+        )}
       </div>
-      <Button
-        type="button"
-        variant="outline"
-        size="lg"
-        className="w-full border-transparent bg-[var(--check-wait)]"
-        onClick={onCheckAnother}
-      >
-        Проверить другой билет
-      </Button>
+      {result && (
+        <Button
+          type="button"
+          variant="outline"
+          size="lg"
+          className="w-full border-transparent bg-[var(--check-wait)]"
+          onClick={onCheckAnother}
+        >
+          Проверить другой билет
+        </Button>
+      )}
     </div>
   );
 }
@@ -131,10 +151,7 @@ function ForecastCard({ amount, result }: { amount: number; result: PriceCheckRe
   const { forecast, historicalRange } = result;
 
   return (
-    <section
-      className="result-card price-forecast-card state-enter"
-      aria-label="Цена и вероятность снижения"
-    >
+    <section className="result-card price-forecast-card" aria-label="Цена и вероятность снижения">
       <ForecastAdvice forecast={forecast} />
       <div className="forecast-metrics">
         {forecast && (
