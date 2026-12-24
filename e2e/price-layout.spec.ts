@@ -1,18 +1,21 @@
 import { Pool } from 'pg';
 import { expect, test } from '@playwright/test';
 
-test('places the heading above the form and four labelled covers below it', async ({ page }) => {
+test('places the heading above the form and four photo covers below it', async ({ page }) => {
   await page.goto('/');
   for (const width of [320, 390, 1280]) {
     await page.setViewportSize({ width, height: 844 });
     const form = page.locator('form');
     const covers = page.getByRole('region', { name: 'Сторис' }).getByRole('button');
-    await expect(covers).toHaveText([
-      'Когда покупать?',
-      'Куда слетать?',
-      'Как сэкономить',
-      'Как это работает',
-    ]);
+    await expect(covers).toHaveText(['', '', '', '']);
+    expect(
+      await covers
+        .first()
+        .locator('.story-icon')
+        .evaluate((el) => getComputedStyle(el).outlineWidth),
+    ).toBe('2px');
+    await expect(covers.nth(1)).toHaveAccessibleName('Куда слетать?');
+
     const heading = await page
       .getByRole('heading', { name: 'Покупать сейчас или подождать?' })
       .boundingBox();
@@ -29,6 +32,9 @@ test('places the heading above the form and four labelled covers below it', asyn
     expect(last!.x + last!.width).toBeLessThanOrEqual(width);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
   }
+  await page.setViewportSize({ width: 390, height: 680 });
+  await page.evaluate(() => document.fonts.ready);
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(680);
   await page.getByRole('button', { name: 'Куда слетать?' }).click();
   await page.getByRole('button', { name: 'Проверить цену' }).last().click();
   await expect(page.getByLabel('Куда', { exact: true })).toHaveValue(/Сочи/);
@@ -76,6 +82,8 @@ test('shows a single forecast card and keeps the second action below the first s
         .boundingBox();
       expect(buy!.y + buy!.height).toBeLessThanOrEqual(844);
       expect(another!.y).toBeGreaterThanOrEqual(844);
+      expect(another!.y - buy!.y - buy!.height).toBeLessThanOrEqual(16);
+      await expect(card.getByText('для этого рейса', { exact: true })).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     }
     const wait = { suggestion: 'Wait', dropProbability: 54 };

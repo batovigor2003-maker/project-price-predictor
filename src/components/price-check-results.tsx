@@ -134,7 +134,9 @@ function ForecastCard({ amount, result }: { amount: number; result: PriceCheckRe
         {forecast && (
           <div className="forecast-metric">
             <strong>{forecast.dropProbability}%</strong>
-            <p>Вероятность снижения цены до вылета</p>
+            <p>
+              Вероятность снижения цены <span className="inline-block">до вылета</span>
+            </p>
             <div className="probability-track" aria-hidden="true">
               {Array.from({ length: 10 }, (_, index) => (
                 <span
@@ -156,7 +158,9 @@ function ForecastCard({ amount, result }: { amount: number; result: PriceCheckRe
           <strong>
             <HistoricalPrice amount={amount} />
           </strong>
-          <p>Цена найденного билета</p>
+          <p>
+            Цена <span className="inline-block">найденного билета</span>
+          </p>
           {historicalRange && historicalRange.min < historicalRange.max && (
             <HistoricalPrices amount={amount} range={historicalRange} />
           )}
@@ -202,11 +206,7 @@ function HistoricalPrices({
 }) {
   const percent = Math.max(0, Math.min(100, ((amount - min) / (max - min)) * 100));
   const comparison =
-    amount < min
-      ? 'Дешевле обычного для этого рейса'
-      : amount > max
-        ? 'Дороже обычного для этого рейса'
-        : 'Обычная цена для этого рейса';
+    amount < min ? 'Дешевле обычного' : amount > max ? 'Дороже обычного' : 'Обычная цена';
 
   return (
     <>
@@ -220,7 +220,9 @@ function HistoricalPrices({
         <span />
         <span className="price-history-marker" />
       </div>
-      <p>{comparison}</p>
+      <p>
+        {comparison} <span className="block">для этого рейса</span>
+      </p>
     </>
   );
 }
