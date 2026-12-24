@@ -36,6 +36,13 @@
       "when": 1798108139911,
       "tag": "0004_api_alerts",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798113201679,
+      "tag": "0005_daily-monitoring",
+      "breakpoints": true
     }
   ]
 }

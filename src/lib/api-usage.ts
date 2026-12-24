@@ -3,7 +3,7 @@ import { reportEvent } from './report-event';
 import { isIP } from 'node:net';
 import { sql } from 'drizzle-orm';
 import { getUsageDb } from '@/db/client';
-import { airhintUsage, apiUsage, apiAlerts } from '@/db/schema';
+import { airhintUsage, apiUsage, apiAlerts, reportDays } from '@/db/schema';
 
 export function clientHash(ip: string) {
   const address = isIP(ip) === 6 ? new URL('http://[' + ip + ']').hostname : ip;
@@ -54,6 +54,16 @@ export async function recordApiUsage(
           set: { total: sql`${apiUsage.total}+1` },
         })
         .returning();
+      if (provider === 'smartcaptcha') {
+        const counter = kind === 'ok' ? 'captcha' : 'captcha429';
+        await tx
+          .insert(reportDays)
+          .values({ day: period ?? sql`${now}::date`, [counter]: 1 })
+          .onConflictDoUpdate({
+            target: reportDays.day,
+            set: { [counter]: sql`${reportDays[counter]}+1` },
+          });
+      }
       if (kind === '429' ? usage.total !== 1 : ![8000, 10000].includes(usage.total)) return;
       const [event] = await tx
         .insert(apiAlerts)

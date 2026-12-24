@@ -3,6 +3,7 @@ const prefix = 'Чекбилет. ';
 
 export type MonitorEvent =
   | { type: 'blocked' | 'daily'; client: string }
+  | { type: 'request'; route: 'price' | 'refresh'; status: number; duration: number }
   | { type: 'error'; status: number }
   | { type: 'provider'; provider: string; kind: string };
 
@@ -23,6 +24,7 @@ export function createMonitor(send: (message: string) => void) {
   }
 
   function event(input: MonitorEvent, now: number) {
+    if (input.type === 'request') return;
     if (input.type === 'error') {
       if (!Number.isInteger(input.status) || input.status < 500 || input.status > 599) return;
       if (errorDeadline && now >= errorDeadline) tick(now);

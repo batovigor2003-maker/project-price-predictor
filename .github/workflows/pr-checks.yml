@@ -67,7 +67,7 @@ jobs:
           DATABASE_URL: postgresql://checkbilet_test:checkbilet_test@127.0.0.1:5432/checkbilet_test
         run: |
           pnpm db:migrate
-          pnpm test tests/api-usage.test.ts
+          pnpm test tests/api-usage.test.ts tests/daily-report.test.ts
           pnpm db:seed
           pnpm build
           pnpm test:e2e

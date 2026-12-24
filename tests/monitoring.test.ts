@@ -92,7 +92,13 @@ test('the app sends only the short identifier for a proxy rejection', async () =
       }),
     );
     expect(response.status).toBe(429);
-    expect(fetch).toHaveBeenCalledOnce();
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(String(fetch.mock.calls[1][1]?.body))).toEqual({
+      type: 'request',
+      route: 'price',
+      status: 429,
+      duration: expect.any(Number),
+    });
     expect(JSON.parse(String(fetch.mock.calls[0][1]?.body))).toEqual({
       type: 'blocked',
       client: '37fcff24',
