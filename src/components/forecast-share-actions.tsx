@@ -25,8 +25,13 @@ async function copyShareUrl(url: string) {
   field.readOnly = true;
   field.tabIndex = -1;
   Object.assign(field.style, {
-    position: 'fixed', inset: '0 auto auto 0', width: '1px', height: '1px',
-    opacity: '0', pointerEvents: 'none', fontSize: '16px',
+    position: 'fixed',
+    inset: '0 auto auto 0',
+    width: '1px',
+    height: '1px',
+    opacity: '0',
+    pointerEvents: 'none',
+    fontSize: '16px',
   });
   document.body.append(field);
   try {
@@ -42,11 +47,16 @@ async function copyShareUrl(url: string) {
   }
 }
 
-export function ForecastShareActions({ children, sharePath, prepareShare, showHint = false }: {
+export function ForecastShareActions({
+  children,
+  sharePath,
+  prepareShare,
+  showHint = false,
+}: {
   children: ReactNode;
   sharePath?: string;
   showHint?: boolean;
-  prepareShare?: () => Promise<string | undefined>;
+  prepareShare?: () => Promise<{ sharePath?: string; notice?: string } | undefined>;
 }) {
   const [notice, setNotice] = useState<{ text: string; animated?: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -75,15 +85,21 @@ export function ForecastShareActions({ children, sharePath, prepareShare, showHi
     setBusy(true);
     try {
       if (!sharePath) {
-        const path = await prepareShare?.();
-        setNotice({ text: path ? 'Ссылка готова. Нажмите «Поделиться прогнозом» ещё раз.' : 'Не удалось подготовить ссылку. Попробуйте ещё раз.' });
+        const prepared = await prepareShare?.();
+        setNotice({
+          text: prepared?.sharePath
+            ? 'Ссылка готова. Нажмите «Поделиться прогнозом» ещё раз.'
+            : (prepared?.notice ?? 'Не удалось подготовить ссылку. Попробуйте ещё раз.'),
+        });
         return;
       }
 
       const url = new URL(sharePath, window.location.origin).href;
       const shareData = { url };
       const id = sharePath.split('/').at(-1);
-      void fetch(`/api/shared-forecasts/${id}`, { method: 'POST', keepalive: true }).catch(() => undefined);
+      void fetch(`/api/shared-forecasts/${id}`, { method: 'POST', keepalive: true }).catch(
+        () => undefined,
+      );
 
       if (navigator.share && (!navigator.canShare || navigator.canShare(shareData))) {
         try {
@@ -95,23 +111,55 @@ export function ForecastShareActions({ children, sharePath, prepareShare, showHi
       }
 
       const copied = await copyShareUrl(url);
-      setNotice({ text: copied ? 'Ссылка сохранена' : 'Не удалось сохранить ссылку', animated: copied });
+      setNotice({
+        text: copied ? 'Ссылка сохранена' : 'Не удалось сохранить ссылку',
+        animated: copied,
+      });
     } finally {
       setBusy(false);
     }
   }
 
-  return <div className="mt-auto grid gap-2">
-    <div className={hasShare ? 'forecast-share-row' : undefined}>
-      {children}
-      {hasShare && <div className="forecast-share-control relative">
-        <Button type="button" variant="subtle" size="lg" className="w-full px-0" aria-label="Поделиться прогнозом"
-          onClick={() => { setHintDismissed(true); setHintVisible(false); void share(); }} disabled={busy}>
-          <Share className="size-[22px]" aria-hidden="true"/>
-        </Button>
-        {hintVisible && <span className="forecast-share-hint" style={{ animationDuration: `${hintDurationMs}ms` }} aria-hidden="true">Поделиться прогнозом</span>}
-      </div>}
+  return (
+    <div className="mt-auto grid gap-2">
+      <div className={hasShare ? 'forecast-share-row' : undefined}>
+        {children}
+        {hasShare && (
+          <div className="forecast-share-control relative">
+            <Button
+              type="button"
+              variant="subtle"
+              size="lg"
+              className="w-full px-0"
+              aria-label="Поделиться прогнозом"
+              onClick={() => {
+                setHintDismissed(true);
+                setHintVisible(false);
+                void share();
+              }}
+              disabled={busy}
+            >
+              <Share className="size-[22px]" aria-hidden="true" />
+            </Button>
+            {hintVisible && (
+              <span
+                className="forecast-share-hint"
+                style={{ animationDuration: `${hintDurationMs}ms` }}
+                aria-hidden="true"
+              >
+                Поделиться прогнозом
+              </span>
+            )}
+          </div>
+        )}
+      </div>
+      {notice && (
+        <PriceCheckNotice
+          role="status"
+          text={notice.text}
+          animationDurationMs={notice.animated ? noticeDurationMs : undefined}
+        />
+      )}
     </div>
-    {notice && <PriceCheckNotice role="status" text={notice.text} animationDurationMs={notice.animated ? noticeDurationMs : undefined}/>}
-  </div>;
+  );
 }

@@ -22,7 +22,7 @@ import { AirlineLogo } from './airline-logo';
 import { AirportField } from './airport-field';
 import { FlightDateCalendar, type DateFieldName, type FlightDates } from './flight-date-calendar';
 import { FlightDateField } from './flight-date-field';
-import { forecastRateLimitNotice, isForecastRateLimited } from '@/lib/forecast-rate-limit';
+import { createPriceCheckRequester } from '@/lib/forecast-captcha-client';
 import { PriceCheckNotice } from './price-check-notice';
 import { PriceCheckResults } from './price-check-results';
 import { PriceInput } from './price-input';
@@ -68,6 +68,7 @@ export function PriceCheck({
   const [invalid, setInvalid] = useState<Partial<Record<CheckField, string>>>({});
   const [pending, setPending] = useState(false);
   const request = useRef<AbortController | null>(null);
+  const [checkPrice] = useState(createPriceCheckRequester);
   const searchHeading = useRef<HTMLHeadingElement>(null);
   const resultHeading = useRef<HTMLHeadingElement>(null);
   const destinationInput = useRef<HTMLInputElement>(null);
@@ -178,20 +179,18 @@ export function PriceCheck({
   async function prepareShare() {
     if (!origin || !destination || !selectedAirline || !result) return;
     try {
-      const response = await fetch('/api/price-check', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const outcome = await checkPrice(
+        {
           originCode: origin.code,
           destinationCode: destination.code,
           airline,
           price,
           ...dates,
-        }),
-        signal: AbortSignal.timeout(25_000),
-      });
-      if (!response.ok) return;
-      const checked = (await response.json()) as PriceCheckResponse;
+        },
+        new AbortController().signal,
+      );
+      if ('notice' in outcome) return { notice: outcome.notice };
+      const checked = outcome.result;
       if (!checked.sharePath) return;
       savePriceCheck({
         origin,
@@ -202,7 +201,7 @@ export function PriceCheck({
         result: checked,
       });
       setResult(checked);
-      return checked.sharePath;
+      return { sharePath: checked.sharePath };
     } catch {
       return undefined;
     }
@@ -247,20 +246,12 @@ export function PriceCheck({
     setNotice(null);
     setPending(true);
     try {
-      const response = await fetch('/api/price-check', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(input),
-        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(25_000)]),
-      });
+      const outcome = await checkPrice(input, controller.signal);
       if (controller.signal.aborted) return;
-      if (response.status === 400) {
-        setNotice({ text: 'Проверьте аэропорты, даты и цену билета.' });
-      } else if (isForecastRateLimited(response.status)) {
-        setNotice({ text: forecastRateLimitNotice });
-      } else if (response.ok) {
-        const checked = (await response.json()) as PriceCheckResponse;
-        if (controller.signal.aborted) return;
+      if ('notice' in outcome) {
+        setNotice({ text: outcome.notice });
+      } else {
+        const checked = outcome.result;
         savePriceCheck({
           origin,
           destination,
@@ -271,8 +262,6 @@ export function PriceCheck({
         });
         setShowShareHint(true);
         setResult(checked);
-      } else {
-        setNotice({ text: 'Не удалось получить прогноз. Попробуйте ещё раз.' });
       }
     } catch {
       if (!controller.signal.aborted)
