@@ -23,6 +23,7 @@ def utc_timestamp(value):
 def summarize(log_directory, since, until):
     total = Counter()
     limited = Counter()
+    rejected = Counter()
     first_timestamp = since.timestamp()
     end_timestamp = until.timestamp()
     rotated_name = re.compile(re.escape(LOG_NAME) + r"\.\d+(?:\.gz)?$")
@@ -38,7 +39,9 @@ def summarize(log_directory, since, until):
                 total[action] += 1
                 if result in LIMITED_RESULTS:
                     limited[action] += 1
-    return total, limited
+                elif result == "REJECTED":
+                    rejected[action] += 1
+    return total, limited, rejected
 
 
 def main():
@@ -51,11 +54,11 @@ def main():
     if args.since >= args.until:
         parser.error("--since must be earlier than --until.")
 
-    total, limited = summarize(args.log_directory, args.since, args.until)
+    total, limited, rejected = summarize(args.log_directory, args.since, args.until)
     print(f"From {args.since.isoformat()} to {args.until.isoformat()} (exclusive)")
-    print("action\trequests\twould_be_limited")
+    print("action\trequests\twould_be_limited\trejected")
     for action in ACTIONS:
-        print(f"{action}\t{total[action]}\t{limited[action]}")
+        print(f"{action}\t{total[action]}\t{limited[action]}\t{rejected[action]}")
 
 
 if __name__ == "__main__":
