@@ -86,6 +86,53 @@ test('shows a single forecast card and keeps the second action below the first s
       await expect(card.getByText('для этого рейса', { exact: true })).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     }
+    const history = card.locator('.price-history-track > span');
+    const historyColors = () =>
+      history.evaluateAll((items) => items.map((item) => getComputedStyle(item).backgroundColor));
+    const originalColors = await historyColors();
+    for (const [dropProbability, color] of [
+      [0, 'red'],
+      [30, 'red'],
+      [30.5, 'yellow'],
+      [31, 'yellow'],
+      [69, 'yellow'],
+      [69.9, 'yellow'],
+      [70, 'green'],
+      [76, 'green'],
+      [100, 'green'],
+    ] as const) {
+      for (const suggestion of ['Buy', 'Wait']) {
+        await db.query('UPDATE shared_forecasts SET latest_result=$1 WHERE id=$2', [
+          { ...result, forecast: { suggestion, dropProbability } },
+          id,
+        ]);
+        await page.reload();
+        await expect(card).toContainText(dropProbability + '%');
+        const segments = card.locator('.probability-track span');
+        const { gradients, expected } = await segments.evaluateAll(
+          (items, { color, dropProbability }) => {
+            const sample = document.createElement('span');
+            items[0].parentElement!.append(sample);
+            const expected = items.map((_, index) => {
+              const percent = Math.max(
+                0,
+                Math.min(100, Math.round(dropProbability * 10) - index * 100),
+              );
+              sample.style.backgroundImage = `linear-gradient(to right, var(--check-${color}) ${percent}%, var(--check-border) ${percent}%)`;
+              return getComputedStyle(sample).backgroundImage;
+            });
+            sample.remove();
+            return {
+              gradients: items.map((item) => getComputedStyle(item).backgroundImage),
+              expected,
+            };
+          },
+          { color, dropProbability },
+        );
+        expect(gradients).toEqual(expected);
+        expect(await historyColors()).toEqual(originalColors);
+      }
+    }
     const wait = { suggestion: 'Wait', dropProbability: 54 };
     for (const [forecast, range, copy] of [
       [wait, { min: 90000, max: 100000 }, 'Дешевле обычного для этого рейса'],
