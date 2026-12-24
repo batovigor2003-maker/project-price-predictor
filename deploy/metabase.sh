@@ -12,7 +12,11 @@ if [[ ${1:-} == stop ]]; then
   exit
 fi
 [[ ${1:-} == start ]]
-for variable in METABASE_PASSWORD METABASE_ENCRYPTION_KEY ANALYTICS_PASSWORD; do
+if (( $(awk '/MemTotal/ {print $2}' /proc/meminfo) < 3500000 )); then
+  echo "Metabase requires a server with at least 4 GB RAM." >&2
+  exit 1
+fi
+for variable in METABASE_PASSWORD METABASE_ENCRYPTION_KEY METABASE_SESSION_KEY ANALYTICS_PASSWORD; do
   grep -Eq "^$variable=[a-f0-9]{64}$" "$project/.env"
 done
 psql=("${compose[@]}" exec -T postgres psql -X -v ON_ERROR_STOP=1 -U checkbilet -d checkbilet)
@@ -32,7 +36,15 @@ for role in metabase analytics_reader; do
   unset password
 done
 "${compose[@]}" up -d --no-deps metabase
-curl -fsS --retry 30 --retry-connrefused --retry-delay 4 --max-time 5 http://127.0.0.1:3200/api/health
+deadline=$((SECONDS + 240))
+until curl -fs --max-time 4 http://127.0.0.1:3200/api/health; do
+  if (( SECONDS >= deadline )); then
+    "${compose[@]}" logs --tail 12 metabase >&2
+    "${compose[@]}" stop metabase
+    exit 1
+  fi
+  sleep 4
+done
 printf '\n'
 if [[ ${2:-} == setup ]]; then
   read -rp "Metabase administrator email: " email
