@@ -1,4 +1,8 @@
-import { getForecastClient } from '@/lib/forecast-captcha-server';
+import {
+  getForecastClient,
+  forecastRejectionHeader,
+  reportRateLimit,
+} from '@/lib/forecast-captcha-server';
 import { markForecastShared, refreshSharedForecast } from '@/lib/shared-forecasts';
 
 export async function POST(_request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -8,8 +12,13 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
 }
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const client = getForecastClient(request.headers);
+  if (request.headers.get(forecastRejectionHeader) === '1') {
+    reportRateLimit(client);
+    return new Response(null, { status: 429 });
+  }
   const { id } = await params;
-  return Response.json(await refreshSharedForecast(id, getForecastClient(request.headers)), {
+  return Response.json(await refreshSharedForecast(id, client), {
     headers: { 'cache-control': 'no-store' },
   });
 }

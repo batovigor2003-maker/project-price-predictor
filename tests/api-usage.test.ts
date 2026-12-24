@@ -2,7 +2,7 @@ import { randomInt } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { expect, test, vi } from 'vitest';
 import { getDb } from '@/db/client';
-import { reserveAirHint } from '@/lib/api-usage';
+import { clientHash, reserveAirHint } from '@/lib/api-usage';
 
 test.runIf(process.env.DATABASE_URL?.endsWith('/checkbilet_test'))(
   'daily reservations survive reload and serialize the last slot',
@@ -111,6 +111,30 @@ test.runIf(process.env.DATABASE_URL?.endsWith('/checkbilet_test'))(
       expect(JSON.stringify(log.mock.calls)).not.toMatch(/token|key|192\.0/);
     } finally {
       log.mockRestore();
+    }
+  },
+);
+
+test.runIf(process.env.DATABASE_URL?.endsWith('/checkbilet_test'))(
+  'the last available slot and the blocked attempt produce different events',
+  async () => {
+    const ip = '2001:db8:1::' + randomInt(65536).toString(16);
+    const client = clientHash(ip).slice(0, 8);
+    vi.stubEnv('MONITOR_URL', 'http://monitor:3101');
+    const request = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response(null, { status: 204 }));
+    try {
+      for (let i = 0; i < 19; i++) await reserveAirHint(ip);
+      expect(request).not.toHaveBeenCalled();
+      await Promise.all([reserveAirHint(ip), reserveAirHint(ip)]);
+      const events = request.mock.calls.map(([, options]) => JSON.parse(String(options?.body)));
+      expect(events).toHaveLength(2);
+      expect(events).toContainEqual({ type: 'daily', client });
+      expect(events).toContainEqual({ type: 'blocked', client });
+    } finally {
+      vi.restoreAllMocks();
+      vi.unstubAllEnvs();
     }
   },
 );
