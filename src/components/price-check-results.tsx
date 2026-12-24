@@ -191,16 +191,29 @@ function ForecastAdvice({ forecast }: { forecast: PriceCheckResult['forecast'] }
     );
 
   const shouldWait = forecast.suggestion === 'Wait';
-  const AdviceIcon = shouldWait ? Clock : Check;
 
   return (
     <div className="px-3 py-2 text-center">
-      <span
-        className={`mx-auto mb-2 grid size-12 place-items-center rounded-full ${shouldWait ? 'bg-[var(--check-wait)] text-[var(--brand)]' : 'bg-[var(--check-advice)] text-[var(--check-success)]'}`}
-        aria-hidden="true"
-      >
-        <AdviceIcon className="size-6" />
-      </span>
+      {shouldWait ? (
+        <span
+          className="mx-auto mb-2 grid size-12 place-items-center rounded-full bg-[var(--check-wait)] text-[var(--brand)]"
+          aria-hidden="true"
+        >
+          <Clock className="size-6" />
+        </span>
+      ) : (
+        <span
+          className="purchase-badge mx-auto mb-2 grid size-12 place-items-center"
+          aria-hidden="true"
+        >
+          <Check className="size-6" />
+          {Array.from({ length: 12 }, (_, index) => (
+            <span key={index} style={{ transform: `rotate(${index * 30}deg)` }}>
+              <i />
+            </span>
+          ))}
+        </span>
+      )}
       <h2 className="text-xl font-semibold leading-snug">
         {shouldWait ? 'Можно подождать' : 'Лучше купить сейчас'}
       </h2>

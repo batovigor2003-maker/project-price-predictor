@@ -68,6 +68,24 @@ test('shows a single forecast card and keeps the second action below the first s
     await page.goto('/forecast/' + id);
     const card = page.locator('.price-forecast-card');
     await expect(card).toContainText('Лучше купить сейчас');
+    const badge = card.locator('.purchase-badge');
+    await expect(badge.locator('i')).toHaveCount(12);
+    const animations = () =>
+      badge.evaluate((element) => element.getAnimations({ subtree: true }).length);
+    expect(await animations()).toBe(13);
+    const title = card.getByRole('heading', { name: 'Лучше купить сейчас' });
+    const textPosition = await title.evaluate((el) => (el as HTMLElement).offsetTop);
+    await badge.evaluate(async (element) => {
+      await Promise.all(
+        element.getAnimations({ subtree: true }).map((animation) => animation.finished),
+      );
+    });
+    expect(await title.evaluate((el) => (el as HTMLElement).offsetTop)).toEqual(textPosition);
+    expect(await animations()).toBe(0);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.reload();
+    await expect(title).toBeVisible();
+    expect(await animations()).toBe(0);
     await expect(card).toContainText('32%');
     await expect(card.locator('.probability-track span')).toHaveCount(10);
     await expect(card).toContainText('Цена вряд ли снизится');
@@ -76,6 +94,9 @@ test('shows a single forecast card and keeps the second action below the first s
     for (const width of [320, 390, 1280]) {
       await page.setViewportSize({ width, height: 844 });
       await page.evaluate(() => document.fonts.ready);
+      await page.evaluate(
+        () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+      );
       const buy = await page.getByRole('link', { name: 'Купить билет на Авиасейлс' }).boundingBox();
       const another = await page
         .getByRole('button', { name: 'Проверить другой билет' })
@@ -86,6 +107,46 @@ test('shows a single forecast card and keeps the second action below the first s
       await expect(card.getByText('для этого рейса', { exact: true })).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     }
+    await page.setViewportSize({ width: 390, height: 760 });
+    await page.waitForFunction(() => window.innerHeight === 760);
+    const layout = page.locator('.price-check-result-viewport');
+    const gaps = () =>
+      layout.evaluate(async (grid) => {
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        const [ticket, forecast, purchase] = Array.from(grid.children, (item) =>
+          item.getBoundingClientRect(),
+        );
+        return [forecast.top - ticket.bottom, purchase.top - forecast.bottom];
+      });
+    const initial = await gaps();
+    expect(Math.abs(initial[0] - initial[1])).toBeLessThanOrEqual(1);
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+    expect(await gaps()).toEqual(initial);
+
+    // Desktop browsers resize both viewport units. Hold the small viewport at its original height.
+    await layout.evaluate((grid) => {
+      const rule = Array.from(document.styleSheets)
+        .flatMap((sheet) => Array.from(sheet.cssRules))
+        .find(
+          (rule) =>
+            rule instanceof CSSStyleRule && rule.selectorText === '.price-check-result-viewport',
+        );
+      if (!(rule instanceof CSSStyleRule)) throw new Error('Missing forecast grid styles');
+      (grid as HTMLElement).style.minHeight = rule.style.minHeight.replace(
+        '100svh',
+        window.innerHeight + 'px',
+      );
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForFunction(() => window.innerHeight === 844);
+    expect(await gaps()).toEqual(initial);
+    await layout.evaluate((grid) => (grid as HTMLElement).style.removeProperty('min-height'));
+    await page.setViewportSize({ width: 320, height: 500 });
+    expect(Math.min(...(await gaps()))).toBeGreaterThanOrEqual(0);
+    await page.getByRole('button', { name: 'Проверить другой билет' }).scrollIntoViewIfNeeded();
+    await expect(page.getByRole('button', { name: 'Проверить другой билет' })).toBeInViewport();
+    await page.setViewportSize({ width: 390, height: 844 });
     const history = card.locator('.price-history-track > span');
     const historyColors = () =>
       history.evaluateAll((items) => items.map((item) => getComputedStyle(item).backgroundColor));
@@ -149,7 +210,10 @@ test('shows a single forecast card and keeps the second action below the first s
       await expect(card).toContainText('Цена найденного билета');
       await expect(card.locator('.price-history-track')).toHaveCount(range ? 1 : 0);
       await expect(card.locator('.probability-track')).toHaveCount(forecast ? 1 : 0);
-      if (forecast) await expect(card).toContainText('Цена может снизиться');
+      if (forecast) {
+        await expect(card).toContainText('Цена может снизиться');
+        await expect(card.locator('i')).toHaveCount(0);
+      }
     }
     await page.getByRole('button', { name: 'Проверить другой билет' }).click();
     await expect(page.getByLabel('Цена найденного билета')).toHaveValue('');
