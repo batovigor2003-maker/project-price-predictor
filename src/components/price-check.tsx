@@ -299,7 +299,13 @@ export function PriceCheck({
   }
 
   return (
-    <div className={result ? 'app-shell app-shell-results price-check-results-shell' : 'app-shell'}>
+    <div
+      className={
+        result
+          ? 'app-shell app-shell-results price-check-results-shell'
+          : 'app-shell price-check-form-shell'
+      }
+    >
       <header className="app-header">
         <div className="app-header-content mx-auto flex max-w-6xl items-center gap-3">
           <a
@@ -315,10 +321,7 @@ export function PriceCheck({
         </div>
       </header>
       <main className="app-main mx-auto max-w-[960px] pb-6 sm:pb-8">
-        {!result && (
-          <HomeStories iconsOnly onRoute={selectFeaturedRoute} routeActionLabel="Проверить цену" />
-        )}
-        <section id="search" className="scroll-mt-4 pt-3 sm:pt-5" aria-labelledby="search-title">
+        <section id="search" className="scroll-mt-4" aria-labelledby="search-title">
           {result && origin && destination && selectedAirline && amount !== null ? (
             <PriceCheckResults
               origin={origin}
@@ -335,164 +338,172 @@ export function PriceCheck({
               onCheckAnother={() => openForm(true)}
             />
           ) : (
-            <div className="search-card search-card-price-check">
-              <div className="mb-3 max-w-2xl sm:mb-5">
+            <>
+              <div className="price-check-hero">
                 <h1 id="search-title" ref={searchHeading} tabIndex={-1} className="search-heading">
                   Покупать сейчас или подождать?
                 </h1>
+                <img src="/checkbilet-plane.webp" width="600" height="308" alt="" />
               </div>
-              <form
-                ref={formRef}
-                onSubmit={submit}
-                onFocusCapture={() => {
-                  if (!started.current) {
-                    started.current = true;
-                    trackStep('form_start');
-                  }
-                }}
-                aria-labelledby="search-title"
-                aria-describedby="price-check-scope"
-              >
-                <span id="price-check-scope" className="sr-only">
-                  Проверка прямого билета одного взрослого в экономе. Для билета туда-обратно
-                  укажите полную цену перелётов одной авиакомпанией между теми же аэропортами.
-                </span>
-                <fieldset disabled={pending} className="grid min-w-0 gap-3 sm:grid-cols-2 sm:gap-4">
-                  <div className="route-fields route-fields-live sm:col-span-2">
-                    <AirportField
-                      label="Откуда"
-                      selection={origin}
-                      invalid={Boolean(invalid.origin)}
-                      draftInput={{
-                        value: queries.origin,
-                        onChange: (value) =>
-                          setQueries((previous) => ({ ...previous, origin: value })),
-                      }}
-                      onSelect={(option) => {
-                        if (option) trackStep('field', 'origin');
-                        setOrigin(option);
-                        if (option && option.code !== destination?.code) {
-                          clearInvalid('origin');
-                          if (destination) clearInvalid('destination');
-                          destinationInput.current?.focus();
-                        }
-                      }}
-                      concreteOnly
-                    />
-                    <AirportField
-                      label="Куда"
-                      inputRef={destinationInput}
-                      selection={destination}
-                      invalid={Boolean(invalid.destination)}
-                      draftInput={{
-                        value: queries.destination,
-                        onChange: (value) =>
-                          setQueries((previous) => ({ ...previous, destination: value })),
-                      }}
-                      onSelect={(option) => {
-                        if (option) trackStep('field', 'destination');
-                        setDestination(option);
-                        if (option && option.code !== origin?.code) {
-                          clearInvalid('destination');
-                          if (origin) clearInvalid('origin');
-                          departureButton.current?.click();
-                        }
-                      }}
-                      concreteOnly
-                    />
-                  </div>
-                  <div className="date-fields grid grid-cols-2 gap-3 sm:contents">
-                    <FlightDateField
-                      label="Туда"
-                      buttonRef={departureButton}
-                      value={dates.departureDate}
-                      invalid={Boolean(invalid.departure)}
-                      onClick={(event) =>
-                        setCalendar({ field: 'departure', trigger: event.currentTarget })
-                      }
-                    />
-                    <FlightDateField
-                      label="Обратно"
-                      value={dates.returnDate ?? ''}
-                      invalid={Boolean(invalid.return)}
-                      placeholder="Выбрать"
-                      onClick={(event) =>
-                        setCalendar({ field: 'return', trigger: event.currentTarget })
-                      }
-                    />
-                  </div>
-                  <div className="grid min-w-0 gap-3 sm:col-span-2 sm:grid-cols-2 sm:gap-4">
-                    <SuggestionField
-                      className={fieldClass + ' airport-field price-airline-field'}
-                      label="Авиакомпания"
-                      inputRef={airlineInput}
-                      placeholder="Название или код"
-                      selection={selectedAirline}
-                      draftInput={{
-                        value: queries.airline,
-                        onChange: (value) =>
-                          setQueries((previous) => ({ ...previous, airline: value })),
-                      }}
-                      invalid={Boolean(invalid.airline)}
-                      onSelect={(option) => {
-                        if (option) trackStep('field', 'airline');
-                        setSelectedAirline(option);
-                        if (option) {
-                          clearInvalid('airline');
-                          priceInput.current?.focus();
-                        }
-                      }}
-                      findOptions={findAirlines}
-                      keepListWithinPage
-                      noMatches="Авиакомпании не найдены"
-                      renderOption={(option) => (
-                        <span className="flex items-center gap-2">
-                          <AirlineLogo code={option.code} localOnly />
-                          <span>
-                            {option.label}{' '}
-                            <span className="text-[var(--muted)]">({option.code})</span>
-                          </span>
-                        </span>
-                      )}
-                    />
-                    <label
-                      className={fieldClass + ' price-check-price-field'}
-                      data-field-invalid={Boolean(invalid.price) || undefined}
-                    >
-                      <span className={labelClass}>
-                        {dates.returnDate ? 'Полная цена туда-обратно' : 'Цена найденного билета'}
-                      </span>
-                      <PriceInput
-                        inputRef={priceInput}
-                        value={price}
-                        invalid={Boolean(invalid.price)}
-                        onChange={(next) => {
-                          if (parseRubles(price) === null && parseRubles(next) !== null)
-                            trackStep('field', 'price');
-                          setPrice(next);
-                          if (parseRubles(next) !== null) clearInvalid('price');
+              <div className="search-card search-card-price-check">
+                <form
+                  ref={formRef}
+                  onSubmit={submit}
+                  onFocusCapture={() => {
+                    if (!started.current) {
+                      started.current = true;
+                      trackStep('form_start');
+                    }
+                  }}
+                  aria-labelledby="search-title"
+                  aria-describedby="price-check-scope"
+                >
+                  <span id="price-check-scope" className="sr-only">
+                    Проверка прямого билета одного взрослого в экономе. Для билета туда-обратно
+                    укажите полную цену перелётов одной авиакомпанией между теми же аэропортами.
+                  </span>
+                  <fieldset disabled={pending} className="grid min-w-0 gap-2 sm:gap-3">
+                    <div className="route-fields route-fields-live">
+                      <AirportField
+                        label="Откуда"
+                        selection={origin}
+                        invalid={Boolean(invalid.origin)}
+                        draftInput={{
+                          value: queries.origin,
+                          onChange: (value) =>
+                            setQueries((previous) => ({ ...previous, origin: value })),
                         }}
+                        onSelect={(option) => {
+                          if (option) trackStep('field', 'origin');
+                          setOrigin(option);
+                          if (option && option.code !== destination?.code) {
+                            clearInvalid('origin');
+                            if (destination) clearInvalid('destination');
+                            destinationInput.current?.focus();
+                          }
+                        }}
+                        concreteOnly
                       />
-                    </label>
+                      <AirportField
+                        label="Куда"
+                        inputRef={destinationInput}
+                        selection={destination}
+                        invalid={Boolean(invalid.destination)}
+                        draftInput={{
+                          value: queries.destination,
+                          onChange: (value) =>
+                            setQueries((previous) => ({ ...previous, destination: value })),
+                        }}
+                        onSelect={(option) => {
+                          if (option) trackStep('field', 'destination');
+                          setDestination(option);
+                          if (option && option.code !== origin?.code) {
+                            clearInvalid('destination');
+                            if (origin) clearInvalid('origin');
+                            departureButton.current?.click();
+                          }
+                        }}
+                        concreteOnly
+                      />
+                    </div>
+                    <div className="date-fields grid grid-cols-2 gap-2 sm:gap-3">
+                      <FlightDateField
+                        label="Туда"
+                        buttonRef={departureButton}
+                        value={dates.departureDate}
+                        invalid={Boolean(invalid.departure)}
+                        onClick={(event) =>
+                          setCalendar({ field: 'departure', trigger: event.currentTarget })
+                        }
+                      />
+                      <FlightDateField
+                        label="Обратно"
+                        value={dates.returnDate ?? ''}
+                        invalid={Boolean(invalid.return)}
+                        placeholder="Выбрать"
+                        onClick={(event) =>
+                          setCalendar({ field: 'return', trigger: event.currentTarget })
+                        }
+                      />
+                    </div>
+                    <div className="grid min-w-0 gap-2 sm:gap-3">
+                      <SuggestionField
+                        className={fieldClass + ' airport-field price-airline-field'}
+                        label="Авиакомпания"
+                        inputRef={airlineInput}
+                        placeholder="Название или код"
+                        selection={selectedAirline}
+                        draftInput={{
+                          value: queries.airline,
+                          onChange: (value) =>
+                            setQueries((previous) => ({ ...previous, airline: value })),
+                        }}
+                        invalid={Boolean(invalid.airline)}
+                        onSelect={(option) => {
+                          if (option) trackStep('field', 'airline');
+                          setSelectedAirline(option);
+                          if (option) {
+                            clearInvalid('airline');
+                            priceInput.current?.focus();
+                          }
+                        }}
+                        findOptions={findAirlines}
+                        keepListWithinPage
+                        noMatches="Авиакомпании не найдены"
+                        renderOption={(option) => (
+                          <span className="flex items-center gap-2">
+                            <AirlineLogo code={option.code} localOnly />
+                            <span>
+                              {option.label}{' '}
+                              <span className="text-[var(--muted)]">({option.code})</span>
+                            </span>
+                          </span>
+                        )}
+                      />
+                      <label
+                        className={fieldClass + ' price-check-price-field'}
+                        data-field-invalid={Boolean(invalid.price) || undefined}
+                      >
+                        <span className={labelClass}>
+                          {dates.returnDate ? 'Полная цена туда-обратно' : 'Цена найденного билета'}
+                        </span>
+                        <PriceInput
+                          inputRef={priceInput}
+                          value={price}
+                          invalid={Boolean(invalid.price)}
+                          onChange={(next) => {
+                            if (parseRubles(price) === null && parseRubles(next) !== null)
+                              trackStep('field', 'price');
+                            setPrice(next);
+                            if (parseRubles(next) !== null) clearInvalid('price');
+                          }}
+                        />
+                      </label>
+                    </div>
+                  </fieldset>
+                  <div className="mt-3">
+                    <Button
+                      type="submit"
+                      variant="highlight"
+                      size="lg"
+                      disabled={pending}
+                      aria-busy={pending}
+                      className="w-full gap-2 disabled:opacity-80"
+                    >
+                      {pending && (
+                        <LoaderCircle size={18} className="animate-spin" aria-hidden="true" />
+                      )}
+                      {pending ? 'Проверяем цену…' : 'Проверить цену'}
+                    </Button>
                   </div>
-                </fieldset>
-                <div className="mt-3 sm:mt-5">
-                  <Button
-                    type="submit"
-                    variant="highlight"
-                    size="lg"
-                    disabled={pending}
-                    aria-busy={pending}
-                    className="w-full gap-2 disabled:opacity-80"
-                  >
-                    {pending && (
-                      <LoaderCircle size={18} className="animate-spin" aria-hidden="true" />
-                    )}
-                    {pending ? 'Проверяем цену…' : 'Проверить цену'}
-                  </Button>
-                </div>
-              </form>
-            </div>
+                </form>
+              </div>
+              <HomeStories
+                coverLabels
+                onRoute={selectFeaturedRoute}
+                routeActionLabel="Проверить цену"
+              />
+            </>
           )}
         </section>
         {calendar && (

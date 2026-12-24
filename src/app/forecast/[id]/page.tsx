@@ -52,7 +52,7 @@ export default async function ForecastPage({ params }: ForecastPageProps) {
         </div>
       </header>
       <main className="app-main mx-auto max-w-[960px] pb-6 sm:pb-8">
-        <section id="search" className="scroll-mt-4 pt-3 sm:pt-5" aria-labelledby="search-title">
+        <section id="search" className="scroll-mt-4" aria-labelledby="search-title">
           <SharedForecastView
             id={saved.id}
             needsRefresh={needsRefresh}
