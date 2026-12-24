@@ -1,3 +1,4 @@
+import { reportEvent } from '@/lib/report-event';
 import { isFlightSearchEnabled } from '@/lib/flight-search-mode';
 import { NextResponse } from 'next/server';
 import { readSearchInput } from '@/lib/search-input';
@@ -37,6 +38,7 @@ export async function POST(request: Request) {
       if (error instanceof IgnavError && error.code === 'departure_date_in_past') {
         return NextResponse.json({ code: 'invalid_search' }, { status: 400 });
       }
+      reportEvent({ type: 'error', status: 502 });
       return NextResponse.json({ code: 'service_error' }, { status: 502 });
     }
   }

@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { reportEvent } from './report-event';
 import { isIP } from 'node:net';
 import { sql } from 'drizzle-orm';
 import { getUsageDb } from '@/db/client';
@@ -13,10 +14,11 @@ export async function reserveAirHint(ip: string | null) {
   if (!ip || !isIP(ip)) return false;
   const db = getUsageDb();
   if (!db) return false;
+  const client = clientHash(ip);
   const result = await db
     .insert(airhintUsage)
     .values({
-      client: clientHash(ip),
+      client,
       day: sql`(clock_timestamp() at time zone 'Europe/Moscow')::date`,
       attempts: 1,
     })
@@ -26,6 +28,9 @@ export async function reserveAirHint(ip: string | null) {
       setWhere: sql`${airhintUsage.attempts}<20`,
     })
     .returning({ attempts: airhintUsage.attempts });
+  const attempts = result[0]?.attempts;
+  if (attempts === 20) reportEvent({ type: 'daily', client: client.slice(0, 8) });
+  if (!attempts) reportEvent({ type: 'blocked', client: client.slice(0, 8) });
   return result.length === 1;
 }
 export async function recordApiUsage(
@@ -61,7 +66,10 @@ export async function recordApiUsage(
         .returning();
       return event;
     });
-    if (alert) console.warn('External API usage alert', alert);
+    if (alert) {
+      console.warn('External API usage alert', alert);
+      reportEvent({ type: 'provider', provider, kind: alert.kind });
+    }
   } catch {
     console.warn('External API usage recording failed', provider);
   }

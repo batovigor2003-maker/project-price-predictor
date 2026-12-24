@@ -29,7 +29,7 @@ on_exit() {
     else
       printf 'No running app container found.\n' >&2
     fi
-    printf 'Server log command: APP_IMAGE=%s docker compose -p prod --env-file %s/.env -f %s/compose.yaml logs --tail 100 app postgres\n' "$APP_IMAGE" "$project_dir" "$release_dir" >&2
+    printf 'Server log command: APP_IMAGE=%s docker compose -p prod --env-file %s/.env -f %s/compose.yaml logs --tail 100 app monitor postgres\n' "$APP_IMAGE" "$project_dir" "$release_dir" >&2
   fi
 }
 trap on_exit EXIT
@@ -64,14 +64,23 @@ step='starting PostgreSQL'
 step='applying migrations'
 "${compose[@]}" run --rm --no-deps app node node_modules/drizzle-kit/bin.cjs migrate
 
+step='checking monitor configuration'
+"${compose[@]}" run --rm --no-deps monitor node -e 'if (!process.env.MAX_BOT_TOKEN?.trim() || !/^\d+$/.test(process.env.MAX_USER_ID)) process.exit(1)'
+
 step='starting the application'
-"${compose[@]}" up -d --no-deps --pull never app
+"${compose[@]}" up -d --no-deps --pull never monitor app
 
 step='checking the running image'
 container=$("${compose[@]}" ps -q app)
 [[ -n $container ]]
 [[ $(docker inspect --format '{{.Config.Image}}' "$container") == "$APP_IMAGE" ]]
 [[ $(docker inspect --format '{{.Image}}' "$container") == "$(docker image inspect --format '{{.Id}}' "$APP_IMAGE")" ]]
+
+step='checking the monitoring process'
+monitor=$("${compose[@]}" ps -q monitor)
+[[ -n $monitor ]]
+[[ $(docker inspect --format '{{.Config.Image}}' "$monitor") == "$APP_IMAGE" ]]
+[[ $(docker inspect --format '{{.State.Running}}' "$monitor") == true ]]
 
 step='checking public HTTPS /health'
 deadline=$((SECONDS + 90))

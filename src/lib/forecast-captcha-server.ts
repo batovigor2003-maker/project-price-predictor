@@ -1,4 +1,5 @@
-import { recordApiUsage } from './api-usage';
+import { reportEvent } from './report-event';
+import { clientHash, recordApiUsage } from './api-usage';
 import { isIP } from 'node:net';
 
 const requirements = new Map<string, { expiresAt: number }>();
@@ -15,6 +16,12 @@ export function getForecastCaptchaSiteKey() {
 export function getForecastClient(headers: Headers) {
   const address = headers.get(forecastClientHeader);
   return address && isIP(address) ? address : null;
+}
+
+export function reportRateLimit(client: string | null) {
+  if (client && process.env.MONITOR_URL) {
+    reportEvent({ type: 'blocked', client: clientHash(client).slice(0, 8) });
+  }
 }
 
 export function requireForecastCaptcha(client: string) {
