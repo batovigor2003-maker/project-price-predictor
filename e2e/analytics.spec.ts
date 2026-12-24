@@ -42,3 +42,34 @@ test('switches reports and keeps the selected report when changing dates', async
   await expect(page.locator('section[aria-labelledby=service]')).toBeVisible();
   await expect(from).toHaveValue('2025-01-01');
 });
+
+test('keeps the header and report aligned across tabs', async ({ page }) => {
+  for (const width of [1350, 390]) {
+    await page.setViewportSize({ width, height: 720 });
+    await page.goto('/analytics');
+    await page.evaluate(() => document.fonts.ready);
+    const layout = () =>
+      page.evaluate(() => {
+        const top = (selector: string) =>
+          document.querySelector(selector)!.getBoundingClientRect().top;
+        return {
+          heading: top('h1'),
+          nav: top('nav'),
+          report: Array.from(document.querySelectorAll('section'))
+            .find((section) => section.offsetHeight)!
+            .getBoundingClientRect().top,
+        };
+      });
+    const before = await layout();
+    const gap = await page.evaluate(
+      () =>
+        document.querySelector('nav')!.getBoundingClientRect().top -
+        document.querySelector('form')!.getBoundingClientRect().bottom,
+    );
+    expect(gap).toBeGreaterThanOrEqual(16);
+    for (const label of ['Бизнес', 'Сервис', 'Продукт']) {
+      await page.getByRole('link', { name: label }).click();
+      expect(await layout()).toEqual(before);
+    }
+  }
+});

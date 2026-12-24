@@ -36,7 +36,7 @@ export function dashboardHtml(
     .join('');
   return `<!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Аналитика · Чекбилет</title><link rel="stylesheet" href="/analytics.css"></head>
+<title>Аналитика · Чекбилет</title><link rel="stylesheet" href="/analytics.css?v=2"></head>
 <body><main><header><h1>Аналитика Чекбилета</h1>
 <form><div class="periods">
 ${periods

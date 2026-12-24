@@ -46,9 +46,21 @@ nav {
 }
 header {
   justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: var(--space-lg);
 }
 h1 {
+  margin: 0;
   font-size: var(--heading-size);
+}
+form {
+  max-width: 100%;
+  width: fit-content;
+}
+label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
 }
 a {
   color: var(--brand);
@@ -155,7 +167,7 @@ nav:not(:has(:target)) a:first-child,
   border-color: var(--brand);
 }
 nav a {
-  scroll-margin-top: var(--space-xl);
+  scroll-margin-top: 100vh;
 }
 section {
   display: none;
