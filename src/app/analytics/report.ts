@@ -1,0 +1,58 @@
+import type { loadDashboard } from '@/lib/dashboard';
+import type { metrikaReport } from '@/lib/metrika-report';
+
+const format = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
+const number = (value: number | null | undefined, unit = '') =>
+  value == null ? '—' : format.format(value) + unit;
+function metric(label: string, value: number | null | undefined, unit = '') {
+  return `<div><dt>${label}</dt><dd>${number(value, unit)}</dd></div>`;
+}
+const escape = (value: string) =>
+  value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+export function dashboardHtml(
+  data: Awaited<ReturnType<typeof loadDashboard>>,
+  metrika: Awaited<ReturnType<typeof metrikaReport>>,
+  from: string,
+  to: string,
+  today: string,
+) {
+  const { demand, technical, providers, routes } = data;
+  const calls = providers.reduce((sum, row) => sum + row.calls, 0);
+  const availability = technical.samples
+    ? 100 * (1 - technical.failures / technical.samples)
+    : null;
+  const providerRows = providers
+    .map(
+      (row) =>
+        `<tr><th scope="row">${escape(row.provider)}</th><td>${row.calls}</td><td>${row.errors}</td><td>${row.limited}</td></tr>`,
+    )
+    .join('');
+  const routeRows = routes
+    .map(
+      (row) =>
+        `<tr><th scope="row">${escape(row.route)}</th><td><meter value="${row.checks}" max="${routes[0].checks}"></meter></td><td>${row.checks}</td></tr>`,
+    )
+    .join('');
+  return `<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Аналитика · Чекбилет</title><link rel="stylesheet" href="/analytics.css"></head>
+<body><main><header><h1>Аналитика Чекбилета</h1>
+<form><label>С <input type="date" name="from" required value="${from}" max="${today}"></label>
+<label>По <input type="date" name="to" required value="${to}" max="${today}"></label><button>Показать</button></form></header>
+<nav><a href="#product">Продукт</a><a href="#business">Бизнес</a><a href="#service">Сервис</a></nav>
+<section id="product"><h2>Продукт</h2>
+${metrika ? '' : '<p role="status">Данные Метрики временно недоступны. Показатели посещаемости и целей отмечены прочерком.</p>'}
+<dl>${metric('Посетители', metrika?.users)}${metric('Визиты', metrika?.visits)}${metric('Отправки формы', metrika?.submitted)}${metric('Показы результата', metrika?.results)}${metric('Ошибки проверки', metrika?.errors)}${metric('Поделились прогнозом', metrika?.shared)}</dl>
+<h3>Доля визитов с достижением цели</h3>
+<dl>${metric('Отправка формы', metrika?.submitConversion, ' %')}${metric('Результат проверки', metrika?.resultConversion, ' %')}${metric('Клик на Авиасейлз', metrika?.clickConversion, ' %')}</dl>
+<p>Метрика учитывает достижения целей. Один посетитель может выполнить действие несколько раз.</p>
+<dl>${metric('Проверки цены', demand.checks)}${metric('С советом', demand.advice)}${metric('Без совета', demand.noAdvice)}${metric('Недоступно', demand.unavailable)}${metric('Дневной лимит', demand.limited)}${metric('Из кеша', demand.cached)}</dl>
+<h3>Популярные направления</h3>${routeRows ? '<table><tbody>' + routeRows + '</tbody></table>' : '<p>За этот период проверок нет.</p>'}
+<p>В спросе исключены обновления ссылок и тестовая кампания qa / analytics.</p></section>
+<section id="business"><h2>Бизнес</h2><dl>${metric('Клики на Авиасейлз', metrika?.clicks)}${metric('Запросы к API', calls)}${metric('Выручка', null)}${metric('Расходы', null)}</dl>
+<p>Для расчёта денег нужны тарифы API и данные о продажах. Запросы включают тестовый трафик.</p>
+${providerRows ? '<table><thead><tr><th>API</th><th>Запросы</th><th>Ошибки</th><th>Из них 429</th></tr></thead><tbody>' + providerRows + '</tbody></table>' : '<p>За этот период запросов к API нет.</p>'}</section>
+<section id="service"><h2>Сервис</h2><dl>${metric('Доступность', availability, ' %')}${metric('Проверки /health', technical.samples)}${metric('Сбоев /health', technical.failures)}${metric('Запросы к сервису', technical.requests)}${metric('Время ответа P95', technical.p95, ' мс')}${metric('Ошибки 5xx', technical.errors)}${metric('Блокировки 429', technical.blocked)}${metric('Достигли лимита AirHint, клиент-дни', technical.limited)}${metric('Пик CPU', technical.cpu, ' %')}${metric('Пик памяти', technical.ram, ' %')}${metric('Свободно на диске', technical.disk, ' ГиБ')}</dl>
+<p>Доступность по выполненным проверкам. P95 — время, за которое завершились 95 % запросов на проверку цены и обновление прогноза. Время московское.</p></section>
+</main></body></html>`;
+}

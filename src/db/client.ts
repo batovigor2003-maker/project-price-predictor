@@ -15,12 +15,17 @@ export function getUsageDb() {
   return drizzle(usagePool);
 }
 
-export function getDb() {
+export function getPool() {
   if (!process.env.DATABASE_URL) return null;
   pool ??= new Pool({
     connectionString: process.env.DATABASE_URL,
     connectionTimeoutMillis: 2000,
     max: 2,
   });
-  return drizzle(pool);
+  return pool;
+}
+
+export function getDb() {
+  const connection = getPool();
+  return connection ? drizzle(connection) : null;
 }
