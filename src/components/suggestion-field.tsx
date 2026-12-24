@@ -1,5 +1,6 @@
 'use client';
 
+import { trackStep } from '@/lib/attribution';
 import {
   useEffect,
   useId,
@@ -70,6 +71,10 @@ export function SuggestionField<T extends Suggestion>({
   const current = remote?.query === query ? remote : null;
   const options = current?.options ?? local;
   const expanded = open;
+  const empty = expanded && query.length >= 2 && !options.length && (!searchOptions || current);
+  useEffect(() => {
+    if (empty) trackStep('suggestions', current?.incomplete ? 'failed' : 'empty');
+  }, [empty, current?.incomplete]);
   const listId = `${id}-options`;
 
   useLayoutEffect(() => {

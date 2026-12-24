@@ -51,3 +51,31 @@ export function trackGoal(
     /* Analytics must not interrupt the form. */
   }
 }
+
+export function trackStep(
+  step:
+    | 'entry'
+    | 'shared_view'
+    | 'restore'
+    | 'return_to_form'
+    | 'featured_route'
+    | 'validation_error'
+    | 'advice'
+    | 'share_link_missing'
+    | 'request_error'
+    | 'field'
+    | 'dates'
+    | 'form_start'
+    | 'request_cancelled'
+    | 'captcha'
+    | 'share'
+    | 'refresh'
+    | 'suggestions',
+  value = 'yes',
+) {
+  try {
+    window.ym?.(counter, 'params', { journey: { [step]: value } });
+  } catch {
+    /* Analytics must not interrupt the form. */
+  }
+}

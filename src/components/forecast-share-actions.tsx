@@ -1,5 +1,5 @@
 'use client';
-import { trackGoal } from '@/lib/attribution';
+import { trackGoal, trackStep } from '@/lib/attribution';
 
 import { Share } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -87,6 +87,7 @@ export function ForecastShareActions({
     try {
       if (!sharePath) {
         const prepared = await prepareShare?.();
+        trackStep('share', prepared?.sharePath ? 'link_ready' : 'link_failed');
         setNotice({
           text: prepared?.sharePath
             ? 'Ссылка готова. Нажмите «Поделиться прогнозом» ещё раз.'
@@ -105,14 +106,19 @@ export function ForecastShareActions({
       if (navigator.share && (!navigator.canShare || navigator.canShare(shareData))) {
         try {
           await navigator.share(shareData);
+          trackStep('share', 'native');
           trackGoal('forecast_share');
           return;
         } catch (error) {
-          if (error instanceof DOMException && error.name === 'AbortError') return;
+          if (error instanceof DOMException && error.name === 'AbortError') {
+            trackStep('share', 'cancelled');
+            return;
+          }
         }
       }
 
       const copied = await copyShareUrl(url);
+      trackStep('share', copied ? 'copied' : 'copy_failed');
       if (copied) trackGoal('forecast_share');
       setNotice({
         text: copied ? 'Ссылка сохранена' : 'Не удалось сохранить ссылку',
@@ -136,6 +142,7 @@ export function ForecastShareActions({
               className="w-full px-0"
               aria-label="Поделиться прогнозом"
               onClick={() => {
+                trackStep('share', 'click');
                 setHintDismissed(true);
                 setHintVisible(false);
                 void share();

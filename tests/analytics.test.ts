@@ -1,5 +1,5 @@
 import { expect, test, vi } from 'vitest';
-import { attribution, trackGoal } from '../src/lib/attribution';
+import { attribution, trackGoal, trackStep } from '../src/lib/attribution';
 import { trackedFetch, recordCheck } from '../src/lib/analytics';
 const values = vi.fn();
 vi.mock('@/db/client', () => ({ getUsageDb: () => ({ insert: () => ({ values }) }) }));
@@ -62,6 +62,10 @@ test('sends only the goal name', () => {
   const ym = vi.fn();
   vi.stubGlobal('window', { ym });
   try {
+    trackStep('validation_error', 'price');
+    expect(ym).toHaveBeenCalledWith(115542691, 'params', {
+      journey: { validation_error: 'price' },
+    });
     trackGoal('aviasales_click');
     expect(ym).toHaveBeenCalledWith(115542691, 'reachGoal', 'aviasales_click');
     trackGoal('price_submit');
