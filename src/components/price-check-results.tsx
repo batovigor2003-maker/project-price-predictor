@@ -138,12 +138,7 @@ export function PriceCheckResults({
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  <span className="grid">
-                    <span className="text-[length:var(--check-value)] leading-tight">
-                      Купить билет
-                    </span>
-                    <span className="text-sm font-normal leading-tight">на Авиасейлс</span>
-                  </span>
+                  <PurchaseLabel />
                 </a>
               </Button>
             </ForecastShareActions>
@@ -184,12 +179,56 @@ function probabilityColor(probability: number) {
   return 'var(--check-green)';
 }
 
+export function ProbabilityTrack({ probability }: { probability: number }) {
+  return (
+    <div
+      className="probability-track"
+      style={
+        {
+          '--probability-color': probabilityColor(probability),
+        } as CSSProperties
+      }
+      aria-hidden="true"
+    >
+      {Array.from({ length: 10 }, (_, index) => (
+        <span
+          key={index}
+          style={
+            {
+              '--fill': `${Math.max(0, Math.min(100, (probability - index * 10) * 10))}%`,
+            } as CSSProperties
+          }
+        />
+      ))}
+    </div>
+  );
+}
+
+export function PriceHistoryTrack({ percent }: { percent: number }) {
+  return (
+    <div
+      className="price-history-track"
+      style={{ '--history-position': `${percent}%` } as CSSProperties}
+      aria-hidden="true"
+    >
+      <span />
+      <span />
+      <span />
+      <span className="price-history-marker" />
+    </div>
+  );
+}
+
 function ForecastCard({ amount, result }: { amount: number; result: PriceCheckResult }) {
   const { forecast, historicalRange } = result;
 
   return (
     <section className="result-card price-forecast-card" aria-label="Цена и вероятность снижения">
-      <ForecastAdvice forecast={forecast} />
+      {forecast ? (
+        <ForecastAdvice shouldWait={forecast.suggestion === 'Wait'} />
+      ) : (
+        <p className="text-center text-base font-semibold">Для этого билета пока нет прогноза.</p>
+      )}
       <div className="forecast-metrics">
         {forecast && (
           <div className="forecast-metric">
@@ -197,26 +236,7 @@ function ForecastCard({ amount, result }: { amount: number; result: PriceCheckRe
             <p>
               Вероятность снижения цены <span className="inline-block">до вылета</span>
             </p>
-            <div
-              className="probability-track"
-              style={
-                {
-                  '--probability-color': probabilityColor(forecast.dropProbability),
-                } as CSSProperties
-              }
-              aria-hidden="true"
-            >
-              {Array.from({ length: 10 }, (_, index) => (
-                <span
-                  key={index}
-                  style={
-                    {
-                      '--fill': `${Math.max(0, Math.min(100, (forecast.dropProbability - index * 10) * 10))}%`,
-                    } as CSSProperties
-                  }
-                />
-              ))}
-            </div>
+            <ProbabilityTrack probability={forecast.dropProbability} />
             <p>
               {forecast.suggestion === 'Buy' ? 'Цена вряд ли снизится' : 'Цена может снизиться'}
             </p>
@@ -238,14 +258,16 @@ function ForecastCard({ amount, result }: { amount: number; result: PriceCheckRe
   );
 }
 
-function ForecastAdvice({ forecast }: { forecast: PriceCheckResult['forecast'] }) {
-  if (!forecast)
-    return (
-      <p className="text-center text-base font-semibold">Для этого билета пока нет прогноза.</p>
-    );
+export function PurchaseLabel() {
+  return (
+    <span className="grid">
+      <span className="text-[length:var(--check-value)] leading-tight">Купить билет</span>
+      <span className="text-sm font-normal leading-tight">на Авиасейлс</span>
+    </span>
+  );
+}
 
-  const shouldWait = forecast.suggestion === 'Wait';
-
+export function ForecastAdvice({ shouldWait }: { shouldWait: boolean }) {
   return (
     <div className="px-3 py-2 text-center">
       {shouldWait ? (
@@ -291,16 +313,7 @@ function HistoricalPrices({
 
   return (
     <>
-      <div
-        className="price-history-track"
-        style={{ '--history-position': `${percent}%` } as CSSProperties}
-        aria-hidden="true"
-      >
-        <span />
-        <span />
-        <span />
-        <span className="price-history-marker" />
-      </div>
+      <PriceHistoryTrack percent={percent} />
       <p>
         {comparison} <span className="block">для этого рейса</span>
       </p>

@@ -2,8 +2,6 @@
 import { trackGoal, trackStep } from '@/lib/attribution';
 
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
-import { cityName } from '@/lib/demo-data';
-import type { StoryRoute } from '@/lib/home-stories';
 import {
   findAirlines,
   moscowDate,
@@ -17,7 +15,7 @@ import {
   savePriceCheck,
   savePriceCheckDraft,
 } from '@/lib/price-check-session';
-import { localAirportOptions, type AirportOption } from '@/lib/airport-options';
+import { type AirportOption } from '@/lib/airport-options';
 import { AirlineLogo } from './airline-logo';
 import { AirportField } from './airport-field';
 import { FlightDateCalendar, type DateFieldName, type FlightDates } from './flight-date-calendar';
@@ -25,7 +23,7 @@ import { FlightDateField } from './flight-date-field';
 import { createPriceCheckRequester, waitForForecastDisplay } from '@/lib/forecast-captcha-client';
 import { PriceCheckNotice } from './price-check-notice';
 import { PriceCheckResults } from './price-check-results';
-import { PriceInput } from './price-input';
+import { PriceField, PriceInput } from './price-input';
 import { SuggestionField } from './suggestion-field';
 import { HomeStories } from './home-stories';
 import { Button } from './ui/button';
@@ -35,8 +33,6 @@ import { searchTicket } from '@/lib/search-result-url';
 const fieldClass =
   'date-control relative grid min-h-14 min-w-0 content-center py-2 pl-4 pr-9 text-left';
 type CheckField = 'origin' | 'destination' | 'departure' | 'return' | 'airline' | 'price';
-
-const labelClass = 'block text-xs font-medium text-[var(--muted)]';
 
 export function PriceCheck({
   defaultDepartureDate,
@@ -201,25 +197,7 @@ export function PriceCheck({
     setInvalid((previous) => (previous[field] ? { ...previous, [field]: undefined } : previous));
   }
 
-  function selectFeaturedRoute({ originCode, destinationCode }: StoryRoute) {
-    if (request.current) return;
-    trackStep('featured_route');
-    const originAirport =
-      localAirportOptions(originCode, true).find(({ code }) => code === originCode) ?? null;
-    const destinationAirport =
-      localAirportOptions(destinationCode, true).find(({ code }) => code === destinationCode) ??
-      null;
-
-    setOrigin(originAirport);
-    setDestination(destinationAirport);
-    setQueries((previous) => ({
-      ...previous,
-      origin: originAirport ? '' : cityName(originCode),
-      destination: destinationAirport ? '' : cityName(destinationCode),
-    }));
-    setNotice(null);
-    clearInvalid('origin');
-    clearInvalid('destination');
+  function focusSearchForm() {
     searchHeading.current?.focus({ preventScroll: true });
     document.getElementById('search')?.scrollIntoView({ behavior: 'instant' });
   }
@@ -502,13 +480,10 @@ export function PriceCheck({
                           </span>
                         )}
                       />
-                      <label
-                        className={fieldClass + ' price-check-price-field'}
-                        data-field-invalid={Boolean(invalid.price) || undefined}
+                      <PriceField
+                        roundTrip={Boolean(dates.returnDate)}
+                        invalid={Boolean(invalid.price)}
                       >
-                        <span className={labelClass}>
-                          {dates.returnDate ? 'Полная цена туда-обратно' : 'Цена найденного билета'}
-                        </span>
                         <PriceInput
                           inputRef={priceInput}
                           value={price}
@@ -520,7 +495,7 @@ export function PriceCheck({
                             if (parseRubles(next) !== null) clearInvalid('price');
                           }}
                         />
-                      </label>
+                      </PriceField>
                     </div>
                   </fieldset>
                   <div className="mt-3">
@@ -537,11 +512,7 @@ export function PriceCheck({
                   </div>
                 </form>
               </div>
-              <HomeStories
-                coverLabels
-                onRoute={selectFeaturedRoute}
-                routeActionLabel="Проверить цену"
-              />
+              <HomeStories coverLabels onForm={focusSearchForm} />
             </div>
           )}
         </section>
