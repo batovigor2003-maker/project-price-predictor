@@ -12,8 +12,10 @@ export const metadata: Metadata = {
 export default async function Home({ searchParams }: { searchParams: Promise<{ new?: string }> }) {
   const reset = (await searchParams).new === '1';
   const today = new Date(moscowDate() + 'T00:00:00Z');
-  return <>
-    <link rel="preload" as="image" href={airlineLogoSprite}/>
-    <PriceCheck defaultDepartureDate={dateAfter(7, today)} reset={reset}/>
-  </>;
+  return (
+    <>
+      <link rel="preload" as="image" href={airlineLogoSprite} />
+      <PriceCheck defaultDepartureDate={dateAfter(7, today)} reset={reset} />
+    </>
+  );
 }
