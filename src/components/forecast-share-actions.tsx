@@ -50,11 +50,13 @@ async function copyShareUrl(url: string) {
 
 export function ForecastShareActions({
   children,
+  disclosure,
   sharePath,
   prepareShare,
   showHint = false,
 }: {
   children: ReactNode;
+  disclosure?: ReactNode;
   sharePath?: string;
   showHint?: boolean;
   prepareShare?: () => Promise<{ sharePath?: string; notice?: string } | undefined>;
@@ -163,6 +165,7 @@ export function ForecastShareActions({
           </div>
         )}
       </div>
+      {disclosure}
       {notice && (
         <PriceCheckNotice
           role="status"

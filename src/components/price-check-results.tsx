@@ -1,6 +1,6 @@
 import { trackGoal } from '@/lib/attribution';
 import { ArrowRight, ArrowRightLeft, Check, Clock } from 'lucide-react';
-import type { CSSProperties, Ref } from 'react';
+import { useEffect, useState, type CSSProperties, type Ref } from 'react';
 import type { AirportOption } from '@/lib/airport-options';
 import { flightDateLabel } from '@/lib/flight-date-label';
 import {
@@ -50,6 +50,33 @@ export function PriceCheckResults({
   onEdit: () => void;
   onCheckAnother: () => void;
 }) {
+  const route = { originCode: origin.code, destinationCode: destination.code, ...dates };
+  const search = aviasalesSearchUrl(route);
+  const query = new URLSearchParams({
+    originCode: route.originCode,
+    destinationCode: route.destinationCode,
+    departureDate: route.departureDate,
+    ...(route.returnDate ? { returnDate: route.returnDate } : {}),
+  }).toString();
+  const [partner, setPartner] = useState<{ search: string; url: string }>();
+  const ready = Boolean(result);
+  useEffect(() => {
+    if (!ready) return;
+    const controller = new AbortController();
+    fetch('/api/aviasales?' + query, { signal: controller.signal })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data) => {
+        if (!controller.signal.aborted && data?.url && data.url !== search) {
+          setPartner({ search, url: data.url });
+        }
+      })
+      .catch(() => {
+        // The direct search stays available if the partner service fails.
+      });
+    return () => controller.abort();
+  }, [ready, query, search]);
+  const partnerLink = partner && partner.search === search ? partner.url : undefined;
+
   const RouteArrow = dates.returnDate ? ArrowRightLeft : ArrowRight;
 
   return (
@@ -87,6 +114,11 @@ export function PriceCheckResults({
           <>
             <ForecastCard amount={amount} result={result} />
             <ForecastShareActions
+              disclosure={
+                <p className="text-center text-xs text-[var(--check-dim)]">
+                  Реклама. Go Travel Un Limited. ИНН 9909520797
+                </p>
+              }
               showHint={showShareHint}
               sharePath={result.forecast ? sharePath : undefined}
               prepareShare={result.forecast ? prepareShare : undefined}
@@ -99,11 +131,7 @@ export function PriceCheckResults({
               >
                 <a
                   onClick={() => trackGoal('aviasales_click')}
-                  href={aviasalesSearchUrl({
-                    originCode: origin.code,
-                    destinationCode: destination.code,
-                    ...dates,
-                  })}
+                  href={partnerLink ?? search}
                   target="_blank"
                   rel="noopener noreferrer"
                 >
