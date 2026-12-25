@@ -314,7 +314,7 @@ input:focus-visible {
     transform var(--motion-fast),
     opacity var(--motion-fast);
 }
-.action-control:active:not(:disabled, .price-check-result-viewport > header > button) {
+.action-control:active:not(:disabled, .flight-edit-button) {
   transform: scale(0.98);
 }
 .action-control:disabled {

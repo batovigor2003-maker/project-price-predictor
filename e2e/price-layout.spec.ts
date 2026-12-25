@@ -45,6 +45,8 @@ test('places the heading above the form and four photo covers below it', async (
   await expect(page.getByLabel('Куда', { exact: true })).toHaveValue(/Сочи/);
 });
 
+test.use({ hasTouch: true });
+
 test('shows a single forecast card and keeps the second action below the first screen', async ({
   page,
 }) => {
@@ -308,11 +310,16 @@ test('shows a single forecast card and keeps the second action below the first s
       }
     }
     const header = page.locator('.price-check-result-viewport > header');
-    for (const target of [header.locator('h1'), header.locator('p').last(), header]) {
+    for (const target of [
+      header.locator('p').first(),
+      header.locator('h1'),
+      header.locator('p').last(),
+      header,
+    ]) {
       await target.scrollIntoViewIfNeeded();
       const box = (await target.boundingBox())!;
       const offset = target === header ? 5 : 10;
-      await page.mouse.click(box.x + offset, box.y + offset);
+      await page.touchscreen.tap(box.x + offset, box.y + offset);
       await expect(page.getByLabel('Цена найденного билета')).toHaveValue(/86\s?000/, {
         timeout: 5000,
       });
@@ -342,7 +349,8 @@ test('shows a single forecast card and keeps the second action below the first s
     await page.reload();
     const searchPath = '/search/SVO-LED-2099-12-24-SU-86000/' + id;
     await expect(page).toHaveURL(searchPath);
-    await page.getByRole('button', { name: 'Изменить параметры поиска' }).click();
+    const route = (await header.locator('h1').boundingBox())!;
+    await page.touchscreen.tap(route.x + 10, route.y + 10);
     await expect(page).toHaveURL('/');
     await page.goto(searchPath);
     await expect(page.locator('.price-forecast-card')).toContainText('Лучше купить сейчас');
