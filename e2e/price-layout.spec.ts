@@ -4,6 +4,7 @@ import { expect, test } from '@playwright/test';
 test('links to the legal documents below the stories', async ({ page }) => {
   await page.goto('/');
   const footer = page.getByRole('navigation', { name: 'Документы' });
+  await expect(page.locator('script[data-cmp-ab="2"]')).toHaveCount(0);
   await expect(page.getByRole('banner').getByText('О данных и cookie')).toHaveCount(0);
   const stories = page.getByRole('region', { name: 'Сторис' });
   const bounds = await stories.boundingBox();

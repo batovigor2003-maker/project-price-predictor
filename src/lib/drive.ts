@@ -1,3 +1,7 @@
+export function driveScriptFor(enabled: string | undefined) {
+  return enabled === '1' ? driveScript : null;
+}
+
 export const driveScript = `
 (function () {
   if (location.hostname !== 'app.checkbilet.ru') return;
