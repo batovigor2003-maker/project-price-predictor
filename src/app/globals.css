@@ -2018,8 +2018,9 @@ html:has(.price-check-form-shell) {
 }
 .legal-footer {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--check-gap) var(--check-space);
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--check-gap);
   margin-top: var(--check-space);
   border-top: 1px solid var(--check-plane);
   padding-block: var(--check-space) max(var(--check-space), env(safe-area-inset-bottom));
@@ -2069,6 +2070,7 @@ html:has(.price-check-form-shell) {
   top: -102%;
 }
 .story-list-covers .story-trigger .story-icon:not(.story-icon-viewed) {
+  outline-color: var(--check-blue);
   outline-width: var(--check-cover-outline);
 }
 .story-guide {

@@ -9,6 +9,13 @@ test('links to the legal documents below the stories', async ({ page }) => {
   const stories = page.getByRole('region', { name: 'Сторис' });
   const bounds = await stories.boundingBox();
   expect((await footer.boundingBox())!.y).toBeGreaterThanOrEqual(bounds!.y + bounds!.height);
+  const links = await footer
+    .getByRole('link')
+    .evaluateAll((items) => items.map((item) => item.getBoundingClientRect()));
+  expect(links[1].x).toBe(links[0].x);
+  expect(links[2].x).toBe(links[0].x);
+  expect(links[1].y).toBeGreaterThan(links[0].y);
+  expect(links[2].y).toBeGreaterThan(links[1].y);
   for (const [name, path] of [
     ['Политика конфиденциальности', '/privacy'],
     ['Пользовательское соглашение', '/terms'],
@@ -42,6 +49,12 @@ test('places the heading above the form and four illustrated covers below it', a
         .locator('.story-icon')
         .evaluate((el) => getComputedStyle(el).outlineWidth),
     ).toBe('2px');
+    const headerColor = await page
+      .getByRole('banner')
+      .evaluate((el) => getComputedStyle(el).backgroundColor);
+    for (const icon of await covers.locator('.story-icon').all()) {
+      await expect(icon).toHaveCSS('outline-color', headerColor);
+    }
     await expect(covers.nth(1)).toHaveAccessibleName('Где взять цену?');
     await expect(covers.locator('svg')).toHaveCount(0);
 
@@ -102,6 +115,10 @@ test('places the heading above the form and four illustrated covers below it', a
       );
     }
     await dialog.getByRole('button', { name: 'Закрыть сторис' }).click();
+    await expect(stories.getByRole('button', { name: cover }).locator('.story-icon')).toHaveCSS(
+      'outline-style',
+      'none',
+    );
     await stories.getByRole('button', { name: cover }).click();
     await dialog.getByRole('button', { name: firstAction }).click();
     if (cover === 'Что значит прогноз?') {
