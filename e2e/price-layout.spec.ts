@@ -1,7 +1,7 @@
 import { Pool } from 'pg';
 import { expect, test } from '@playwright/test';
 
-test('places the heading above the form and four photo covers below it', async ({ page }) => {
+test('places the heading above the form and four illustrated covers below it', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('#yandex_rtb_R-A-20742273-1')).toHaveCount(0);
   for (const width of [320, 390, 1280]) {
@@ -10,14 +10,20 @@ test('places the heading above the form and four photo covers below it', async (
     const headingStories = page.getByRole('heading', { name: 'Полезно знать 👀' });
     await expect(headingStories).toBeVisible();
     const covers = page.getByRole('region', { name: 'Сторис' }).getByRole('button');
-    await expect(covers).toHaveText(['', '', '', '']);
+    await expect(covers).toHaveText([
+      'Как это работает?',
+      'Где взять цену?',
+      'Что значит прогноз?',
+      'Как купить билет?',
+    ]);
     expect(
       await covers
         .first()
         .locator('.story-icon')
         .evaluate((el) => getComputedStyle(el).outlineWidth),
     ).toBe('2px');
-    await expect(covers.nth(1)).toHaveAccessibleName('Куда слетать?');
+    await expect(covers.nth(1)).toHaveAccessibleName('Где взять цену?');
+    await expect(covers.locator('svg')).toHaveCount(0);
 
     const heading = await page
       .getByRole('heading', { name: 'Покупать сейчас или подождать?' })
@@ -40,9 +46,52 @@ test('places the heading above the form and four photo covers below it', async (
   await page.setViewportSize({ width: 390, height: 680 });
   await page.evaluate(() => document.fonts.ready);
   expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(680);
-  await page.getByRole('button', { name: 'Куда слетать?' }).click();
-  await page.getByRole('button', { name: 'Проверить цену' }).last().click();
-  await expect(page.getByLabel('Куда', { exact: true })).toHaveValue(/Сочи/);
+  const price = page.getByLabel('Цена найденного билета');
+  await price.fill('5000');
+  const stories = page.getByRole('region', { name: 'Сторис' });
+  const dialog = page.getByRole('dialog');
+  for (const [cover, firstAction, secondAction] of [
+    ['Как это работает?', 'Как проверить цену', 'Ввести данные билета'],
+    ['Что значит прогноз?', 'Как купить билет', 'Проверить билет'],
+  ]) {
+    await stories.getByRole('button', { name: cover }).click();
+    await expect(dialog.getByRole('button', { name: firstAction })).toHaveCSS(
+      'background-color',
+      'rgb(224, 231, 252)',
+    );
+    await expect(dialog.getByText('ЧЕКБИЛЕТ', { exact: true })).toBeVisible();
+    await expect(dialog.locator('.story-tip')).toHaveCount(0);
+    if (cover === 'Как это работает?') {
+      await expect(dialog.getByText('SVO → LED')).toBeVisible();
+      await expect(dialog.getByText('Лучше купить сейчас')).toBeVisible();
+    }
+    if (cover === 'Что значит прогноз?') {
+      await expect(dialog.locator('.probability-track span')).toHaveCount(10);
+      await expect(dialog.locator('.price-history-marker')).toBeVisible();
+    }
+    await dialog.getByRole('button', { name: firstAction }).click();
+    if (cover === 'Как это работает?') {
+      await expect(dialog.locator('.guide-fare-example')).toContainText('9 500 ₽');
+      await expect(dialog.locator('.guide-fare-example > span')).toHaveText([
+        'На сайте авиакомпании',
+        'В Чекбилете',
+      ]);
+      await expect(dialog.locator('.price-check-price-field')).toContainText(
+        'Цена найденного билета',
+      );
+    }
+    await dialog.getByRole('button', { name: 'Закрыть сторис' }).click();
+    await stories.getByRole('button', { name: cover }).click();
+    await dialog.getByRole('button', { name: firstAction }).click();
+    if (cover === 'Что значит прогноз?') {
+      await expect(dialog.getByText('Лучше купить сейчас')).toBeVisible();
+      await expect(dialog.getByText('на Авиасейлс', { exact: true })).toBeVisible();
+    }
+    await dialog.getByRole('button', { name: secondAction }).click();
+    await expect(dialog).toBeHidden();
+    await expect(price).toHaveValue(/5\s?000/);
+    await expect(page.getByLabel('Куда', { exact: true })).toHaveValue('');
+  }
 });
 
 test.use({ hasTouch: true });
