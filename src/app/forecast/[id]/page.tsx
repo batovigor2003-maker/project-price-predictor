@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { cache } from 'react';
 import { notFound, redirect } from 'next/navigation';
 import { SharedForecastView } from '@/components/shared-forecast-view';
+import { LegalFooter } from '@/components/legal-footer';
 import { sharedFareDetails } from '@/lib/shared-forecast-fare';
 import { getSharedForecast } from '@/lib/shared-forecasts';
 import { sharedForecastTiming } from '@/lib/shared-forecast-status';
@@ -50,9 +51,6 @@ export default async function ForecastPage({ params }: ForecastPageProps) {
           <a href="/?new=1" className="text-base font-semibold">
             ЧЕКБИЛЕТ
           </a>
-          <a className="ml-auto text-xs underline" href="/privacy" target="_blank" rel="noopener">
-            О данных и cookie
-          </a>
         </div>
       </header>
       <main className="app-main mx-auto max-w-[960px] pb-6 sm:pb-8">
@@ -65,6 +63,7 @@ export default async function ForecastPage({ params }: ForecastPageProps) {
             result={saved.latestResult}
           />
         </section>
+        <LegalFooter />
       </main>
     </div>
   );
