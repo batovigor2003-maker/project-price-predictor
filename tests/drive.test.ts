@@ -1,6 +1,12 @@
 import { runInNewContext } from 'node:vm';
 import { expect, test } from 'vitest';
-import { driveScript } from '../src/lib/drive';
+import { driveScript, driveScriptFor } from '../src/lib/drive';
+
+test('requires explicit activation before sending Drive code to visitors', () => {
+  expect(driveScriptFor(undefined)).toBeNull();
+  expect(driveScriptFor('0')).toBeNull();
+  expect(driveScriptFor('1')).toBe(driveScript);
+});
 
 test('loads the project script only on the public app domain', () => {
   const scripts: HTMLScriptElement[] = [];
