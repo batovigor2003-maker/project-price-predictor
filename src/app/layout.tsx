@@ -12,7 +12,7 @@ export const viewport: Viewport = { viewportFit: 'cover', interactiveWidget: 're
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="ru">
+    <html lang="ru" data-forecast-ads={process.env.ENABLE_FORECAST_ADS === '1' ? 'on' : 'off'}>
       <head>
         <script data-cmp-ab="2" dangerouslySetInnerHTML={{ __html: driveScript }} />
       </head>

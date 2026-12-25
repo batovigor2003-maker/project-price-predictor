@@ -1488,6 +1488,9 @@ html:has(.story-dialog[open]) {
   height: 6.25rem;
   margin-top: var(--check-gap);
 }
+.forecast-ad-failed {
+  visibility: hidden;
+}
 .price-check-result-viewport:has(.forecast-ad-active) {
   grid-template-rows: auto 1fr auto auto;
   padding-block: var(--check-small) var(--check-gap);
