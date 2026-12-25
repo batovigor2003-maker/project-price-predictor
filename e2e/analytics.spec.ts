@@ -8,6 +8,12 @@ test('switches reports and keeps the selected report when changing dates', async
   await expect(page.locator('section[aria-labelledby=product]')).toBeVisible();
   await page.getByRole('link', { name: 'Бизнес' }).click();
   await expect(page.locator('section[aria-labelledby=business]')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'РСЯ · Чекбилет' })).toBeVisible();
+  await expect(page.getByText('Статистика РСЯ недоступна.')).toBeVisible();
+  await expect(page.getByText('Показ баннера отключён.')).toBeVisible();
+  await expect(page.getByText('Доход РСЯ', { exact: true })).toBeVisible();
+  await expect(page.getByText('Запросы к API', { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.body.scrollWidth)).toBe(390);
   await expect(page.locator('section[aria-labelledby=product]')).toBeHidden();
   await page.getByRole('button', { name: 'Вчера' }).click();
   await expect(page.locator('section[aria-labelledby=business]')).toBeVisible();
