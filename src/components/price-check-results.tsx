@@ -129,7 +129,7 @@ export function PriceCheckResults({
                 asChild
                 variant="highlight"
                 size="lg"
-                className="w-full px-2 text-center leading-5 hover:bg-[var(--cta)] sm:px-4"
+                className="purchase-link relative w-full overflow-hidden px-4 text-center hover:bg-[var(--cta)]"
               >
                 <a
                   data-tooltip-ignore="true"
@@ -138,7 +138,12 @@ export function PriceCheckResults({
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  Купить билет на Авиасейлс
+                  <span className="grid">
+                    <span className="text-[length:var(--check-value)] leading-tight">
+                      Купить билет
+                    </span>
+                    <span className="text-sm font-normal leading-tight">на Авиасейлс</span>
+                  </span>
                 </a>
               </Button>
             </ForecastShareActions>

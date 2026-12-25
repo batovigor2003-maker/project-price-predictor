@@ -1562,6 +1562,30 @@ html:has(.story-dialog[open]) {
 .price-check-result-viewport .forecast-share-control {
   align-self: center;
 }
+.price-check-result-viewport .purchase-link {
+  height: var(--check-action);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .purchase-link::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(
+      110deg,
+      transparent 30%,
+      rgb(255 255 255 / 55%) 50%,
+      transparent 70%
+    );
+    transform: translateX(-100%);
+    animation: purchase-shine 1100ms var(--ease-out) var(--purchase-shine-delay, 6s);
+  }
+}
+@keyframes purchase-shine {
+  to {
+    transform: translateX(100%);
+  }
+}
 @media (prefers-reduced-motion: no-preference) {
   .forecast-entry .price-check-result-viewport > header,
   .forecast-entry .price-forecast-card,

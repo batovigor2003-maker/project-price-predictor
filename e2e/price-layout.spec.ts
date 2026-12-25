@@ -76,6 +76,9 @@ test('shows a single forecast card and keeps the second action below the first s
     const card = page.locator('.price-forecast-card');
     await expect(card).toContainText('Лучше купить сейчас');
     const purchaseLink = page.getByRole('link', { name: 'Купить билет на Авиасейлс' });
+    await expect(purchaseLink.locator('span > span')).toHaveText(['Купить билет', 'на Авиасейлс']);
+    await expect(purchaseLink.locator('svg')).toHaveCount(0);
+    await expect(purchaseLink).toHaveAttribute('data-tooltip-ignore', 'true');
     await expect(purchaseLink).toHaveAttribute(
       'href',
       'https://www.aviasales.ru/search/SVO2412LED1',
@@ -136,6 +139,10 @@ test('shows a single forecast card and keeps the second action below the first s
       const buyLink = page.getByRole('link', { name: 'Купить билет на Авиасейлс' });
       await expect(buyLink).toHaveAttribute('data-tooltip-ignore', 'true');
       const buy = await buyLink.boundingBox();
+      const share = await page.getByRole('button', { name: 'Поделиться прогнозом' }).boundingBox();
+      expect(buy!.height).toEqual(share!.height);
+      expect(buy!.y).toEqual(share!.y);
+      expect(await buyLink.evaluate((link) => link.scrollWidth <= link.clientWidth)).toBe(true);
       const another = await page
         .getByRole('button', { name: 'Проверить другой билет' })
         .boundingBox();
@@ -349,6 +356,7 @@ test('shows a single forecast card and keeps the second action below the first s
     await page.reload();
     const searchPath = '/search/SVO-LED-2099-12-24-SU-86000/' + id;
     await expect(page).toHaveURL(searchPath);
+    await expect(purchaseLink).toHaveAccessibleName('Купить билет на Авиасейлс');
     const route = (await header.locator('h1').boundingBox())!;
     await page.touchscreen.tap(route.x + 10, route.y + 10);
     await expect(page).toHaveURL('/');
