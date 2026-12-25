@@ -68,6 +68,11 @@ test('shows a single forecast card and keeps the second action below the first s
     await page.goto('/forecast/' + id);
     const card = page.locator('.price-forecast-card');
     await expect(card).toContainText('Лучше купить сейчас');
+    const purchaseLink = page.getByRole('link', { name: 'Купить билет на Авиасейлс' });
+    await expect(purchaseLink).toHaveAttribute(
+      'href',
+      'https://www.aviasales.ru/search/SVO2412LED1',
+    );
     const badge = card.locator('.purchase-badge');
     await expect(badge.locator('i')).toHaveCount(12);
     const animations = () =>
@@ -127,7 +132,11 @@ test('shows a single forecast card and keeps the second action below the first s
         .boundingBox();
       expect(buy!.y + buy!.height).toBeLessThanOrEqual(844);
       expect(another!.y).toBeGreaterThanOrEqual(844);
-      expect(another!.y - buy!.y - buy!.height).toBeLessThanOrEqual(16);
+      const disclosure = page.getByText('Реклама. Go Travel Un Limited. ИНН 9909520797');
+      await expect(disclosure).toHaveCount(1);
+      const label = await disclosure.boundingBox();
+      expect(label!.y).toBeGreaterThanOrEqual(buy!.y + buy!.height);
+      expect(another!.y - label!.y - label!.height).toBeLessThanOrEqual(16);
       await expect(card.getByText('для этого рейса', { exact: true })).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     }
