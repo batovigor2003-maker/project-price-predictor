@@ -12,6 +12,7 @@ import type { FlightDates } from './flight-date-calendar';
 import { ForecastShareActions } from './forecast-share-actions';
 import { AirlineLogo } from './airline-logo';
 import { EditFlightButton } from './flight-result-card';
+import { ForecastBanner } from './forecast-banner';
 import { Button } from './ui/button';
 
 const rubles = new Intl.NumberFormat('ru-RU', {
@@ -141,6 +142,7 @@ export function PriceCheckResults({
                 </a>
               </Button>
             </ForecastShareActions>
+            <ForecastBanner />
           </>
         ) : (
           <div className="result-card forecast-loading" role="status">

@@ -6,10 +6,11 @@ import { sharedFareDetails } from '@/lib/shared-forecast-fare';
 import { getSharedForecast } from '@/lib/shared-forecasts';
 import { sharedForecastTiming } from '@/lib/shared-forecast-status';
 import { sharedForecastPreview } from '@/lib/shared-forecast-preview';
+import { searchTicket } from '@/lib/search-result-url';
 
 export const dynamic = 'force-dynamic';
 
-type ForecastPageProps = { params: Promise<{ id: string }> };
+type ForecastPageProps = { params: Promise<{ id: string; ticket?: string }> };
 const readForecast = cache(getSharedForecast);
 
 export async function generateMetadata({ params }: ForecastPageProps): Promise<Metadata> {
@@ -37,9 +38,9 @@ export async function generateMetadata({ params }: ForecastPageProps): Promise<M
 }
 
 export default async function ForecastPage({ params }: ForecastPageProps) {
-  const { id } = await params;
+  const { id, ticket } = await params;
   const saved = await readForecast(id);
-  if (!saved) notFound();
+  if (!saved || (ticket && ticket !== searchTicket(saved.fare))) notFound();
   const { expired, needsRefresh, calculatedAt } = sharedForecastTiming(saved);
   if (expired) redirect('/?new=1&expired=1');
   return (
@@ -48,6 +49,9 @@ export default async function ForecastPage({ params }: ForecastPageProps) {
         <div className="app-header-content mx-auto flex max-w-6xl items-center gap-3">
           <a href="/?new=1" className="text-base font-semibold">
             ЧЕКБИЛЕТ
+          </a>
+          <a className="ml-auto text-xs underline" href="/privacy" target="_blank" rel="noopener">
+            О данных и cookie
           </a>
         </div>
       </header>
