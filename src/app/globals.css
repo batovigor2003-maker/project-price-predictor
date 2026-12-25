@@ -1474,13 +1474,19 @@ html:has(.story-dialog[open]) {
   min-height: calc(100svh - var(--app-header-height));
   grid-template-rows: auto 1fr auto;
   align-items: center;
-  padding-block: var(--check-gap) env(safe-area-inset-bottom);
+  padding-block: var(--check-gap) var(--check-small);
 }
 .price-check-result-viewport > header {
   align-self: start;
 }
 .price-check-results-shell #search {
   padding-top: 0;
+}
+.price-check-results-shell .action-control {
+  border-radius: var(--check-tile);
+}
+.purchase-disclosure .tp-advertiser-info:not(:empty) + p {
+  display: none;
 }
 .price-check-result-viewport .forecast-share-row {
   --share-action-size: var(--check-action);
@@ -1905,7 +1911,7 @@ html:has(.price-check-form-shell) {
 }
 .story-list-covers {
   gap: var(--check-cover-gap);
-  padding: var(--check-large) 0 0;
+  padding: var(--check-space) 0 0;
 }
 .story-list-covers .story-trigger {
   padding: 0;
@@ -1916,6 +1922,17 @@ html:has(.price-check-form-shell) {
 }
 .story-list-covers .story-trigger .story-icon:not(.story-icon-viewed) {
   outline-width: var(--check-cover-outline);
+}
+@media (max-height: 700px) and (max-width: 639px) {
+  .price-check-form-shell {
+    --check-hero-height: 6.5rem;
+  }
+  .story-list-covers {
+    padding-top: var(--check-gap);
+  }
+  .story-list-covers h2 {
+    line-height: var(--check-title);
+  }
 }
 @media (max-width: 359px) {
   .search-card-price-check .date-fields {

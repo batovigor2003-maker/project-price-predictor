@@ -91,6 +91,7 @@ export function HomeStories({
         className={coverLabels ? 'story-list story-list-covers' : 'story-list'}
         aria-label="Сторис"
       >
+        {coverLabels && <h2 className="col-span-full text-base font-semibold">Полезно знать 👀</h2>}
         {homeStories.map((story, index) => {
           const isViewed = viewed.has(story.id);
           return (

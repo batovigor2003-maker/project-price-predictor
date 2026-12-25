@@ -80,7 +80,7 @@ export function PriceCheckResults({
   const RouteArrow = dates.returnDate ? ArrowRightLeft : ArrowRight;
 
   return (
-    <div className={`search-result-width grid gap-3 ${animateEntry ? 'forecast-entry' : ''}`}>
+    <div className={`search-result-width grid gap-2 ${animateEntry ? 'forecast-entry' : ''}`}>
       <div className="price-check-result-viewport grid gap-3">
         <header className="relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 py-3">
           <div className="min-w-0">
@@ -115,9 +115,10 @@ export function PriceCheckResults({
             <ForecastCard amount={amount} result={result} />
             <ForecastShareActions
               disclosure={
-                <p className="text-center text-xs text-[var(--check-dim)]">
-                  Реклама. Go Travel Un Limited. ИНН 9909520797
-                </p>
+                <div className="purchase-disclosure text-center text-xs text-[var(--check-dim)]">
+                  <div className="tp-advertiser-info" />
+                  <p>Реклама. Go Travel Un Limited. ИНН 9909520797</p>
+                </div>
               }
               showHint={showShareHint}
               sharePath={result.forecast ? sharePath : undefined}
@@ -130,6 +131,7 @@ export function PriceCheckResults({
                 className="w-full px-2 text-center leading-5 hover:bg-[var(--cta)] sm:px-4"
               >
                 <a
+                  data-tooltip-ignore="true"
                   onClick={() => trackGoal('aviasales_click')}
                   href={partnerLink ?? search}
                   target="_blank"

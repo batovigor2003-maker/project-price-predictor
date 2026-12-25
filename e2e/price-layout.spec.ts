@@ -6,6 +6,8 @@ test('places the heading above the form and four photo covers below it', async (
   for (const width of [320, 390, 1280]) {
     await page.setViewportSize({ width, height: 844 });
     const form = page.locator('form');
+    const headingStories = page.getByRole('heading', { name: 'Полезно знать 👀' });
+    await expect(headingStories).toBeVisible();
     const covers = page.getByRole('region', { name: 'Сторис' }).getByRole('button');
     await expect(covers).toHaveText(['', '', '', '']);
     expect(
@@ -27,7 +29,9 @@ test('places the heading above the form and four photo covers below it', async (
     const first = await covers.first().boundingBox();
     const last = await covers.last().boundingBox();
     expect(heading!.y + heading!.height).toBeLessThan(card!.y);
-    expect(first!.y).toBeGreaterThan(card!.y + card!.height);
+    const storyTitle = await headingStories.boundingBox();
+    expect(storyTitle!.y).toBeGreaterThan(card!.y + card!.height);
+    expect(first!.y).toBeGreaterThan(storyTitle!.y + storyTitle!.height);
     expect(first!.y).toEqual(last!.y);
     expect(last!.x + last!.width).toBeLessThanOrEqual(width);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
@@ -126,20 +130,39 @@ test('shows a single forecast card and keeps the second action below the first s
       await page.evaluate(
         () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
       );
-      const buy = await page.getByRole('link', { name: 'Купить билет на Авиасейлс' }).boundingBox();
+      const buyLink = page.getByRole('link', { name: 'Купить билет на Авиасейлс' });
+      await expect(buyLink).toHaveAttribute('data-tooltip-ignore', 'true');
+      const buy = await buyLink.boundingBox();
       const another = await page
         .getByRole('button', { name: 'Проверить другой билет' })
         .boundingBox();
+      const radius = (el: Element) => getComputedStyle(el).borderTopLeftRadius;
+      expect(await buyLink.evaluate(radius)).toBe(
+        await page.getByRole('button', { name: 'Проверить другой билет' }).evaluate(radius),
+      );
+      expect(await buyLink.evaluate(radius)).toBe('16px');
       expect(buy!.y + buy!.height).toBeLessThanOrEqual(844);
       expect(another!.y).toBeGreaterThanOrEqual(844);
       const disclosure = page.getByText('Реклама. Go Travel Un Limited. ИНН 9909520797');
       await expect(disclosure).toHaveCount(1);
+      await expect(page.locator('.tp-advertiser-info')).toHaveCount(1);
       const label = await disclosure.boundingBox();
       expect(label!.y).toBeGreaterThanOrEqual(buy!.y + buy!.height);
-      expect(another!.y - label!.y - label!.height).toBeLessThanOrEqual(16);
+      expect(another!.y - label!.y - label!.height).toBeLessThanOrEqual(12);
+      expect(label!.y - buy!.y - buy!.height).toBeLessThanOrEqual(8);
       await expect(card.getByText('для этого рейса', { exact: true })).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     }
+    const advertiser = page.locator('.tp-advertiser-info');
+    await advertiser.evaluate((el) => {
+      el.textContent = 'Реклама. Go Travel Un Limited, ИНН: 9909520797';
+    });
+    await expect(page.locator('.purchase-disclosure p')).toBeHidden();
+    await expect(advertiser).toBeVisible();
+    await advertiser.evaluate((el) => {
+      el.textContent = '';
+    });
+    await expect(page.locator('.purchase-disclosure p')).toBeVisible();
     await page.setViewportSize({ width: 390, height: 760 });
     await page.waitForFunction(() => window.innerHeight === 760);
     const layout = page.locator('.price-check-result-viewport');
