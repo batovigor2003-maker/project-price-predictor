@@ -1,6 +1,25 @@
 import { Pool } from 'pg';
 import { expect, test } from '@playwright/test';
 
+test('links to the legal documents below the stories', async ({ page }) => {
+  await page.goto('/');
+  const footer = page.getByRole('navigation', { name: 'Документы' });
+  await expect(page.getByRole('banner').getByText('О данных и cookie')).toHaveCount(0);
+  const stories = page.getByRole('region', { name: 'Сторис' });
+  const bounds = await stories.boundingBox();
+  expect((await footer.boundingBox())!.y).toBeGreaterThanOrEqual(bounds!.y + bounds!.height);
+  for (const [name, path] of [
+    ['Политика конфиденциальности', '/privacy'],
+    ['Пользовательское соглашение', '/terms'],
+    ['О данных и cookie', '/cookies'],
+  ]) {
+    await expect(footer.getByRole('link', { name })).toHaveAttribute('href', path);
+    await page.goto(path);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(name);
+    await page.goto('/');
+  }
+});
+
 test('places the heading above the form and four illustrated covers below it', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('#yandex_rtb_R-A-20742273-1')).toHaveCount(0);
@@ -45,7 +64,8 @@ test('places the heading above the form and four illustrated covers below it', a
   }
   await page.setViewportSize({ width: 390, height: 680 });
   await page.evaluate(() => document.fonts.ready);
-  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(680);
+  const storyBounds = await page.getByRole('region', { name: 'Сторис' }).boundingBox();
+  expect(storyBounds!.y + storyBounds!.height).toBeLessThanOrEqual(680);
   const price = page.getByLabel('Цена найденного билета');
   await price.fill('5000');
   const stories = page.getByRole('region', { name: 'Сторис' });

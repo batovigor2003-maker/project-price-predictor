@@ -26,6 +26,7 @@ import { PriceCheckResults } from './price-check-results';
 import { PriceField, PriceInput } from './price-input';
 import { SuggestionField } from './suggestion-field';
 import { HomeStories } from './home-stories';
+import { LegalFooter } from './legal-footer';
 import { Button } from './ui/button';
 import { useKeyboardScrollRestore } from './use-keyboard-scroll-restore';
 import { searchTicket } from '@/lib/search-result-url';
@@ -333,9 +334,6 @@ export function PriceCheck({
           >
             ЧЕКБИЛЕТ
           </a>
-          <a className="ml-auto text-xs underline" href="/privacy" target="_blank" rel="noopener">
-            О данных и cookie
-          </a>
         </div>
       </header>
       <main className="app-main mx-auto max-w-[960px] pb-6 sm:pb-8">
@@ -516,6 +514,7 @@ export function PriceCheck({
             </div>
           )}
         </section>
+        <LegalFooter />
         {calendar && (
           <FlightDateCalendar
             value={dates}
