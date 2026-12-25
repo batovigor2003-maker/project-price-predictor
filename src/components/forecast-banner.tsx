@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 
 const blockId = 'R-A-20742273-1';
 const renderTo = 'yandex_rtb_' + blockId;
@@ -15,7 +15,7 @@ declare global {
           render: (options: {
             blockId: string;
             renderTo: string;
-            onError: (event: { type: string }) => void;
+            onError: (event: { type: string; code: string }) => void;
           }) => void;
           destroy: (options: { blockId: string }) => void;
         };
@@ -27,18 +27,27 @@ declare global {
 export function ForecastBanner() {
   const slot = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const container = slot.current;
-    if (!container || location.hostname !== 'app.checkbilet.ru') return;
+    if (
+      !container ||
+      location.hostname !== 'app.checkbilet.ru' ||
+      document.documentElement.dataset.forecastAds !== 'on'
+    )
+      return;
     const callbacks = (window.yaContextCb ??= []);
     let active = true;
     let rendered = false;
-    const hide = () => container.classList.remove('forecast-ad-active');
+    const hide = (code: string) => {
+      if (!active) return;
+      container.classList.add('forecast-ad-failed');
+      console.warn('Yandex RTB', blockId, code);
+    };
     const script =
       document.querySelector<HTMLScriptElement>(`script[src="${loader}"]`) ??
       document.createElement('script');
     const failed = () => {
-      hide();
+      hide('LOADER_FAILED');
       script.remove();
     };
     script.addEventListener('error', failed);
@@ -46,12 +55,13 @@ export function ForecastBanner() {
     callbacks.push(() => {
       if (!active) return;
       const manager = window.Ya?.Context.AdvManager;
-      if (!manager) return hide();
+      if (!manager) return hide('MANAGER_UNAVAILABLE');
       manager.render({
         blockId,
         renderTo,
-        onError: ({ type }) => {
-          if (type === 'error') hide();
+        onError: ({ type, code }) => {
+          if (type === 'error') hide(code);
+          else console.warn('Yandex RTB', blockId, code);
         },
       });
       rendered = true;

@@ -155,6 +155,8 @@ test('shows a single forecast card and keeps the second action below the first s
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     }
     const banner = page.locator('#yandex_rtb_R-A-20742273-1');
+    await expect(page.locator('html')).toHaveAttribute('data-forecast-ads', 'off');
+    await expect(banner).toBeHidden();
     await expect(banner).toHaveCount(1);
     await expect(page.locator('script[src*="yandex.ru/ads/"]')).toHaveCount(0);
     await banner.evaluate((slot) => slot.classList.add('forecast-ad-active'));
@@ -165,14 +167,28 @@ test('shows a single forecast card and keeps the second action below the first s
       [1280, 800],
     ]) {
       await page.setViewportSize({ width, height });
+      await page.waitForFunction(
+        ([width, height]) => matchMedia(`(width: ${width}px) and (height: ${height}px)`).matches,
+        [width, height],
+      );
       await expect(banner).toBeInViewport({ ratio: 1 });
       const bounds = (await banner.boundingBox())!;
       const label = (await page.locator('.purchase-disclosure').boundingBox())!;
       expect(bounds.y).toBeGreaterThan(label.y + label.height);
       expect(bounds.y + bounds.height).toBeLessThanOrEqual(height);
     }
-    await banner.evaluate((slot) => slot.classList.remove('forecast-ad-active'));
+    await page.evaluate(() => document.fonts.ready);
+    await expect(page.getByRole('button', { name: 'Поделиться прогнозом' })).toBeVisible();
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+    );
+    const beforeFailure = await purchaseLink.boundingBox();
+    await banner.evaluate((slot) => slot.classList.add('forecast-ad-failed'));
     await expect(banner).toBeHidden();
+    expect(await purchaseLink.boundingBox()).toEqual(beforeFailure);
+    await banner.evaluate((slot) =>
+      slot.classList.remove('forecast-ad-active', 'forecast-ad-failed'),
+    );
     const advertiser = page.locator('.tp-advertiser-info');
     await advertiser.evaluate((el) => {
       el.textContent = 'Реклама. Go Travel Un Limited, ИНН: 9909520797';
