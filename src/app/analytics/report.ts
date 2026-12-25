@@ -1,6 +1,7 @@
 import { periods, rangeFor } from './periods';
 import type { loadDashboard } from '@/lib/dashboard';
 import type { metrikaReport } from '@/lib/metrika-report';
+import type { rsyaReport } from '@/lib/rsya-report';
 
 const format = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
 const number = (value: number | null | undefined, unit = '') =>
@@ -16,6 +17,7 @@ export function dashboardHtml(
   from: string,
   to: string,
   today: string,
+  rsya: Awaited<ReturnType<typeof rsyaReport>>,
 ) {
   const { demand, technical, providers, routes } = data;
   const calls = providers.reduce((sum, row) => sum + row.calls, 0);
@@ -61,6 +63,11 @@ ${metrika ? '' : '<p role="status">Данные Метрики временно 
 <p>В спросе исключены обновления ссылок и тестовая кампания qa / analytics.</p></section>
 <section aria-labelledby="business"><h2>Бизнес</h2><dl>${metric('Клики на Авиасейлз', metrika?.clicks)}${metric('Запросы к API', calls)}${metric('Выручка', null)}${metric('Расходы', null)}</dl>
 <p>Для расчёта денег нужны тарифы API и данные о продажах. Запросы включают тестовый трафик.</p>
+<h3>РСЯ · Чекбилет</h3>
+<p>Баннер в прогнозе. Доход без НДС.</p>
+${process.env.ENABLE_FORECAST_ADS === '1' ? '' : '<p>Показ баннера отключён.</p>'}
+${rsya ? '' : '<p role="status">Статистика РСЯ недоступна.</p>'}
+<dl>${metric('Запросы рекламы', rsya?.requests)}${metric('Показы', rsya?.shows)}${metric('Видимые показы', rsya?.visible)}${metric('Клики', rsya?.clicks)}${metric('CTR', rsya?.ctr, ' %')}${metric('Доход РСЯ', rsya?.income, ' ₽')}${metric('Доход за 1000 видимых показов', rsya?.cpmv, ' ₽')}</dl>
 ${providerRows ? '<table><thead><tr><th>API</th><th>Запросы</th><th>Ошибки</th><th>Из них 429</th></tr></thead><tbody>' + providerRows + '</tbody></table>' : '<p>За этот период запросов к API нет.</p>'}</section>
 <section aria-labelledby="service"><h2>Сервис</h2><dl>${metric('Доступность', availability, ' %')}${metric('Проверки /health', technical.samples)}${metric('Сбоев /health', technical.failures)}${metric('Запросы к сервису', technical.requests)}${metric('Время ответа P95', technical.p95, ' мс')}${metric('Ошибки 5xx', technical.errors)}${metric('Блокировки 429', technical.blocked)}${metric('Достигли лимита AirHint, клиент-дни', technical.limited)}${metric('Пик CPU', technical.cpu, ' %')}${metric('Пик памяти', technical.ram, ' %')}${metric('Свободно на диске', technical.disk, ' ГиБ')}</dl>
 <p>Доступность по выполненным проверкам. P95 — время, за которое завершились 95 % запросов на проверку цены и обновление прогноза. Время московское.</p></section>
