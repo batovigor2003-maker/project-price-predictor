@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 
 test('places the heading above the form and four photo covers below it', async ({ page }) => {
   await page.goto('/');
+  await expect(page.locator('#yandex_rtb_R-A-20742273-1')).toHaveCount(0);
   for (const width of [320, 390, 1280]) {
     await page.setViewportSize({ width, height: 844 });
     const form = page.locator('form');
@@ -153,6 +154,25 @@ test('shows a single forecast card and keeps the second action below the first s
       await expect(card.getByText('для этого рейса', { exact: true })).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     }
+    const banner = page.locator('#yandex_rtb_R-A-20742273-1');
+    await expect(banner).toHaveCount(1);
+    await expect(page.locator('script[src*="yandex.ru/ads/"]')).toHaveCount(0);
+    await banner.evaluate((slot) => slot.classList.add('forecast-ad-active'));
+    for (const [width, height] of [
+      [360, 640],
+      [360, 740],
+      [390, 844],
+      [1280, 800],
+    ]) {
+      await page.setViewportSize({ width, height });
+      await expect(banner).toBeInViewport({ ratio: 1 });
+      const bounds = (await banner.boundingBox())!;
+      const label = (await page.locator('.purchase-disclosure').boundingBox())!;
+      expect(bounds.y).toBeGreaterThan(label.y + label.height);
+      expect(bounds.y + bounds.height).toBeLessThanOrEqual(height);
+    }
+    await banner.evaluate((slot) => slot.classList.remove('forecast-ad-active'));
+    await expect(banner).toBeHidden();
     const advertiser = page.locator('.tp-advertiser-info');
     await advertiser.evaluate((el) => {
       el.textContent = 'Реклама. Go Travel Un Limited, ИНН: 9909520797';
@@ -271,8 +291,46 @@ test('shows a single forecast card and keeps the second action below the first s
         await expect(card.locator('i')).toHaveCount(0);
       }
     }
+    const header = page.locator('.price-check-result-viewport > header');
+    for (const target of [header.locator('h1'), header.locator('p').last(), header]) {
+      await target.scrollIntoViewIfNeeded();
+      const box = (await target.boundingBox())!;
+      const offset = target === header ? 5 : 10;
+      await page.mouse.click(box.x + offset, box.y + offset);
+      await expect(page.getByLabel('Цена найденного билета')).toHaveValue(/86\s?000/, {
+        timeout: 5000,
+      });
+      await page.goto('/forecast/' + id);
+    }
     await page.getByRole('button', { name: 'Проверить другой билет' }).click();
     await expect(page.getByLabel('Цена найденного билета')).toHaveValue('');
+    await expect(banner).toHaveCount(0);
+    await db.query('UPDATE shared_forecasts SET latest_result=$1 WHERE id=$2', [result, id]);
+    await page.goto('/');
+    await page.evaluate(
+      ({ id, result }) => {
+        sessionStorage.setItem(
+          'checkbilet:price-check-result:v1',
+          JSON.stringify({
+            origin: { code: 'SVO', label: 'Москва' },
+            destination: { code: 'LED', label: 'Санкт-Петербург' },
+            airline: { code: 'SU', label: 'Аэрофлот' },
+            dates: { departureDate: '2099-12-24', returnDate: null },
+            price: '86 000',
+            result: { ...result, sharePath: '/forecast/' + id },
+          }),
+        );
+      },
+      { id, result },
+    );
+    await page.reload();
+    const searchPath = '/search/SVO-LED-2099-12-24-SU-86000/' + id;
+    await expect(page).toHaveURL(searchPath);
+    await page.getByRole('button', { name: 'Изменить параметры поиска' }).click();
+    await expect(page).toHaveURL('/');
+    await page.goto(searchPath);
+    await expect(page.locator('.price-forecast-card')).toContainText('Лучше купить сейчас');
+    await expect(page.locator('meta[name=robots]')).toHaveAttribute('content', /noindex/);
   } finally {
     await db.end();
   }

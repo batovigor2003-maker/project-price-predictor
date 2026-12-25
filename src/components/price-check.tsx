@@ -30,6 +30,7 @@ import { SuggestionField } from './suggestion-field';
 import { HomeStories } from './home-stories';
 import { Button } from './ui/button';
 import { useKeyboardScrollRestore } from './use-keyboard-scroll-restore';
+import { searchTicket } from '@/lib/search-result-url';
 
 const fieldClass =
   'date-control relative grid min-h-14 min-w-0 content-center py-2 pl-4 pr-9 text-left';
@@ -172,7 +173,21 @@ export function PriceCheck({
     }
   }, [result, pending]);
 
+  useEffect(() => {
+    const id = result?.sharePath?.match(/^\/forecast\/([a-f0-9-]{36})$/i)?.[1];
+    if (!id || !origin || !destination || !airline || amount === null) return;
+    const ticket = searchTicket({
+      originCode: origin.code,
+      destinationCode: destination.code,
+      ...dates,
+      airline,
+      amount,
+    });
+    window.history.replaceState(null, '', `/search/${ticket}/${id}`);
+  }, [result, origin, destination, dates, airline, amount]);
+
   function openForm(clearPrice: boolean) {
+    if (window.location.pathname.startsWith('/search/')) window.history.replaceState(null, '', '/');
     trackStep('return_to_form', clearPrice ? 'another' : 'edit');
     savePriceCheck(null);
     returnToForm.current = true;
@@ -339,6 +354,9 @@ export function PriceCheck({
             className="text-base font-semibold"
           >
             ЧЕКБИЛЕТ
+          </a>
+          <a className="ml-auto text-xs underline" href="/privacy" target="_blank" rel="noopener">
+            О данных и cookie
           </a>
         </div>
       </header>

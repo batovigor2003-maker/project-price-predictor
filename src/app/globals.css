@@ -314,7 +314,7 @@ input:focus-visible {
     transform var(--motion-fast),
     opacity var(--motion-fast);
 }
-.action-control:active:not(:disabled) {
+.action-control:active:not(:disabled, .price-check-result-viewport > header > button) {
   transform: scale(0.98);
 }
 .action-control:disabled {
@@ -1479,6 +1479,67 @@ html:has(.story-dialog[open]) {
 .price-check-result-viewport > header {
   align-self: start;
 }
+.forecast-ad {
+  display: none;
+}
+.forecast-ad-active {
+  display: block;
+  min-width: 0;
+  height: 6.25rem;
+  margin-top: var(--check-gap);
+}
+.price-check-result-viewport:has(.forecast-ad-active) {
+  grid-template-rows: auto 1fr auto auto;
+  padding-block: var(--check-small) var(--check-gap);
+}
+@media (max-height: 820px) {
+  .forecast-ad-active {
+    height: 5.25rem;
+  }
+  .price-check-result-viewport:has(.forecast-ad-active) > header,
+  .price-check-result-viewport:has(.forecast-ad-active) .price-forecast-card > div:first-child {
+    padding-block: 0;
+  }
+  .price-check-result-viewport:has(.forecast-ad-active) .price-forecast-card {
+    padding-block: var(--check-gap);
+  }
+  .price-check-result-viewport:has(.forecast-ad-active) .forecast-metrics {
+    padding-top: var(--check-gap);
+    margin-top: var(--check-gap);
+  }
+  .price-check-result-viewport:has(.forecast-ad-active)
+    .price-forecast-card
+    > div:first-child
+    > span {
+    margin-bottom: var(--check-small);
+  }
+}
+@media (max-height: 735px) {
+  .price-check-result-viewport:has(.forecast-ad-active) {
+    --check-space-badge: var(--check-gap);
+    gap: var(--check-small);
+  }
+  .forecast-ad-active {
+    height: 4.75rem;
+  }
+  .price-check-result-viewport:has(.forecast-ad-active) .forecast-metric {
+    gap: var(--check-small);
+  }
+}
+@media (max-height: 660px) {
+  .price-check-results-shell:has(.forecast-ad-active) {
+    --header-content-height: var(--check-action);
+  }
+  .price-check-result-viewport:has(.forecast-ad-active) > header p {
+    margin-block: 0;
+  }
+  .price-check-result-viewport:has(.forecast-ad-active) > div {
+    gap: var(--check-small);
+  }
+  .forecast-ad-active {
+    margin-top: var(--check-small);
+  }
+}
 .price-check-results-shell #search {
   padding-top: 0;
 }
@@ -1502,7 +1563,7 @@ html:has(.story-dialog[open]) {
   .forecast-entry .price-check-result-viewport > header,
   .forecast-entry .price-forecast-card,
   .forecast-entry .forecast-metrics,
-  .forecast-entry .price-check-result-viewport > :last-child,
+  .forecast-entry .price-check-result-viewport > :nth-child(3),
   .forecast-entry > button {
     animation: forecast-reveal var(--motion-standard) var(--ease-out) backwards;
   }
@@ -1512,12 +1573,12 @@ html:has(.story-dialog[open]) {
   .forecast-entry .forecast-metrics {
     animation-delay: 120ms;
   }
-  .forecast-entry .price-check-result-viewport > :last-child,
+  .forecast-entry .price-check-result-viewport > :nth-child(3),
   .forecast-entry > button {
     animation-delay: 180ms;
   }
   .forecast-entry .price-check-result-viewport > header:has(button:focus-visible, button:active),
-  .forecast-entry .price-check-result-viewport > :last-child:has(:focus-visible, :active),
+  .forecast-entry .price-check-result-viewport > :nth-child(3):has(:focus-visible, :active),
   .forecast-entry > button:is(:focus-visible, :active) {
     animation: none;
   }
