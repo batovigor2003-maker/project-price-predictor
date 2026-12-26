@@ -419,6 +419,11 @@ test('shows a single forecast card and keeps the second action below the first s
       });
       await page.goto('/forecast/' + id);
     }
+    await page.getByRole('button', { name: 'Настройки cookie', exact: true }).click();
+    await expect(page.getByRole('dialog', { name: 'Настройки cookie' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toBeHidden();
+    await expect(page.getByRole('link', { name: 'Купить билет на Авиасейлс' })).toBeVisible();
     await page.getByRole('button', { name: 'Проверить другой билет' }).click();
     await expect(page.getByLabel('Цена найденного билета')).toHaveValue('');
     await expect(banner).toHaveCount(0);
@@ -448,6 +453,12 @@ test('shows a single forecast card and keeps the second action below the first s
     await page.touchscreen.tap(route.x + 10, route.y + 10);
     await expect(page).toHaveURL('/');
     await page.goto(searchPath);
+    await page.getByRole('button', { name: 'Настройки cookie', exact: true }).click();
+    await expect(page.getByRole('dialog', { name: 'Настройки cookie' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toBeHidden();
+    await expect(page.getByRole('link', { name: 'Купить билет на Авиасейлс' })).toBeVisible();
+
     await expect(page.locator('.price-forecast-card')).toContainText('Лучше купить сейчас');
     await expect(page.locator('meta[name=robots]')).toHaveAttribute('content', /noindex/);
   } finally {

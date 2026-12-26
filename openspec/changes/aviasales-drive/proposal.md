@@ -4,13 +4,13 @@
 
 ## What Changes
 
-Подключить код Drive проекта app.checkbilet.ru и проверить работу кнопки покупки.
+Генерировать ссылки через API Travelpayouts. После первоначального подключения Drive выключен по умолчанию.
 
 ## Capabilities
 
 ### New Capabilities
 
-- `aviasales-drive`: автоматическая замена ссылок через Travelpayouts.
+- `aviasales-drive`: партнёрские ссылки через API Travelpayouts.
 
 ### Modified Capabilities
 

@@ -5,13 +5,28 @@ import { Button } from './ui/button';
 
 const dismissDistance = 72;
 
-export function FlightSheet({ title, titleId, closeLabel, trigger, className, children, confirmDisabled, onConfirm, onClose, focusAfterConfirm }: {
+export function FlightSheet({
+  title,
+  titleId,
+  closeLabel,
+  trigger,
+  className,
+  children,
+  footer,
+  busy,
+  confirmDisabled,
+  onConfirm,
+  onClose,
+  focusAfterConfirm,
+}: {
   title: string;
   titleId: string;
   closeLabel: string;
   trigger: HTMLButtonElement;
   className: string;
   children: ReactNode;
+  footer?: ReactNode;
+  busy?: boolean;
   confirmDisabled?: boolean;
   onConfirm?: () => void;
   onClose: () => void;
@@ -58,7 +73,7 @@ export function FlightSheet({ title, titleId, closeLabel, trigger, className, ch
 
   function close(confirm = false, focusTrigger = true) {
     const dialog = dialogRef.current;
-    if (!dialog || closeAction.current) return;
+    if (!dialog || closeAction.current || busy) return;
     if (confirm && focusAfterConfirm) {
       // Release the modal and move focus in the same gesture so mobile Safari can open the keyboard.
       restoreTriggerFocus.current = false;
@@ -84,7 +99,14 @@ export function FlightSheet({ title, titleId, closeLabel, trigger, className, ch
   }
 
   function startDrag(event: PointerEvent<HTMLDivElement>) {
-    if (event.pointerType === 'mouse' || !event.isPrimary || closeAction.current || drag.current) return;
+    if (
+      busy ||
+      event.pointerType === 'mouse' ||
+      !event.isPrimary ||
+      closeAction.current ||
+      drag.current
+    )
+      return;
     drag.current = { pointerId: event.pointerId, startY: event.clientY };
     dialogRef.current?.classList.add('is-dragging');
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -102,7 +124,8 @@ export function FlightSheet({ title, titleId, closeLabel, trigger, className, ch
     const dialog = dialogRef.current;
     if (!gesture || gesture.pointerId !== event.pointerId || !dialog) return;
     drag.current = null;
-    if (event.type === 'pointerup' && event.clientY - gesture.startY >= dismissDistance) close(false, false);
+    if (event.type === 'pointerup' && event.clientY - gesture.startY >= dismissDistance)
+      close(false, false);
     dialog.classList.remove('is-dragging');
     dialog.style.removeProperty('--sheet-drag');
   }
@@ -112,11 +135,19 @@ export function FlightSheet({ title, titleId, closeLabel, trigger, className, ch
       ref={dialogRef}
       className={`flight-sheet ${className}`}
       aria-labelledby={titleId}
-      onCancel={(event) => { event.preventDefault(); close(); }}
-      onClick={(event) => { if (event.target === event.currentTarget) close(false, event.detail === 0); }}
-      onKeyDownCapture={(event) => { if (closeAction.current) event.preventDefault(); }}
+      onCancel={(event) => {
+        event.preventDefault();
+        close();
+      }}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) close(false, event.detail === 0);
+      }}
+      onKeyDownCapture={(event) => {
+        if (closeAction.current) event.preventDefault();
+      }}
       onAnimationEnd={(event) => {
-        if (event.target === event.currentTarget && event.animationName === 'flight-sheet-exit') finishClose();
+        if (event.target === event.currentTarget && event.animationName === 'flight-sheet-exit')
+          finishClose();
       }}
     >
       <div className="flight-sheet-content">
@@ -130,18 +161,40 @@ export function FlightSheet({ title, titleId, closeLabel, trigger, className, ch
             onPointerCancel={endDrag}
             onLostPointerCapture={endDrag}
           >
-            <span className="flight-sheet-handle"/>
+            <span className="flight-sheet-handle" />
           </div>
           <div className="flex items-center justify-between gap-2">
-            <h2 ref={titleRef} id={titleId} tabIndex={-1} className="flight-sheet-title text-lg font-semibold">{title}</h2>
-            <button type="button" aria-label={closeLabel} onClick={(event) => close(false, event.detail === 0)} className="action-control grid size-11 shrink-0 place-items-center rounded-full bg-[var(--field)] text-[var(--muted)] hover:bg-[var(--line)] hover:text-[var(--ink)]">
-              <X size={18} aria-hidden="true"/>
+            <h2
+              ref={titleRef}
+              id={titleId}
+              tabIndex={-1}
+              className="flight-sheet-title text-lg font-semibold"
+            >
+              {title}
+            </h2>
+            <button
+              type="button"
+              aria-label={closeLabel}
+              onClick={(event) => close(false, event.detail === 0)}
+              className="action-control grid size-11 shrink-0 place-items-center rounded-full bg-[var(--field)] text-[var(--muted)] hover:bg-[var(--line)] hover:text-[var(--ink)]"
+            >
+              <X size={18} aria-hidden="true" />
             </button>
           </div>
         </header>
         {children}
         <footer className="flight-sheet-footer">
-          <Button type="button" disabled={confirmDisabled} aria-busy={confirming || undefined} onClick={(event) => close(true, event.detail === 0)} className="w-full">Готово</Button>
+          {footer ?? (
+            <Button
+              type="button"
+              disabled={confirmDisabled}
+              aria-busy={confirming || undefined}
+              onClick={(event) => close(true, event.detail === 0)}
+              className="w-full"
+            >
+              Готово
+            </Button>
+          )}
         </footer>
       </div>
     </dialog>

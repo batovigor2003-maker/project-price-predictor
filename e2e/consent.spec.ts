@@ -36,6 +36,14 @@ test('keeps the form usable and remembers refusal across visits', async ({ page 
   await page.goto('/');
   const banner = page.getByRole('region', { name: 'Настройки cookie' });
   await expect(banner).toBeVisible();
+  await expect(banner).toContainText(
+    'Нажимая «Принять все», вы даёте согласие на обработку персональных данных и cookie для аналитики и персонализированной рекламы',
+  );
+  const submit = page.getByRole('button', { name: 'Проверить цену' });
+  const button = (await submit.boundingBox())!;
+  expect((await banner.boundingBox())!.y).toBeGreaterThanOrEqual(button.y + button.height);
+  await expect(submit).toBeInViewport({ ratio: 1 });
+  await page.setViewportSize({ width: 320, height: 680 });
   const initial = await banner.boundingBox();
   await page.evaluate(() => window.scrollTo({ top: 160, behavior: 'instant' }));
   await expect(banner).toBeInViewport({ ratio: 1 });
@@ -44,6 +52,7 @@ test('keeps the form usable and remembers refusal across visits', async ({ page 
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
   await expect(banner).toBeInViewport({ ratio: 1 });
   expect((await banner.boundingBox())!.y).toBeCloseTo(initial!.y);
+  await page.setViewportSize({ width: 320, height: 568 });
   await page.getByLabel('Цена найденного билета').fill('9500');
   await page.getByLabel('Цена найденного билета').blur();
   await expect(banner.getByRole('link', { name: 'Подробнее' })).toHaveAttribute('href', '/consent');
@@ -69,7 +78,11 @@ test('accepts and revokes consent from the cookie page', async ({ page }) => {
   await page.reload();
   await expect(page.getByRole('region', { name: 'Настройки cookie' })).toBeHidden();
   await page.getByRole('link', { name: 'О данных и cookie' }).click();
-  await page.getByRole('button', { name: 'Отозвать согласие' }).click();
+  await page.getByRole('button', { name: 'Настройки cookie', exact: true }).click();
+  const sheet = page.getByRole('dialog');
+  await expect(sheet.getByRole('switch', { name: 'Рекламные' })).toBeChecked();
+  await sheet.getByRole('button', { name: 'Отозвать согласие' }).click();
+  await sheet.getByRole('button', { name: 'Подтвердить отзыв' }).click();
   await expect(page.getByText('Аналитика и реклама отключены', { exact: true })).toBeVisible();
   await page.goto('/');
   await expect(page.getByRole('region', { name: 'Настройки cookie' })).toBeHidden();
@@ -111,6 +124,15 @@ test('only an active consent permits detailed check history', async ({ page }) =
       );
       return result.rows;
     };
+    const daily = async () =>
+      Number(
+        (
+          await db.query(
+            "SELECT sum(count) AS total FROM daily_checks WHERE origin_code='SVO' AND destination_code='LED' AND outcome='daily_limit'",
+          )
+        ).rows[0].total,
+      );
+    const initial = await daily();
     await check();
     expect(await details()).toEqual([]);
     await page.getByRole('button', { name: 'Принять все' }).click();
@@ -121,8 +143,20 @@ test('only an active consent permits detailed check history', async ({ page }) =
       (item) => item.name === 'checkbilet-consent',
     )!;
     await page.goto('/cookies');
-    await page.getByRole('button', { name: 'Отозвать согласие' }).click();
+    await page.getByRole('button', { name: 'Настройки cookie', exact: true }).click();
+    await page.getByRole('switch', { name: 'Аналитические' }).click();
+    await page.getByRole('button', { name: 'Сохранить настройки' }).click();
+    await expect(page.getByText('Разрешена только реклама', { exact: true })).toBeVisible();
+    await check();
+    expect(await details()).toEqual([{ amount_rub: 9500 }]);
+    await page.getByRole('button', { name: 'Настройки cookie', exact: true }).click();
+    const sheet = page.getByRole('dialog');
+    await expect(sheet.getByRole('switch', { name: 'Рекламные' })).toBeChecked();
+    await sheet.getByRole('button', { name: 'Отозвать согласие' }).click();
+    await sheet.getByRole('button', { name: 'Подтвердить отзыв' }).click();
     await expect(page.getByText('Аналитика и реклама отключены', { exact: true })).toBeVisible();
+    await check();
+    expect(await daily()).toBeGreaterThanOrEqual(initial + 3);
     await page.context().addCookies([grant]);
     await check();
     expect(await details()).toEqual([{ amount_rub: 9500 }]);
@@ -131,4 +165,143 @@ test('only an active consent permits detailed check history', async ({ page }) =
   } finally {
     await db.end();
   }
+});
+
+test('legacy deadline, separate permissions and stale updates', async ({ page }) => {
+  if (!process.env.DATABASE_URL?.endsWith('/checkbilet_test'))
+    throw new Error('Test database required');
+  const db = new Pool({ connectionString: process.env.DATABASE_URL });
+  const id = randomUUID();
+  const expires = new Date(Date.now() + 86400000);
+  const headers = { 'sec-fetch-site': 'same-origin', 'content-type': 'application/json' };
+  const read = async () => (await page.request.get('/api/consent')).json();
+  const save = (data: object) =>
+    page.request.post('/api/consent', {
+      headers,
+      data: { version: '2026-12-26-settings', ...data },
+    });
+  try {
+    await db.query(
+      "INSERT INTO analytics_consents (id,version,expires_at) VALUES ($1,'2026-12-26',$2)",
+      [id, expires],
+    );
+    await page
+      .context()
+      .addCookies([{ url: 'http://127.0.0.1:3101', name: 'checkbilet-consent', value: id }]);
+    const old = await read();
+    expect(old).toMatchObject({
+      choice: 'accepted',
+      analyticsUntil: expires.toISOString(),
+      adsUntil: expires.toISOString(),
+    });
+    const unchanged = await save({ analytics: true, revision: old.revision });
+    expect(await unchanged.json()).toEqual(old);
+    const changed = await save({ analytics: false, revision: old.revision });
+    expect(await changed.json()).toMatchObject({
+      choice: 'declined',
+      analyticsUntil: null,
+      adsUntil: expires.toISOString(),
+    });
+    expect((await save({ analytics: true, revision: old.revision })).status()).toBe(409);
+    const partial = await read();
+    const updated = await save({ analytics: true, revision: partial.revision });
+    expect(await updated.json()).toMatchObject({
+      choice: 'declined',
+      adsUntil: expires.toISOString(),
+    });
+    const current = await read();
+    expect(current.analyticsUntil).toBeTruthy();
+    expect((await save({ choice: 'declined' })).ok()).toBe(true);
+    expect((await save({ analytics: true, revision: current.revision })).status()).toBe(409);
+    expect(await read()).toMatchObject({
+      choice: 'declined',
+      analyticsUntil: null,
+      adsUntil: null,
+    });
+    expect((await save({ choice: 'accepted', version: '2026-12-26' })).ok()).toBe(true);
+    expect((await read()).choice).toBe('accepted');
+    const before = await read();
+    const results = await Promise.all([
+      save({ analytics: false, revision: before.revision }),
+      save({ analytics: false, revision: before.revision }),
+    ]);
+    expect(results.map((r) => r.status()).sort()).toEqual([200, 409]);
+  } finally {
+    await db.end();
+  }
+});
+
+for (const width of [320, 390, 1280]) {
+  test('cookie settings keep the ticket and focus at ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 568 });
+    await page.goto('/');
+    const price = page.getByLabel('Цена найденного билета');
+    await price.fill('9500');
+    await price.blur();
+    const settings = page.getByRole('button', { name: 'Настройки cookie', exact: true });
+    await settings.focus();
+    await page.keyboard.press('Enter');
+    const sheet = page.getByRole('dialog', { name: 'Настройки cookie' });
+    await expect(sheet.getByRole('link', { name: 'Подробнее' })).toHaveAttribute(
+      'href',
+      '/consent',
+    );
+    const analytics = sheet.getByRole('switch', { name: 'Аналитические' });
+    const ads = sheet.getByRole('switch', { name: 'Рекламные' });
+    await expect(analytics).not.toBeChecked();
+    await expect(ads).not.toBeChecked();
+    await expect(ads).toBeDisabled();
+    await expect(sheet.getByText('РСЯ пока выключена')).toBeVisible();
+    expect(await sheet.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBeTruthy();
+    await analytics.click();
+    await page.keyboard.press('Escape');
+    await expect(settings).toBeFocused();
+    await settings.click();
+    await expect(analytics).not.toBeChecked();
+    await analytics.click();
+    await sheet.getByRole('button', { name: 'Сохранить настройки' }).click();
+    await expect(sheet).toBeHidden();
+    await expect(price).toHaveValue(/9\s?500/);
+    await page.reload();
+    await settings.click();
+    await expect(analytics).toBeChecked();
+    await expect(ads).not.toBeChecked();
+    await sheet.getByRole('button', { name: 'Отозвать согласие' }).click();
+    await sheet.getByRole('button', { name: 'Отмена' }).click();
+    await expect(analytics).toBeChecked();
+  });
+}
+
+test('syncs partial settings and withdrawal across tabs', async ({ page, context }) => {
+  const other = await context.newPage();
+  await other.goto('/cookies');
+  await page.goto('/?utm_source=example');
+  await page.getByRole('button', { name: 'Принять все' }).click();
+  await expect(other.getByText('Аналитика и реклама разрешены', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Настройки cookie', exact: true }).click();
+  await page.getByRole('switch', { name: 'Аналитические' }).click();
+  await page.getByRole('button', { name: 'Сохранить настройки' }).click();
+  await expect(other.getByText('Разрешена только реклама', { exact: true })).toBeVisible();
+  await other.getByRole('button', { name: 'Настройки cookie', exact: true }).click();
+  await other.getByRole('button', { name: 'Отозвать согласие' }).click();
+  await other.getByRole('button', { name: 'Подтвердить отзыв' }).click();
+  await expect(other.getByText('Аналитика и реклама отключены', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Настройки cookie', exact: true }).click();
+  await expect(page.getByRole('switch', { name: 'Рекламные' })).not.toBeChecked();
+});
+
+test('keeps unsaved settings on a network failure and retries', async ({ page, context }) => {
+  await page.goto('/cookies');
+  await page.getByRole('button', { name: 'Настройки cookie', exact: true }).click();
+  const sheet = page.getByRole('dialog');
+  await sheet.getByRole('switch', { name: 'Аналитические' }).click();
+  const save = sheet.getByRole('button', { name: 'Сохранить настройки' });
+  await context.setOffline(true);
+  await save.click();
+  await expect(sheet.getByRole('alert')).toBeVisible();
+  await expect(sheet.getByRole('switch', { name: 'Аналитические' })).toBeChecked();
+  await context.setOffline(false);
+  await save.click();
+  await expect(sheet).toBeHidden();
+  await expect(page.getByText('Разрешена только аналитика', { exact: true })).toBeVisible();
 });

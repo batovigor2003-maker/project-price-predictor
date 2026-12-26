@@ -71,6 +71,13 @@
       "when": 1798270521129,
       "tag": "0009_daily-checks",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798305611182,
+      "tag": "0010_cookie-settings",
+      "breakpoints": true
     }
   ]
 }

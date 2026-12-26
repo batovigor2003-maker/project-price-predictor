@@ -68,6 +68,8 @@ export const analyticsConsents = pgTable('analytics_consents', {
   version: text('version').notNull(),
   acceptedAt: timestamp('accepted_at', { withTimezone: true }).defaultNow().notNull(),
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  analyticsUntil: timestamp('analytics_until', { withTimezone: true }),
+  adsUntil: timestamp('ads_until', { withTimezone: true }),
   revokedAt: timestamp('revoked_at', { withTimezone: true }),
 });
 
