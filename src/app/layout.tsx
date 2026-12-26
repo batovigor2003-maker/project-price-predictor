@@ -20,8 +20,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         )}
       </head>
       <body>
-        <Analytics />
-        {children}
+        <Analytics>{children}</Analytics>
       </body>
     </html>
   );

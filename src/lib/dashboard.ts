@@ -5,14 +5,23 @@ const bounds = `WITH bounds AS (
  ($2::date + 1)::timestamp AT TIME ZONE 'Europe/Moscow' AS end_at
 )`;
 const demand = `${bounds}, demand AS (
- SELECT * FROM price_checks, bounds
+ SELECT origin_code, destination_code, source, outcome, 1 AS weight FROM price_checks, bounds
  WHERE created_at >= start_at AND created_at < end_at
  AND source IN ('check','cache')
  AND NOT (utm @> '{"utm_source":"qa","utm_campaign":"analytics"}')
+ UNION ALL
+ SELECT origin_code, destination_code, source, outcome, count AS weight FROM daily_checks
+ WHERE day BETWEEN $1::date AND $2::date AND source IN ('check','cache')
 )`;
 
 export async function loadDashboard(client: PoolClient, from: string, to: string) {
   const period = [from, to];
+  const events = await client.query<{ opens: number; purchases: number }>(
+    `SELECT coalesce(sum(count) FILTER (WHERE event='open'), 0)::int AS opens,
+    coalesce(sum(count) FILTER (WHERE event='purchase'), 0)::int AS purchases
+    FROM daily_events WHERE day BETWEEN $1::date AND $2::date`,
+    period,
+  );
   const totals = await client.query<{
     checks: number;
     cached: number;
@@ -22,18 +31,18 @@ export async function loadDashboard(client: PoolClient, from: string, to: string
     noAdvice: number;
   }>(
     `${demand}
-SELECT count(*)::int AS checks,
- count(*) FILTER (WHERE source='cache')::int AS cached,
- count(*) FILTER (WHERE outcome='advice')::int AS advice,
- count(*) FILTER (WHERE outcome='unavailable')::int AS unavailable,
- count(*) FILTER (WHERE outcome='daily_limit')::int AS limited,
- count(*) FILTER (WHERE outcome='no_advice')::int AS "noAdvice"
+SELECT coalesce(sum(weight),0)::int AS checks,
+ coalesce(sum(weight) FILTER (WHERE source='cache'),0)::int AS cached,
+ coalesce(sum(weight) FILTER (WHERE outcome='advice'),0)::int AS advice,
+ coalesce(sum(weight) FILTER (WHERE outcome='unavailable'),0)::int AS unavailable,
+ coalesce(sum(weight) FILTER (WHERE outcome='daily_limit'),0)::int AS limited,
+ coalesce(sum(weight) FILTER (WHERE outcome='no_advice'),0)::int AS "noAdvice"
 FROM demand`,
     period,
   );
   const routes = await client.query<{ route: string; checks: number }>(
     `${demand}
-SELECT origin_code || ' → ' || destination_code AS route, count(*)::int AS checks
+SELECT origin_code || ' → ' || destination_code AS route, sum(weight)::int AS checks
 FROM demand GROUP BY route ORDER BY checks DESC,route LIMIT 10`,
     period,
   );
@@ -81,6 +90,7 @@ FROM samples,traffic`,
   );
   return {
     demand: totals.rows[0],
+    events: events.rows[0],
     routes: routes.rows,
     providers: providers.rows,
     technical: technical.rows[0],

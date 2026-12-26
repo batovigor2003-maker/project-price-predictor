@@ -1,3 +1,4 @@
+import { consentId } from '@/lib/consent-store';
 import { trackRequest } from '@/lib/daily-report';
 import {
   getForecastClient,
@@ -23,7 +24,7 @@ async function handleRequest(request: Request, { params }: { params: Promise<{ i
     return new Response(null, { status: 429 });
   }
   const { id } = await params;
-  return Response.json(await refreshSharedForecast(id, client), {
+  return Response.json(await refreshSharedForecast(id, client, consentId(request)), {
     headers: { 'cache-control': 'no-store' },
   });
 }

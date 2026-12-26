@@ -22,6 +22,12 @@ test.runIf(process.env.DATABASE_URL?.endsWith('/checkbilet_test'))(
       expect(data.routes).toEqual([{ route: 'SVO → AER', checks: 1 }]);
       expect(data.providers).toEqual([{ provider: 'airhint', calls: 1, errors: 0, limited: 0 }]);
       expect(data.technical.p95).toBeNull();
+      await client.query(
+        "INSERT INTO daily_checks (day, origin_code, destination_code, source, outcome, count) VALUES ('2098-01-02','SVO','AER','check','advice',4)",
+      );
+      const combined = await loadDashboard(client, '2098-01-02', '2098-01-02');
+      expect(combined.demand).toMatchObject({ checks: 5, cached: 1, advice: 5 });
+      expect(combined.routes).toEqual([{ route: 'SVO → AER', checks: 5 }]);
     } finally {
       await client.query('ROLLBACK');
       client.release();

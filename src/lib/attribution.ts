@@ -31,6 +31,16 @@ export function currentCampaign() {
   }
 }
 export const counter = 115542691;
+
+export function countEvent(event: 'open' | 'purchase') {
+  void fetch('/api/statistics', {
+    method: 'POST',
+    body: event,
+    credentials: 'omit',
+    referrerPolicy: 'no-referrer',
+    keepalive: true,
+  }).catch(() => {});
+}
 declare global {
   interface Window {
     ym?: (id: number, method: string, params: unknown) => void;

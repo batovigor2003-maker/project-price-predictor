@@ -108,6 +108,7 @@ if (process.argv.includes('--test')) {
             "DELETE FROM price_checks WHERE created_at < now() - interval '12 months'",
           );
           await pool.query("DELETE FROM api_calls WHERE created_at < now() - interval '12 months'");
+          await pool.query('DELETE FROM analytics_consents WHERE expires_at <= now()');
           cleanupDay = day;
         }
       } catch {

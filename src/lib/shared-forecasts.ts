@@ -2,7 +2,7 @@ import { and, eq, isNull } from 'drizzle-orm';
 import { getDb } from '@/db/client';
 import { sharedForecasts } from '@/db/schema';
 import type { PriceCheckResult } from './price-check';
-import { recordCheck } from './analytics';
+import { recordDemand } from './analytics';
 import { checkFare, type CheckedFare } from './price-check-service';
 import { sharedForecastTiming, type SharedRefreshResponse } from './shared-forecast-status';
 
@@ -37,14 +37,16 @@ export async function markForecastShared(id: string) {
 export async function refreshSharedForecast(
   id: string,
   client: string | null,
+  consent: string | null = null,
 ): Promise<SharedRefreshResponse> {
   const normalizedId = id.toLowerCase();
-  return updateSharedForecast(normalizedId, client);
+  return updateSharedForecast(normalizedId, client, consent);
 }
 
 async function updateSharedForecast(
   id: string,
   client: string | null,
+  consent: string | null = null,
 ): Promise<SharedRefreshResponse> {
   const db = getDb();
   if (!db || !forecastId.test(id)) return { status: 'not_found' };
@@ -61,7 +63,7 @@ async function updateSharedForecast(
     if (!needsRefresh) return { status: 'ready', result: saved.latestResult, calculatedAt };
 
     const result = await checkFare(saved.fare, AbortSignal.timeout(20_000), client);
-    await recordCheck(saved.fare, result, 'refresh');
+    await recordDemand(saved.fare, result, 'refresh', undefined, consent);
     const refreshedAt = new Date();
     if (sharedForecastTiming(saved, refreshedAt).expired) return { status: 'expired' };
     if (!result || result === 'daily_limit')

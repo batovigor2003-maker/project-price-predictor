@@ -1,6 +1,8 @@
 'use client';
 
 import { useLayoutEffect, useRef } from 'react';
+import { useConsent } from './analytics';
+import { mayLoadAnalytics } from '@/lib/consent';
 
 const blockId = 'R-A-20742273-1';
 const renderTo = 'yandex_rtb_' + blockId;
@@ -26,12 +28,13 @@ declare global {
 
 export function ForecastBanner() {
   const slot = useRef<HTMLDivElement>(null);
+  const { choice } = useConsent();
 
   useLayoutEffect(() => {
     const container = slot.current;
     if (
       !container ||
-      location.hostname !== 'app.checkbilet.ru' ||
+      !mayLoadAnalytics(location.hostname, choice) ||
       document.documentElement.dataset.forecastAds !== 'on'
     )
       return;
@@ -76,7 +79,7 @@ export function ForecastBanner() {
       script.removeEventListener('error', failed);
       if (rendered) window.Ya?.Context.AdvManager.destroy({ blockId });
     };
-  }, []);
+  }, [choice]);
 
   return <div ref={slot} id={renderTo} className="forecast-ad" />;
 }

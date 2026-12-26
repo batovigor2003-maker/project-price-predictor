@@ -1,8 +1,35 @@
 import { expect, test, vi } from 'vitest';
 import { attribution, trackGoal, trackStep } from '../src/lib/attribution';
-import { trackedFetch, recordCheck } from '../src/lib/analytics';
+import { trackedFetch, recordCheck, recordDemand } from '../src/lib/analytics';
 const values = vi.fn();
 vi.mock('@/db/client', () => ({ getUsageDb: () => ({ insert: () => ({ values }) }) }));
+test('a check without consent only increments the daily total', async () => {
+  const upsert = vi.fn();
+  values.mockReturnValueOnce({ onConflictDoUpdate: upsert });
+  await recordDemand(
+    {
+      originCode: 'SVO',
+      destinationCode: 'AER',
+      airline: 'SU',
+      departureDate: '2027-01-18',
+      returnDate: null,
+      amount: 9500,
+    },
+    null,
+    'check',
+    { utm_source: 'vk' },
+    null,
+  );
+  expect(values).toHaveBeenLastCalledWith({
+    day: expect.anything(),
+    originCode: 'SVO',
+    destinationCode: 'AER',
+    source: 'check',
+    outcome: 'unavailable',
+    count: 1,
+  });
+  expect(upsert).toHaveBeenCalledOnce();
+});
 test('keeps only the first campaign and filters unrelated parameters', () => {
   const storage = new Map<string, string>();
   const session = {
