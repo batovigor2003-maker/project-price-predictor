@@ -4,7 +4,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getUsageDb } from '@/db/client';
 import { analyticsConsents } from '@/db/schema';
 import { consentDays, consentVersion, settingsVersion, permissions } from '@/lib/consent';
-import { activeConsent, consentCookie, consentId, declined } from '@/lib/consent-store';
+import { activeConsent, consentCookie, consentId, declined, isDeclined } from '@/lib/consent-store';
 
 function state(value: string | undefined, grant: ReturnType<typeof permissions>) {
   const analyticsUntil = grant?.analyticsUntil ?? null;
@@ -17,7 +17,7 @@ function state(value: string | undefined, grant: ReturnType<typeof permissions>)
     choice:
       analyticsUntil && adsUntil && !grant?.separate
         ? 'accepted'
-        : grant || value === declined
+        : grant || isDeclined(value)
           ? 'declined'
           : null,
     analyticsUntil,

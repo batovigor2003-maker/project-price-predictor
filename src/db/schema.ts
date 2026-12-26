@@ -191,3 +191,10 @@ export const apiCalls = pgTable(
   },
   (t) => [index('api_calls_created_at').on(t.createdAt)],
 );
+
+export const captchaConsents = pgTable('captcha_consents', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  version: text('version').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  usedAt: timestamp('used_at', { withTimezone: true }),
+});

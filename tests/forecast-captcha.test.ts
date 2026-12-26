@@ -76,6 +76,11 @@ test('a successful verification cannot clear a newer limit event', async () => {
   expect(await verifyForecastCaptcha(client, undefined, signal)).toBe('allowed');
 });
 
+vi.mock('../src/lib/captcha-consent-server', () => ({
+  consumeCaptchaConsent: vi.fn().mockResolvedValue(false),
+  registerCaptchaConsent: vi.fn().mockResolvedValue('receipt'),
+}));
+
 vi.mock('@/lib/api-usage', () => ({
   recordApiUsage: vi.fn(),
   reserveAirHint: vi.fn(async () => true),
@@ -99,12 +104,12 @@ test('the price endpoint checks the trusted client before returning a cached or 
     returnDate: null,
     departureDate: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10),
   };
-  const check = (headers: Record<string, string>, captchaToken?: string) =>
+  const check = (headers: Record<string, string>, captchaToken?: string, captchaConsent?: string) =>
     POST(
       new Request('https://app.checkbilet.ru/api/price-check', {
         method: 'POST',
         headers,
-        body: JSON.stringify({ ...fare, captchaToken }),
+        body: JSON.stringify({ ...fare, captchaToken, captchaConsent }),
       }),
     );
   const fromProxy = { x_checkbilet_forecast_client: client };
@@ -118,8 +123,27 @@ test('the price endpoint checks the trusted client before returning a cached or 
   });
   expect((await check(fromProxy)).status).toBe(403);
   expect(request).not.toHaveBeenCalled();
-  expect((await check(fromProxy, 'example-token')).status).toBe(200);
+  const consent = (accepted: boolean) =>
+    POST(
+      new Request('https://app.checkbilet.ru/api/price-check', {
+        method: 'POST',
+        headers: {
+          ...fromProxy,
+          'content-type': 'application/json',
+          'sec-fetch-site': 'same-origin',
+        },
+        body: JSON.stringify({ action: 'captcha_consent', version: '2026-12-27', accepted }),
+      }),
+    );
+  expect((await consent(false)).status).toBe(400);
+  expect(await (await consent(true)).json()).toEqual({ id: 'receipt' });
+  expect((await check(fromProxy, 'example-token')).status).toBe(403);
+  expect(request).not.toHaveBeenCalled();
+  const { consumeCaptchaConsent } = await import('../src/lib/captcha-consent-server');
+  vi.mocked(consumeCaptchaConsent).mockResolvedValueOnce(true);
+  expect((await check(fromProxy, 'example-token', 'receipt')).status).toBe(200);
   expect(request).toHaveBeenCalledTimes(2);
+  expect((await consent(true)).status).toBe(409);
   expect((await check(fromProxy)).status).toBe(200);
   expect(request).toHaveBeenCalledTimes(2);
 });

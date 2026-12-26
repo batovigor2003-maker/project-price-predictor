@@ -31,7 +31,7 @@ afterEach(() => vi.restoreAllMocks());
 
 test('the first submission and the ready share link need no challenge', async () => {
   const verify = vi.fn().mockResolvedValue('token');
-  const check = createPriceCheckRequester(verify);
+  const check = createPriceCheckRequester(verify, async () => 'receipt');
   const request = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(Response.json(result));
   expect(await check(fare, signal)).toEqual({ result });
   expect(verify).not.toHaveBeenCalled();
@@ -41,7 +41,7 @@ test('the first submission and the ready share link need no challenge', async ()
 test('waits after 429 and sends a new token only on a manual retry', async () => {
   const clock = vi.spyOn(Date, 'now').mockReturnValue(0);
   const verify = vi.fn().mockResolvedValue('new-token');
-  const check = createPriceCheckRequester(verify);
+  const check = createPriceCheckRequester(verify, async () => 'receipt');
   const request = vi
     .spyOn(globalThis, 'fetch')
     .mockResolvedValueOnce(limited())
@@ -58,6 +58,7 @@ test('waits after 429 and sends a new token only on a manual retry', async () =>
   expect(JSON.parse(String(request.mock.calls[1][1]?.body))).toEqual({
     ...fare,
     captchaToken: 'new-token',
+    captchaConsent: 'receipt',
   });
   expect(await check(fare, signal)).toEqual({ result });
   expect(verify).toHaveBeenCalledTimes(1);
@@ -65,7 +66,7 @@ test('waits after 429 and sends a new token only on a manual retry', async () =>
 
 test('a rejected or unavailable verification keeps the fare for a new attempt', async () => {
   const verify = vi.fn().mockRejectedValueOnce(new Error('Unavailable')).mockResolvedValue('token');
-  const check = createPriceCheckRequester(verify);
+  const check = createPriceCheckRequester(verify, async () => 'receipt');
   const request = vi
     .spyOn(globalThis, 'fetch')
     .mockResolvedValueOnce(
@@ -86,7 +87,7 @@ test('a rejected or unavailable verification keeps the fare for a new attempt', 
 test('a form or card can retry after the mark expires without loading the widget', async () => {
   const clock = vi.spyOn(Date, 'now').mockReturnValue(0);
   const verify = vi.fn().mockResolvedValue('token');
-  const check = createPriceCheckRequester(verify);
+  const check = createPriceCheckRequester(verify, async () => 'receipt');
   vi.spyOn(globalThis, 'fetch')
     .mockResolvedValueOnce(limited())
     .mockResolvedValueOnce(Response.json(result));
@@ -97,7 +98,7 @@ test('a form or card can retry after the mark expires without loading the widget
 });
 test('daily exhaustion shows a notice without a captcha', async () => {
   const verify = vi.fn();
-  const check = createPriceCheckRequester(verify);
+  const check = createPriceCheckRequester(verify, async () => 'receipt');
   vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
     Response.json({ code: 'daily_limit' }, { status: 503 }),
   );
@@ -128,4 +129,48 @@ test('waits only for the remaining part of the two-second forecast preview', asy
   } finally {
     vi.useRealTimers();
   }
+});
+
+test('declining a challenge preserves the fare and makes no widget or forecast request', async () => {
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(0);
+  const verify = vi.fn();
+  const ask = vi.fn().mockResolvedValue(null);
+  const check = createPriceCheckRequester(verify, ask);
+  const request = vi
+    .spyOn(globalThis, 'fetch')
+    .mockResolvedValueOnce(limited())
+    .mockResolvedValueOnce(Response.json(result));
+  await check(fare, signal);
+  expect(ask).not.toHaveBeenCalled();
+  clock.mockReturnValue(5000);
+  expect(await check(fare, signal)).toHaveProperty('notice');
+  expect(ask).toHaveBeenCalledOnce();
+  expect(verify).not.toHaveBeenCalled();
+  expect(request).toHaveBeenCalledOnce();
+  clock.mockReturnValue(15 * 60 * 1000);
+  expect(await check(fare, signal)).toEqual({ result });
+  expect(ask).toHaveBeenCalledOnce();
+});
+
+test('a failed or cancelled confirmation never loads the widget', async () => {
+  const verify = vi.fn();
+  const controller = new AbortController();
+  const ask = vi
+    .fn()
+    .mockRejectedValueOnce(new Error('Unavailable'))
+    .mockImplementationOnce(async () => {
+      controller.abort();
+      return 'receipt';
+    });
+  const check = createPriceCheckRequester(verify, ask);
+  const request = vi
+    .spyOn(globalThis, 'fetch')
+    .mockResolvedValueOnce(
+      Response.json({ code: 'captcha_required', captchaSiteKey: 'site' }, { status: 403 }),
+    );
+  await check(fare, signal);
+  expect(await check(fare, signal)).toHaveProperty('notice');
+  expect(await check(fare, controller.signal)).toHaveProperty('notice');
+  expect(verify).not.toHaveBeenCalled();
+  expect(request).toHaveBeenCalledOnce();
 });

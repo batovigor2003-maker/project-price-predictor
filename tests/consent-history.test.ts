@@ -218,3 +218,25 @@ test.runIf(process.env.DATABASE_URL?.endsWith('/checkbilet_test'))(
     }
   },
 );
+
+test.runIf(process.env.DATABASE_URL?.endsWith('/checkbilet_test'))(
+  'a SmartCaptcha consent receipt can be consumed only once and expires after fifteen minutes',
+  async () => {
+    const { registerCaptchaConsent, consumeCaptchaConsent } =
+      await import('@/lib/captcha-consent-server');
+    const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+    try {
+      const first = await registerCaptchaConsent();
+      const second = await registerCaptchaConsent();
+      const uses = await Promise.all([consumeCaptchaConsent(first), consumeCaptchaConsent(first)]);
+      expect(uses.sort()).toEqual([false, true]);
+      await pool.query(
+        "UPDATE captcha_consents SET created_at=now()-interval '15 minutes' WHERE id=$1",
+        [second],
+      );
+      expect(await consumeCaptchaConsent(second)).toBe(false);
+    } finally {
+      await pool.end();
+    }
+  },
+);

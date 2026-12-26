@@ -21,7 +21,7 @@ export function CookieSettings({ details = false }: { details?: boolean }) {
           <p>{decision ? status : 'Проверяем настройки…'}</p>
           {(decision?.analyticsUntil || decision?.adsUntil) && (
             <p>
-              <a href="mailto:questions2ib@yandex.ru">Отозвать согласие по email</a>
+              Чтобы отозвать согласие, откройте настройки cookie в том же браузере, где вы его дали.
             </p>
           )}
           <p>
