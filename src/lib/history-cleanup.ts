@@ -60,6 +60,13 @@ export async function cleanHistory(client: PoolClient) {
     INSERT INTO destruction_log (subject_ref, category, reason)
     SELECT history_key, 'Сведения о согласии', 'Истечение срока хранения' FROM removed
   `);
+  await client.query(`
+    WITH removed AS (
+      DELETE FROM captcha_consents WHERE created_at <= now() - interval '30 days' RETURNING id
+    )
+    INSERT INTO destruction_log (subject_ref, category, reason)
+    SELECT id, 'Согласие на проверку СмартКапчей', 'Истечение срока хранения' FROM removed
+  `);
   await client.query(
     "DELETE FROM destruction_log WHERE destroyed_at <= now() - interval '3 years'",
   );

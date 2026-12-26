@@ -22,7 +22,7 @@ export function FlightSheet({
   title: string;
   titleId: string;
   closeLabel: string;
-  trigger: HTMLButtonElement;
+  trigger: HTMLElement;
   className: string;
   children: ReactNode;
   footer?: ReactNode;

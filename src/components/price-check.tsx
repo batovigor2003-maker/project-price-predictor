@@ -20,7 +20,13 @@ import { AirlineLogo } from './airline-logo';
 import { AirportField } from './airport-field';
 import { FlightDateCalendar, type DateFieldName, type FlightDates } from './flight-date-calendar';
 import { FlightDateField } from './flight-date-field';
-import { createPriceCheckRequester, waitForForecastDisplay } from '@/lib/forecast-captcha-client';
+import {
+  createPriceCheckRequester,
+  registerConsent,
+  waitForForecastDisplay,
+} from '@/lib/forecast-captcha-client';
+import { captchaConsentText } from '@/lib/captcha-consent';
+import { FlightSheet } from './flight-sheet';
 import { PriceCheckNotice } from './price-check-notice';
 import { PriceCheckResults } from './price-check-results';
 import { PriceField, PriceInput } from './price-input';
@@ -68,7 +74,30 @@ export function PriceCheck({
   const request = useRef<AbortController | null>(null);
   const started = useRef(false);
   const datesConfirmed = useRef(false);
-  const [checkPrice] = useState(createPriceCheckRequester);
+  const [challenge, setChallenge] = useState<{
+    trigger: HTMLElement;
+    finish: (accepted: boolean) => void;
+  } | null>(null);
+  const [checkPrice] = useState(() =>
+    createPriceCheckRequester(undefined, async (signal) => {
+      const trigger = document.activeElement;
+      if (signal.aborted) return null;
+      const accepted = await new Promise<boolean>((resolve) => {
+        const cancel = () => finish(false);
+        function finish(accepted: boolean) {
+          signal.removeEventListener('abort', cancel);
+          setChallenge(null);
+          resolve(accepted);
+        }
+        signal.addEventListener('abort', cancel, { once: true });
+        setChallenge({
+          trigger: trigger instanceof HTMLElement ? trigger : document.body,
+          finish,
+        });
+      });
+      return accepted && !signal.aborted ? registerConsent(signal) : null;
+    }),
+  );
   const searchHeading = useRef<HTMLHeadingElement>(null);
   const resultHeading = useRef<HTMLHeadingElement>(null);
   const destinationInput = useRef<HTMLInputElement>(null);
@@ -514,6 +543,36 @@ export function PriceCheck({
         </section>
         {(result || pending) && <LegalFooter />}
         {result && <ConsentBanner />}
+        {challenge && (
+          <FlightSheet
+            title="Проверка на ботов"
+            titleId="captcha-consent-title"
+            closeLabel="Закрыть проверку"
+            trigger={challenge.trigger}
+            className="cookie-sheet"
+            onClose={() => challenge.finish(false)}
+            footer={
+              <div className="grid gap-2">
+                <Button type="button" onClick={() => challenge.finish(true)}>
+                  Согласен, пройти проверку
+                </Button>
+                <Button type="button" variant="subtle" onClick={() => challenge.finish(false)}>
+                  Отказаться
+                </Button>
+              </div>
+            }
+          >
+            <div className="cookie-content">
+              <p>{captchaConsentText}</p>
+              <p>
+                Если отказаться, можно повторить проверку цены позже, когда ограничение снимется.
+              </p>
+              <a href="/privacy" target="_blank" rel="noopener">
+                Политика конфиденциальности
+              </a>
+            </div>
+          </FlightSheet>
+        )}
         {calendar && (
           <FlightDateCalendar
             value={dates}

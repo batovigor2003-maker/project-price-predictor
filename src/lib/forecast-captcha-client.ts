@@ -1,3 +1,4 @@
+import { captchaConsentVersion } from './captcha-consent';
 import { currentCampaign, trackStep } from './attribution';
 import type { PriceCheckRequest, PriceCheckResponse } from './price-check';
 import { forecastRateLimitNotice, isForecastRateLimited } from './forecast-rate-limit';
@@ -98,7 +99,26 @@ export async function waitForForecastDisplay(start: number, signal: AbortSignal)
   });
 }
 
-export function createPriceCheckRequester(verify = requestCaptchaToken) {
+export async function registerConsent(signal: AbortSignal) {
+  const response = await fetch('/api/price-check', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      action: 'captcha_consent',
+      accepted: true,
+      version: captchaConsentVersion,
+    }),
+    signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]),
+  });
+  if (!response.ok) return null;
+  const { id } = await response.json();
+  return typeof id === 'string' && id ? id : null;
+}
+
+export function createPriceCheckRequester(
+  verify = requestCaptchaToken,
+  ask: (signal: AbortSignal) => Promise<string | null> = async () => null,
+) {
   let requirement: { siteKey: string; retryAt: number; expiresAt: number } | undefined;
 
   return async (input: PriceCheckRequest, signal: AbortSignal): Promise<PriceCheckOutcome> => {
@@ -109,8 +129,16 @@ export function createPriceCheckRequester(verify = requestCaptchaToken) {
       return { notice: forecastRateLimitNotice };
     }
     let captchaToken: string | undefined;
+    let captchaConsent: string | undefined;
     if (requirement) {
       try {
+        const receipt = await ask(signal);
+        if (!receipt || signal.aborted) return { notice: 'Проверку можно повторить позже.' };
+        if (Date.now() >= requirement.expiresAt) {
+          requirement = undefined;
+          return { notice: 'Повторите проверку цены.' };
+        }
+        captchaConsent = receipt;
         trackStep('captcha', 'start');
         captchaToken = await verify(requirement.siteKey, signal);
       } catch {
@@ -131,6 +159,7 @@ export function createPriceCheckRequester(verify = requestCaptchaToken) {
       body: JSON.stringify({
         ...input,
         captchaToken,
+        captchaConsent,
         utm: Object.keys(utm).length ? utm : undefined,
       }),
       signal: AbortSignal.any([signal, AbortSignal.timeout(25_000)]),

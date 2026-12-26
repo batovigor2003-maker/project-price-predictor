@@ -46,6 +46,10 @@ function activeRequirement(client: string) {
   return requirement;
 }
 
+export function hasCaptchaRequirement(client: string) {
+  return Boolean(activeRequirement(client));
+}
+
 export async function verifyForecastCaptcha(client: string, token: unknown, signal: AbortSignal) {
   const requirement = activeRequirement(client);
   if (!requirement) return 'allowed';
