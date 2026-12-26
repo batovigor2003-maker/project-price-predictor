@@ -6,6 +6,10 @@ import { consentVersion, permissions } from './consent';
 export const consentCookie = 'checkbilet-consent';
 export const declined = 'declined-' + consentVersion;
 
+export function isDeclined(value: string | undefined) {
+  return value === declined || value === 'declined-2026-12-26';
+}
+
 export function consentId(request: Request) {
   const id = request.headers
     .get('cookie')

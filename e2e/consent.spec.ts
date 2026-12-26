@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { Pool } from 'pg';
+import { consentVersion, settingsVersion } from '../src/lib/consent';
 import { createHash, randomUUID } from 'node:crypto';
 
 test('counts anonymous events without a choice or identifying fields', async ({ page }) => {
@@ -183,13 +184,14 @@ test('legacy deadline, separate permissions and stale updates', async ({ page })
   const save = (data: object) =>
     page.request.post('/api/consent', {
       headers,
-      data: { version: '2026-12-26-settings', ...data },
+      data: { version: settingsVersion, ...data },
     });
   try {
-    await db.query(
-      "INSERT INTO analytics_consents (id,version,expires_at) VALUES ($1,'2026-12-26',$2)",
-      [id, expires],
-    );
+    await db.query('INSERT INTO analytics_consents (id,version,expires_at) VALUES ($1,$3,$2)', [
+      id,
+      expires,
+      consentVersion,
+    ]);
     await page
       .context()
       .addCookies([{ url: 'http://127.0.0.1:3101', name: 'checkbilet-consent', value: id }]);
@@ -223,7 +225,7 @@ test('legacy deadline, separate permissions and stale updates', async ({ page })
       analyticsUntil: null,
       adsUntil: null,
     });
-    expect((await save({ choice: 'accepted', version: '2026-12-26' })).ok()).toBe(true);
+    expect((await save({ choice: 'accepted', version: consentVersion })).ok()).toBe(true);
     expect((await read()).choice).toBe('accepted');
     const before = await read();
     const results = await Promise.all([
@@ -363,3 +365,89 @@ test('the agreement and policy explain forecast expiry and external copies', asy
   await page.goto('/consent');
   await expect(page.getByText(/ссылку на прогноз с его идентификатором/)).toHaveCount(2);
 });
+
+test('legal pages describe forecast requests and distinguish analytics from advertising', async ({
+  page,
+}) => {
+  for (const path of ['/privacy', '/terms', '/consent', '/cookies']) {
+    await page.goto(path);
+    const document = page.getByRole('main');
+    await expect(document).not.toContainText(/airhint/i);
+    if (path === '/privacy') {
+      await expect(document).toContainText(
+        'маршрут, даты поездки, код авиакомпании, цену и валюту',
+      );
+      await expect(document).toContainText('Travelpayouts');
+      await expect(document).toContainText('15 минут');
+      await expect(document).toContainText('три года');
+    }
+    if (path === '/terms') {
+      await expect(document).toContainText('данные внешнего поставщика');
+      await expect(document).toContainText('одного взрослого в экономе');
+    }
+    if (path === '/consent') {
+      await expect(document).toContainText('самостоятельный оператор');
+      await expect(document).toContainText('https://app.checkbilet.ru/forecast');
+    }
+    if (path === '/cookies') {
+      await expect(document).toContainText('Подтвердить отзыв');
+    }
+  }
+});
+
+test('the previous refusal survives a new consent edition without extending the cookie', async ({
+  page,
+}) => {
+  const expires = Math.floor(Date.now() / 1000) + 3600;
+  await page.context().addCookies([
+    {
+      url: 'http://127.0.0.1:3101',
+      name: 'checkbilet-consent',
+      value: 'declined-2026-12-26',
+      expires,
+    },
+  ]);
+  await page.goto('/cookies');
+  await expect(page.getByText('Аналитика и реклама отключены')).toBeVisible();
+  await page.goto('/');
+  await expect(page.getByRole('region', { name: 'Настройки cookie' })).not.toBeVisible();
+  expect(
+    (await page.context().cookies()).find((cookie) => cookie.name === 'checkbilet-consent')
+      ?.expires,
+  ).toBe(expires);
+});
+
+for (const version of ['2026-12-26', '2026-12-26-settings']) {
+  test('requests a fresh choice for ' + version, async ({ page }) => {
+    if (!process.env.DATABASE_URL?.endsWith('/checkbilet_test'))
+      throw new Error('Test database required');
+    const db = new Pool({ connectionString: process.env.DATABASE_URL });
+    const id = randomUUID();
+    try {
+      await db.query(
+        "INSERT INTO analytics_consents (id,version,expires_at,analytics_until,ads_until) VALUES ($1,$2,now()+interval '1 day',now()+interval '1 day',now()+interval '1 day')",
+        [id, version],
+      );
+      await page
+        .context()
+        .addCookies([{ url: 'http://127.0.0.1:3101', name: 'checkbilet-consent', value: id }]);
+      await page.goto('/');
+      const banner = page.getByRole('region', { name: 'Настройки cookie' });
+      await expect(banner).toBeVisible();
+      expect(await (await page.request.get('/api/consent')).json()).toMatchObject({
+        choice: null,
+        analyticsUntil: null,
+        adsUntil: null,
+      });
+      await banner.getByRole('button', { name: 'Принять все' }).click();
+      await expect(banner).not.toBeVisible();
+      await page.reload();
+      expect(await (await page.request.get('/api/consent')).json()).toMatchObject({
+        choice: 'accepted',
+      });
+      await expect(banner).not.toBeVisible();
+    } finally {
+      await db.end();
+    }
+  });
+}

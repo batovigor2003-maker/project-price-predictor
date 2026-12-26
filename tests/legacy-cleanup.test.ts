@@ -9,6 +9,7 @@ test.runIf(process.env.DATABASE_URL?.endsWith('/checkbilet_test'))(
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
+      await client.query("SET LOCAL TIME ZONE 'Europe/Moscow'");
       for (const table of [
         'price_checks',
         'daily_checks',
