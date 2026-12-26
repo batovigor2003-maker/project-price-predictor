@@ -25,7 +25,27 @@ test.runIf(process.env.DATABASE_URL?.endsWith('/checkbilet_test'))(
       await client.query(
         "INSERT INTO daily_checks (day, origin_code, destination_code, source, outcome, count) VALUES ('2098-01-02','SVO','AER','check','advice',4)",
       );
+      await client.query(
+        "INSERT INTO daily_events(day,event,count) VALUES ('2098-01-02','purchase_partner',3),('2098-01-02','purchase_direct',1),('2098-01-02','purchase',2)",
+      );
+      await client.query(
+        "INSERT INTO api_calls(created_at,provider,http_status,outcome,duration_ms) VALUES ('2098-01-02 00:00:00+00','travelpayouts',200,'invalid_link',100),('2098-01-02 00:00:00+00','travelpayouts',200,'success',300)",
+      );
       const combined = await loadDashboard(client, '2098-01-02', '2098-01-02');
+      expect(combined.events.purchases).toBe(6);
+      expect(combined.aviasales).toMatchObject({
+        partner: 3,
+        direct: 1,
+        success: 1,
+        median: 200,
+        p95: 290,
+      });
+      expect(combined.providers).toContainEqual({
+        provider: 'travelpayouts',
+        calls: 2,
+        errors: 1,
+        limited: 0,
+      });
       expect(combined.demand).toMatchObject({ checks: 5, cached: 1, advice: 5 });
       expect(combined.routes).toEqual([{ route: 'SVO → AER', checks: 5 }]);
     } finally {

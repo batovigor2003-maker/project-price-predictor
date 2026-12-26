@@ -8,6 +8,8 @@ test('switches reports and keeps the selected report when changing dates', async
   await expect(page.locator('section[aria-labelledby=product]')).toBeVisible();
   await page.getByRole('link', { name: 'Бизнес' }).click();
   await expect(page.locator('section[aria-labelledby=business]')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Travelpayouts · Авиасейлс' })).toBeVisible();
+  await expect(page.getByText('Статистика Travelpayouts недоступна.')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'РСЯ · Чекбилет' })).toBeVisible();
   await expect(page.getByText('Статистика РСЯ недоступна.')).toBeVisible();
   await expect(page.getByText('Показ баннера отключён.')).toBeVisible();
@@ -22,6 +24,7 @@ test('switches reports and keeps the selected report when changing dates', async
   await expect(from).toHaveValue(await to.inputValue());
   await page.getByRole('link', { name: 'Сервис' }).click();
   await expect(page.locator('section[aria-labelledby=service]')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Генерация ссылок Travelpayouts' })).toBeVisible();
   await page.getByRole('button', { name: 'Неделя' }).click();
   await expect(page.locator('section[aria-labelledby=service]')).toBeVisible();
   expect(Date.parse(await to.inputValue()) - Date.parse(await from.inputValue())).toBe(

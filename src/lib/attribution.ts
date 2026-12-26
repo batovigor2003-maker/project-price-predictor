@@ -32,7 +32,7 @@ export function currentCampaign() {
 }
 export const counter = 115542691;
 
-export function countEvent(event: 'open' | 'purchase') {
+export function countEvent(event: 'open' | 'purchase_direct' | 'purchase_partner') {
   void fetch('/api/statistics', {
     method: 'POST',
     body: event,

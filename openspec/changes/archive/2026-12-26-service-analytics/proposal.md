@@ -4,7 +4,7 @@
 
 ## What Changes
 
-История проверок и вызовов API в PostgreSQL, Метрика, UTM и доступ к отчётам через Metabase по SSH.
+История проверок и вызовов API в PostgreSQL, Метрика, UTM и доступ к отчётам через закрытый дэшборд Чекбилета.
 
 ## Capabilities
 

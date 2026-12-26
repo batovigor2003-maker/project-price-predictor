@@ -3,6 +3,7 @@ import { getPool } from '@/db/client';
 import { authorized } from '@/lib/dashboard-auth';
 import { loadDashboard } from '@/lib/dashboard';
 import { metrikaReport } from '@/lib/metrika-report';
+import { travelpayoutsReport } from '@/lib/travelpayouts-report';
 import { rsyaReport } from '@/lib/rsya-report';
 import { isCalendarDate, moscowDate } from '@/lib/price-check';
 import { dashboardHtml } from './report';
@@ -55,8 +56,12 @@ export async function GET(request: Request) {
     if (!pool) throw new Error('Database unavailable');
     const client = await pool.connect();
     const data = await loadDashboard(client, from, to).finally(() => client.release());
-    const [metrika, rsya] = await Promise.all([metrikaReport(from, to), rsyaReport(from, to)]);
-    return new Response(dashboardHtml(data, metrika, from, to, today, rsya), {
+    const [metrika, rsya, partner] = await Promise.all([
+      metrikaReport(from, to),
+      rsyaReport(from, to),
+      travelpayoutsReport(from, to),
+    ]);
+    return new Response(dashboardHtml(data, metrika, from, to, today, rsya, partner), {
       headers: { ...headers, 'Content-Type': 'text/html; charset=utf-8' },
     });
   } catch {

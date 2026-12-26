@@ -1,7 +1,7 @@
 import { getUsageDb } from '@/db/client';
 import { sql } from 'drizzle-orm';
 import { activeConsent } from './consent-store';
-import { apiCalls, dailyChecks, priceChecks } from '@/db/schema';
+import { apiCalls, dailyChecks, dailyEvents, priceChecks } from '@/db/schema';
 import { campaign } from './attribution';
 import type { CheckedFare } from './price-check-service';
 import type { PriceCheckResult } from './price-check';
@@ -94,5 +94,36 @@ export async function recordCheck(
       });
   } catch {
     console.warn('Price analytics unavailable');
+  }
+}
+
+export async function recordDailyEvent(event: string) {
+  const db = getUsageDb();
+  if (!db) return false;
+  await db
+    .insert(dailyEvents)
+    .values({
+      day: sql`(now() AT TIME ZONE 'Europe/Moscow')::date`,
+      event,
+      count: 1,
+    })
+    .onConflictDoUpdate({
+      target: [dailyEvents.day, dailyEvents.event],
+      set: { count: sql`${dailyEvents.count} + 1` },
+    });
+  return true;
+}
+
+export async function recordLinkRequest(
+  status: number | null,
+  outcome: string,
+  durationMs: number,
+) {
+  try {
+    await getUsageDb()
+      ?.insert(apiCalls)
+      .values({ provider: 'travelpayouts', status, outcome, durationMs });
+  } catch {
+    console.warn('Travelpayouts analytics unavailable');
   }
 }

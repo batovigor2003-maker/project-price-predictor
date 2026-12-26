@@ -16,9 +16,22 @@ const demand = `${bounds}, demand AS (
 
 export async function loadDashboard(client: PoolClient, from: string, to: string) {
   const period = [from, to];
-  const events = await client.query<{ opens: number; purchases: number }>(
+  const events = await client.query<{
+    opens: number;
+    purchases: number;
+    partner: number;
+    direct: number;
+    skipped: number;
+    missingToken: number;
+    started: string | null;
+  }>(
     `SELECT coalesce(sum(count) FILTER (WHERE event='open'), 0)::int AS opens,
-    coalesce(sum(count) FILTER (WHERE event='purchase'), 0)::int AS purchases
+    coalesce(sum(count) FILTER (WHERE event IN ('purchase','purchase_direct','purchase_partner')), 0)::int AS purchases,
+    coalesce(sum(count) FILTER (WHERE event='purchase_direct'),0)::int AS direct,
+    coalesce(sum(count) FILTER (WHERE event='purchase_partner'),0)::int AS partner,
+    coalesce(sum(count) FILTER (WHERE event='travelpayouts_local_limit'),0)::int AS skipped,
+    coalesce(sum(count) FILTER (WHERE event='travelpayouts_missing_token'),0)::int AS "missingToken",
+    (SELECT min(day)::text FROM daily_events WHERE event='travelpayouts_started') AS started
     FROM daily_events WHERE day BETWEEN $1::date AND $2::date`,
     period,
   );
@@ -54,10 +67,24 @@ FROM demand GROUP BY route ORDER BY checks DESC,route LIMIT 10`,
   }>(
     `${bounds}
 SELECT provider,count(*)::int AS calls,
- count(*) FILTER (WHERE http_status IS NULL OR http_status>=400)::int AS errors,
+ count(*) FILTER (WHERE http_status IS NULL OR http_status>=400 OR outcome IN ('invalid_link','timeout','network_error','http_error'))::int AS errors,
  count(*) FILTER (WHERE http_status=429)::int AS limited
 FROM api_calls,bounds WHERE created_at >= start_at AND created_at < end_at
 GROUP BY provider ORDER BY provider`,
+    period,
+  );
+  const links = await client.query<{
+    success: number;
+    timeouts: number;
+    median: number | null;
+    p95: number | null;
+  }>(
+    `${bounds}
+SELECT count(*) FILTER (WHERE outcome='success')::int AS success,
+ count(*) FILTER (WHERE outcome='timeout')::int AS timeouts,
+ percentile_cont(0.5) WITHIN GROUP (ORDER BY duration_ms) AS median,
+ percentile_cont(0.95) WITHIN GROUP (ORDER BY duration_ms) AS p95
+FROM api_calls,bounds WHERE provider='travelpayouts' AND created_at>=start_at AND created_at<end_at`,
     period,
   );
   const technical = await client.query<{
@@ -91,6 +118,7 @@ FROM samples,traffic`,
   return {
     demand: totals.rows[0],
     events: events.rows[0],
+    aviasales: { ...events.rows[0], ...links.rows[0] },
     routes: routes.rows,
     providers: providers.rows,
     technical: technical.rows[0],

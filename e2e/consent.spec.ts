@@ -11,9 +11,14 @@ test('counts anonymous events without a choice or identifying fields', async ({ 
     await expect(page.getByRole('region', { name: 'Настройки cookie' })).toBeVisible();
     const result = await page.evaluate(async () => {
       const post = (body: string) => fetch('/api/statistics', { method: 'POST', body });
-      return [(await post('purchase')).status, (await post('purchase?utm_source=example')).status];
+      return [
+        (await post('purchase')).status,
+        (await post('purchase?utm_source=example')).status,
+        (await post('purchase_partner')).status,
+        (await post('purchase_direct')).status,
+      ];
     });
-    expect(result).toEqual([204, 400]);
+    expect(result).toEqual([204, 400, 204, 204]);
     await expect
       .poll(async () => {
         const { rows } = await db.query(
