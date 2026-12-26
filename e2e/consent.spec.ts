@@ -97,7 +97,7 @@ test('only an active consent permits detailed check history', async ({ page }) =
   if (!process.env.DATABASE_URL?.endsWith('/checkbilet_test'))
     throw new Error('Test database required');
   const db = new Pool({ connectionString: process.env.DATABASE_URL });
-  const campaign = randomUUID();
+  const campaign = 'test-' + randomUUID().replace(/\d/g, 'x');
   const address = '192.0.2.251';
   const client = createHash('sha256').update(address).digest('hex');
   try {
@@ -309,4 +309,57 @@ test('keeps unsaved settings on a network failure and retries', async ({ page, c
   await save.click();
   await expect(sheet).toBeHidden();
   await expect(page.getByText('Разрешена только аналитика', { exact: true })).toBeVisible();
+});
+
+test('rechecks the grant on return and clears only analytics storage when validation fails', async ({
+  page,
+  context,
+}) => {
+  await page.goto('/cookies');
+  await page.getByRole('button', { name: 'Настройки cookie', exact: true }).click();
+  await page.getByRole('switch', { name: 'Аналитические' }).click();
+  await page.getByRole('button', { name: 'Сохранить настройки' }).click();
+  await expect(page.getByText('Разрешена только аналитика', { exact: true })).toBeVisible();
+  await page.evaluate(() => {
+    document.cookie = '_ym_uid=123; path=/';
+    localStorage.setItem('_ym_uid', '123');
+    sessionStorage.setItem('checkbilet.campaign', '{}');
+    sessionStorage.setItem('checkbilet:price-check-draft:v1', '{}');
+  });
+  await context.setOffline(true);
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect
+    .poll(() => page.evaluate(() => sessionStorage.getItem('checkbilet.campaign')))
+    .toBeNull();
+  expect(await page.evaluate(() => localStorage.getItem('_ym_uid'))).toBeNull();
+  expect(await page.evaluate(() => document.cookie)).not.toContain('_ym_uid');
+  expect(await page.evaluate(() => sessionStorage.getItem('checkbilet:price-check-draft:v1'))).toBe(
+    '{}',
+  );
+  await context.setOffline(false);
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(page.getByText('Разрешена только аналитика', { exact: true })).toBeVisible();
+});
+
+test('documents and withdrawal dialog explain the same deletion deadline', async ({ page }) => {
+  for (const path of ['/privacy', '/consent', '/cookies']) {
+    await page.goto(path);
+    await expect(page.getByText(/до 30 дней/)).toBeVisible();
+  }
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Принять все' }).click();
+  await page.getByRole('button', { name: 'Настройки cookie', exact: true }).click();
+  await page.getByRole('button', { name: 'Отозвать согласие', exact: true }).click();
+  await expect(page.getByRole('dialog')).toContainText('до 30 дней');
+  await expect(page.getByRole('dialog')).not.toContainText('Чтобы запросить удаление');
+});
+
+test('the agreement and policy explain forecast expiry and external copies', async ({ page }) => {
+  for (const path of ['/privacy', '/terms']) {
+    await page.goto(path);
+    await expect(page.getByText(/после даты вылета по московскому времени/i)).toBeVisible();
+    await expect(page.getByText(/копии.*мессенджер/i)).toBeVisible();
+  }
+  await page.goto('/consent');
+  await expect(page.getByText(/ссылку на прогноз с его идентификатором/)).toHaveCount(2);
 });

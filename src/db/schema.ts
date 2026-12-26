@@ -65,6 +65,7 @@ export const dailyChecks = pgTable(
 
 export const analyticsConsents = pgTable('analytics_consents', {
   id: uuid('id').primaryKey().defaultRandom(),
+  historyKey: uuid('history_key').defaultRandom().notNull().unique(),
   version: text('version').notNull(),
   acceptedAt: timestamp('accepted_at', { withTimezone: true }).defaultNow().notNull(),
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
@@ -81,6 +82,7 @@ export const sharedForecasts = pgTable('shared_forecasts', {
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   sharedAt: timestamp('shared_at', { withTimezone: true }),
   refreshedAt: timestamp('refreshed_at', { withTimezone: true }),
+  managedCleanup: boolean('managed_cleanup').notNull().default(true),
 });
 export const airhintUsage = pgTable(
   'airhint_usage',
@@ -88,6 +90,7 @@ export const airhintUsage = pgTable(
     client: text('client').notNull(),
     day: date('day').notNull(),
     attempts: integer('attempts').notNull(),
+    managedCleanup: boolean('managed_cleanup').notNull().default(true),
   },
   (table) => [primaryKey({ columns: [table.client, table.day] })],
 );
@@ -140,6 +143,14 @@ export const monitorRequests = pgTable(
   (table) => [index('monitor_requests_time').on(table.recordedAt)],
 );
 
+export const destructionLog = pgTable('destruction_log', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  subjectRef: uuid('subject_ref').notNull(),
+  category: text('category').notNull(),
+  reason: text('reason').notNull(),
+  destroyedAt: timestamp('destroyed_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
 export const priceChecks = pgTable(
   'price_checks',
   {
@@ -158,8 +169,12 @@ export const priceChecks = pgTable(
     minPrice: doublePrecision('min_price_rub'),
     maxPrice: doublePrecision('max_price_rub'),
     utm: jsonb('utm').notNull(),
+    historyKey: uuid('history_key').references(() => analyticsConsents.historyKey),
   },
-  (t) => [index('price_checks_created_at').on(t.createdAt)],
+  (t) => [
+    index('price_checks_created_at').on(t.createdAt),
+    index('price_checks_history_key').on(t.historyKey),
+  ],
 );
 
 export const apiCalls = pgTable(

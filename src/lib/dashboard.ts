@@ -7,6 +7,10 @@ const bounds = `WITH bounds AS (
 const demand = `${bounds}, demand AS (
  SELECT origin_code, destination_code, source, outcome, 1 AS weight FROM price_checks, bounds
  WHERE created_at >= start_at AND created_at < end_at
+ AND (history_key IS NULL OR EXISTS (
+   SELECT 1 FROM analytics_consents AS grant_record
+   WHERE grant_record.history_key = price_checks.history_key AND grant_record.revoked_at IS NULL
+ ))
  AND source IN ('check','cache')
  AND NOT (utm @> '{"utm_source":"qa","utm_campaign":"analytics"}')
  UNION ALL

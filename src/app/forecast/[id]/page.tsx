@@ -17,7 +17,7 @@ const readForecast = cache(getSharedForecast);
 export async function generateMetadata({ params }: ForecastPageProps): Promise<Metadata> {
   const saved = await readForecast((await params).id);
   const robots = { index: false, follow: false };
-  if (!saved?.originalResult.forecast) return { robots };
+  if (!saved || saved === 'expired' || !saved.originalResult.forecast) return { robots };
 
   const { direction, date, price, advice, pageUrl, imageUrl } = sharedForecastPreview(saved);
   const title = `${direction} — Чекбилет`;
@@ -41,7 +41,9 @@ export async function generateMetadata({ params }: ForecastPageProps): Promise<M
 export default async function ForecastPage({ params }: ForecastPageProps) {
   const { id, ticket } = await params;
   const saved = await readForecast(id);
+  if (saved === 'expired') redirect('/?new=1&expired=1');
   if (!saved || (ticket && ticket !== searchTicket(saved.fare))) notFound();
+  if (ticket) redirect('/forecast/' + saved.id);
   const { expired, needsRefresh, calculatedAt } = sharedForecastTiming(saved);
   if (expired) redirect('/?new=1&expired=1');
   return (

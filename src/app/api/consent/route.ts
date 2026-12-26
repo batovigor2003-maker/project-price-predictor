@@ -100,10 +100,10 @@ export async function POST(request: NextRequest) {
         analyticsUntil,
         adsUntil,
       })
-      .returning({ id: analyticsConsents.id });
+      .returning();
     return {
       value: created.id,
-      grant: settings ? { analyticsUntil, adsUntil, separate: true } : { analyticsUntil, adsUntil },
+      grant: permissions(created),
       expiresAt,
     };
   });

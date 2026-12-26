@@ -1,8 +1,57 @@
-import { randomInt } from 'node:crypto';
+import { createHash, randomInt } from 'node:crypto';
+import { mkdtempSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { sql } from 'drizzle-orm';
-import { expect, test, vi } from 'vitest';
+import { beforeEach, expect, test, vi } from 'vitest';
 import { getDb } from '@/db/client';
 import { clientHash, reserveAirHint } from '@/lib/api-usage';
+
+beforeEach(() => {
+  vi.stubEnv('AIRHINT_LIMIT_KEY_DIR', mkdtempSync(join(tmpdir(), 'checkbilet-limit-')));
+});
+
+test('the first use creates a private key and a fresh process keeps the same identifier', async () => {
+  const ip = '192.0.2.1';
+  const date = new Date('2026-12-26T20:59:59Z');
+  const first = clientHash(ip, date);
+  const path = join(process.env.AIRHINT_LIMIT_KEY_DIR!, 'daily-limit.key');
+  expect(statSync(path).mode & 0o777).toBe(0o600);
+  vi.resetModules();
+  const fresh = await import('@/lib/api-usage');
+  expect(fresh.clientHash(ip, date)).toEqual(first);
+  vi.stubEnv('AIRHINT_LIMIT_KEY_DIR', mkdtempSync(join(tmpdir(), 'checkbilet-limit-')));
+  expect(fresh.clientHash(ip, date)).not.toEqual(first);
+});
+
+test('an invalid key is never replaced with a new one', () => {
+  const path = join(process.env.AIRHINT_LIMIT_KEY_DIR!, 'daily-limit.key');
+  writeFileSync(path, '', { mode: 0o600 });
+  expect(() => clientHash('192.0.2.1')).toThrow();
+  expect(statSync(path).size).toBe(0);
+});
+
+test('the private identifier changes at Moscow midnight and normalizes IPv6', () => {
+  const before = new Date('2026-12-26T20:59:59Z');
+  const after = new Date('2026-12-26T21:00:00Z');
+  expect(clientHash('2001:db8::1', before)).toEqual(clientHash('2001:0db8::1', before));
+  expect(clientHash('2001:db8::1', before)).not.toEqual(clientHash('2001:db8::1', after));
+});
+
+test.runIf(process.env.DATABASE_URL?.endsWith('/checkbilet_test'))(
+  'the previous counter is respected during the changeover',
+  async () => {
+    const ip = '2001:db8:20::' + randomInt(65536).toString(16);
+    const old = createHash('sha256')
+      .update(new URL('http://[' + ip + ']').hostname)
+      .digest('hex');
+    await getDb()!.execute(sql`INSERT INTO airhint_usage (client,day,attempts)
+      VALUES (${old}, (now() AT TIME ZONE 'Europe/Moscow')::date, 19)`);
+    const reservations = await Promise.all([reserveAirHint(ip), reserveAirHint(ip)]);
+    expect(reservations.filter(Boolean)).toHaveLength(1);
+    expect(await reserveAirHint(ip)).toBe(false);
+  },
+);
 
 test.runIf(process.env.DATABASE_URL?.endsWith('/checkbilet_test'))(
   'daily reservations survive reload and serialize the last slot',
@@ -58,6 +107,8 @@ test.runIf(process.env.DATABASE_URL?.endsWith('/checkbilet_test'))(
       expect(denied).toMatchObject({ status: 'stale', result: original });
       expect(allowed.status).toBe('ready');
       expect(request).toHaveBeenCalledTimes(1);
+      expect(JSON.stringify(request.mock.calls[0])).not.toContain(other);
+      expect(JSON.stringify(request.mock.calls[0])).not.toContain(clientHash(other));
       await db
         .update(sharedForecasts)
         .set({ refreshedAt: new Date(0) })

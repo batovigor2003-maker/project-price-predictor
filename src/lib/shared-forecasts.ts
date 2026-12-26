@@ -1,7 +1,7 @@
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import { getDb } from '@/db/client';
 import { sharedForecasts } from '@/db/schema';
-import type { PriceCheckResult } from './price-check';
+import { moscowDate, type PriceCheckResult } from './price-check';
 import { recordDemand } from './analytics';
 import { checkFare, type CheckedFare } from './price-check-service';
 import { sharedForecastTiming, type SharedRefreshResponse } from './shared-forecast-status';
@@ -22,7 +22,8 @@ export async function getSharedForecast(id: string) {
   const db = getDb();
   if (!db || !forecastId.test(id)) return null;
   const [saved] = await db.select().from(sharedForecasts).where(eq(sharedForecasts.id, id));
-  return saved ?? null;
+  if (!saved) return null;
+  return sharedForecastTiming(saved).expired ? ('expired' as const) : saved;
 }
 
 export async function markForecastShared(id: string) {
@@ -31,7 +32,13 @@ export async function markForecastShared(id: string) {
   await db
     .update(sharedForecasts)
     .set({ sharedAt: new Date() })
-    .where(and(eq(sharedForecasts.id, id), isNull(sharedForecasts.sharedAt)));
+    .where(
+      and(
+        eq(sharedForecasts.id, id),
+        isNull(sharedForecasts.sharedAt),
+        sql`${sharedForecasts.fare}->>'departureDate' >= ${moscowDate()}`,
+      ),
+    );
 }
 
 export async function refreshSharedForecast(
@@ -63,9 +70,9 @@ async function updateSharedForecast(
     if (!needsRefresh) return { status: 'ready', result: saved.latestResult, calculatedAt };
 
     const result = await checkFare(saved.fare, AbortSignal.timeout(20_000), client);
-    await recordDemand(saved.fare, result, 'refresh', undefined, consent);
     const refreshedAt = new Date();
     if (sharedForecastTiming(saved, refreshedAt).expired) return { status: 'expired' };
+    await recordDemand(saved.fare, result, 'refresh', undefined, consent);
     if (!result || result === 'daily_limit')
       return { status: 'stale', result: saved.latestResult, calculatedAt };
 

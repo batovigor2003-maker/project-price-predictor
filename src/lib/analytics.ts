@@ -1,7 +1,7 @@
 import { getUsageDb } from '@/db/client';
-import { sql } from 'drizzle-orm';
-import { activeConsent } from './consent-store';
-import { apiCalls, dailyChecks, dailyEvents, priceChecks } from '@/db/schema';
+import { eq, sql } from 'drizzle-orm';
+import { permissions } from './consent';
+import { analyticsConsents, apiCalls, dailyChecks, dailyEvents, priceChecks } from '@/db/schema';
 import { campaign } from './attribution';
 import type { CheckedFare } from './price-check-service';
 import type { PriceCheckResult } from './price-check';
@@ -39,11 +39,26 @@ export async function recordDemand(
   consent: string | null,
 ) {
   try {
-    if (consent && (await activeConsent(consent))?.analyticsUntil)
-      return recordCheck(fare, result, source, utm);
+    const db = getUsageDb();
+    if (!db) return;
+    if (consent) {
+      const recorded = await db.transaction(async (tx) => {
+        const [grant] = await tx
+          .select()
+          .from(analyticsConsents)
+          .where(eq(analyticsConsents.id, consent))
+          .for('update');
+        if (!grant || !permissions(grant)?.analyticsUntil) return false;
+        await tx
+          .insert(priceChecks)
+          .values(checkValues(fare, result, source, utm, grant.historyKey));
+        return true;
+      });
+      if (recorded) return;
+    }
     if (source === 'refresh') return;
-    await getUsageDb()
-      ?.insert(dailyChecks)
+    await db
+      .insert(dailyChecks)
       .values({
         day: sql`(now() AT TIME ZONE 'Europe/Moscow')::date`,
         originCode: fare.originCode,
@@ -67,34 +82,30 @@ export async function recordDemand(
   }
 }
 
-export async function recordCheck(
+export function checkValues(
   fare: CheckedFare,
   result: PriceCheckResult | null | 'daily_limit',
   source: 'cache' | 'check' | 'refresh',
-  utm?: unknown,
+  utm: unknown,
+  historyKey: string,
 ) {
   const data = typeof result === 'object' ? result : null;
-  try {
-    await getUsageDb()
-      ?.insert(priceChecks)
-      .values({
-        originCode: fare.originCode,
-        destinationCode: fare.destinationCode,
-        airline: fare.airline,
-        departureDate: fare.departureDate,
-        returnDate: fare.returnDate,
-        amount: fare.amount,
-        source,
-        utm: campaign(utm),
-        outcome: outcome(result),
-        suggestion: data?.forecast?.suggestion,
-        probability: data?.forecast?.dropProbability,
-        minPrice: data?.historicalRange?.min,
-        maxPrice: data?.historicalRange?.max,
-      });
-  } catch {
-    console.warn('Price analytics unavailable');
-  }
+  return {
+    historyKey,
+    originCode: fare.originCode,
+    destinationCode: fare.destinationCode,
+    airline: fare.airline,
+    departureDate: fare.departureDate,
+    returnDate: fare.returnDate,
+    amount: fare.amount,
+    source,
+    utm: campaign(utm),
+    outcome: outcome(result),
+    suggestion: data?.forecast?.suggestion,
+    probability: data?.forecast?.dropProbability,
+    minPrice: data?.historicalRange?.min,
+    maxPrice: data?.historicalRange?.max,
+  };
 }
 
 export async function recordDailyEvent(event: string) {

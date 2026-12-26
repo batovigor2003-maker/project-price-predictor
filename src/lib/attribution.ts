@@ -8,7 +8,8 @@ export function campaign(input: unknown) {
         typeof value === 'string' &&
         value.trim() &&
         value.length <= 128 &&
-        !/[\p{Cc}@]/u.test(value)
+        /^[\p{L}\d_.-]+$/u.test(value.trim()) &&
+        !/\d{7,}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i.test(value)
       )
         result[field] = value.trim();
     }
@@ -30,6 +31,17 @@ export function currentCampaign() {
     return {};
   }
 }
+export function analyticsLocation(path: string, referrer: string) {
+  const url =
+    path.startsWith('/forecast/') || path.startsWith('/search/')
+      ? 'https://app.checkbilet.ru/forecast'
+      : 'https://app.checkbilet.ru/';
+  const referer = referrer.startsWith('https://checkbilet.ru/')
+    ? 'https://checkbilet.ru/'
+    : 'https://app.checkbilet.ru/';
+  return { url, referer };
+}
+
 export const counter = 115542691;
 
 export function countEvent(event: 'open' | 'purchase_direct' | 'purchase_partner') {
@@ -43,9 +55,35 @@ export function countEvent(event: 'open' | 'purchase_direct' | 'purchase_partner
 }
 declare global {
   interface Window {
-    ym?: (id: number, method: string, params: unknown) => void;
+    ym?: (
+      id: number,
+      method: string,
+      params: unknown,
+      options?: { referer: string; title: string },
+    ) => void;
   }
 }
+let analyticsCheck: (() => Promise<boolean>) | undefined;
+
+export function setAnalyticsCheck(check: (() => Promise<boolean>) | undefined) {
+  analyticsCheck = check;
+}
+
+function sendAnalytics(method: string, params: unknown) {
+  const send = window.ym;
+  if (!send) return;
+  const check = analyticsCheck;
+  if (!check) {
+    send(counter, method, params);
+    return;
+  }
+  void check()
+    .then((allowed) => {
+      if (allowed && analyticsCheck === check && window.ym === send) send(counter, method, params);
+    })
+    .catch(() => undefined);
+}
+
 export function trackGoal(
   goal:
     | 'price_submit'
@@ -56,7 +94,7 @@ export function trackGoal(
     | 'aviasales_click',
 ) {
   try {
-    window.ym?.(counter, 'reachGoal', goal);
+    sendAnalytics('reachGoal', goal);
   } catch {
     /* Analytics must not interrupt the form. */
   }
@@ -84,7 +122,7 @@ export function trackStep(
   value = 'yes',
 ) {
   try {
-    window.ym?.(counter, 'params', { journey: { [step]: value } });
+    sendAnalytics('params', { journey: { [step]: value } });
   } catch {
     /* Analytics must not interrupt the form. */
   }

@@ -1,37 +1,46 @@
-import { createHash } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
+import { loadLimitKey } from './airhint-limit-key';
+import { moscowDate } from './price-check';
 import { reportEvent } from './report-event';
 import { isIP } from 'node:net';
 import { sql } from 'drizzle-orm';
 import { getUsageDb } from '@/db/client';
-import { airhintUsage, apiUsage, apiAlerts, reportDays } from '@/db/schema';
+import { apiUsage, apiAlerts, reportDays } from '@/db/schema';
 
-export function clientHash(ip: string) {
-  const address = isIP(ip) === 6 ? new URL('http://[' + ip + ']').hostname : ip;
-  return createHash('sha256').update(address).digest('hex');
+function normalizedAddress(ip: string) {
+  return isIP(ip) === 6 ? new URL('http://[' + ip + ']').hostname : ip;
+}
+
+export function clientHash(ip: string, now = new Date()) {
+  return createHmac('sha256', loadLimitKey())
+    .update(moscowDate(now) + ':' + normalizedAddress(ip))
+    .digest('hex');
 }
 
 export async function reserveAirHint(ip: string | null) {
   if (!ip || !isIP(ip)) return false;
   const db = getUsageDb();
   if (!db) return false;
-  const client = clientHash(ip);
-  const result = await db
-    .insert(airhintUsage)
-    .values({
-      client,
-      day: sql`(clock_timestamp() at time zone 'Europe/Moscow')::date`,
-      attempts: 1,
-    })
-    .onConflictDoUpdate({
-      target: [airhintUsage.client, airhintUsage.day],
-      set: { attempts: sql`${airhintUsage.attempts}+1` },
-      setWhere: sql`${airhintUsage.attempts}<20`,
-    })
-    .returning({ attempts: airhintUsage.attempts });
-  const attempts = result[0]?.attempts;
+  const now = new Date();
+  const day = moscowDate(now);
+  const client = clientHash(ip, now);
+  const legacy = createHash('sha256').update(normalizedAddress(ip)).digest('hex');
+  const result = await db.execute<{ attempts: number }>(sql`
+    INSERT INTO airhint_usage (client, day, attempts)
+    SELECT ${client}, ${day}::date, prior.attempts + 1
+    FROM (
+      SELECT coalesce(max(attempts), 0) AS attempts FROM airhint_usage
+      WHERE client = ${legacy} AND day = ${day}::date
+    ) prior
+    WHERE prior.attempts < 20 AND ${day}::date = (clock_timestamp() AT TIME ZONE 'Europe/Moscow')::date
+    ON CONFLICT (client, day) DO UPDATE SET attempts = airhint_usage.attempts + 1
+    WHERE airhint_usage.attempts < 20
+    RETURNING attempts
+  `);
+  const attempts = result.rows[0]?.attempts;
   if (attempts === 20) reportEvent({ type: 'daily', client: client.slice(0, 8) });
   if (!attempts) reportEvent({ type: 'blocked', client: client.slice(0, 8) });
-  return result.length === 1;
+  return result.rows.length === 1;
 }
 export async function recordApiUsage(
   provider: 'airhint' | 'smartcaptcha',

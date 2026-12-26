@@ -48,10 +48,10 @@ export function createMonitor(send: (message: string) => void) {
     const { client } = input;
     if (typeof client !== 'string' || !/^[a-f0-9]{8}$/.test(client)) return;
     if (input.type === 'daily') {
-      send(prefix + 'Клиент ' + client + ' достиг лимита AirHint: 20 попыток за сутки.');
+      send(prefix + 'Достигнут лимит AirHint: 20 попыток за сутки.');
     } else if (input.type === 'blocked') {
       const times = (blocks.get(client) ?? []).filter((time) => time > now - windowMs);
-      if (times.length === 9) send(prefix + 'Клиент ' + client + ': 10 блокировок за пять минут.');
+      if (times.length === 9) send(prefix + '10 блокировок за пять минут.');
       times.push(now);
       blocks.delete(client);
       if (blocks.size >= 10000) blocks.delete(blocks.keys().next().value!);

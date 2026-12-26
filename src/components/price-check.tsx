@@ -30,7 +30,6 @@ import { ConsentBanner } from './analytics';
 import { LegalFooter } from './legal-footer';
 import { Button } from './ui/button';
 import { useKeyboardScrollRestore } from './use-keyboard-scroll-restore';
-import { searchTicket } from '@/lib/search-result-url';
 
 const fieldClass =
   'date-control relative grid min-h-14 min-w-0 content-center py-2 pl-4 pr-9 text-left';
@@ -174,18 +173,12 @@ export function PriceCheck({
   useEffect(() => {
     const id = result?.sharePath?.match(/^\/forecast\/([a-f0-9-]{36})$/i)?.[1];
     if (!id || !origin || !destination || !airline || amount === null) return;
-    const ticket = searchTicket({
-      originCode: origin.code,
-      destinationCode: destination.code,
-      ...dates,
-      airline,
-      amount,
-    });
-    window.history.replaceState(null, '', `/search/${ticket}/${id}`);
+    window.history.replaceState(null, '', `/forecast/${id}`);
   }, [result, origin, destination, dates, airline, amount]);
 
   function openForm(clearPrice: boolean) {
-    if (window.location.pathname.startsWith('/search/')) window.history.replaceState(null, '', '/');
+    if (window.location.pathname.startsWith('/forecast/'))
+      window.history.replaceState(null, '', '/');
     trackStep('return_to_form', clearPrice ? 'another' : 'edit');
     savePriceCheck(null);
     returnToForm.current = true;

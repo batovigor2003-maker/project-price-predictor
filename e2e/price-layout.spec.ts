@@ -446,13 +446,15 @@ test('shows a single forecast card and keeps the second action below the first s
       { id, result },
     );
     await page.reload();
-    const searchPath = '/search/SVO-LED-2099-12-24-SU-86000/' + id;
+    const searchPath = '/forecast/' + id;
     await expect(page).toHaveURL(searchPath);
     await expect(purchaseLink).toHaveAccessibleName('Купить билет на Авиасейлс');
     const route = (await header.locator('h1').boundingBox())!;
     await page.touchscreen.tap(route.x + 10, route.y + 10);
     await expect(page).toHaveURL('/');
-    await page.goto(searchPath);
+    await page.goto('/search/SVO-LED-2099-12-24-SU-86000/' + id);
+    await expect(page).toHaveURL(searchPath);
+    await page.reload();
     await page.getByRole('button', { name: 'Настройки cookie', exact: true }).click();
     await expect(page.getByRole('dialog', { name: 'Настройки cookie' })).toBeVisible();
     await page.keyboard.press('Escape');
@@ -461,6 +463,41 @@ test('shows a single forecast card and keeps the second action below the first s
 
     await expect(page.locator('.price-forecast-card')).toContainText('Лучше купить сейчас');
     await expect(page.locator('meta[name=robots]')).toHaveAttribute('content', /noindex/);
+  } finally {
+    await db.end();
+  }
+});
+
+test('expired forecasts expose no metadata or preview before cleanup', async ({ page }) => {
+  if (!process.env.DATABASE_URL?.endsWith('/checkbilet_test'))
+    throw new Error('Test database required');
+  const db = new Pool({ connectionString: process.env.DATABASE_URL });
+  try {
+    const {
+      rows: [{ id }],
+    } = await db.query(
+      'INSERT INTO shared_forecasts(fare,original_result,latest_result) VALUES ($1,$2,$2) RETURNING id',
+      [
+        {
+          originCode: 'SVO',
+          destinationCode: 'LED',
+          airline: 'SU',
+          departureDate: '2000-01-01',
+          returnDate: null,
+          amount: 86000,
+        },
+        { forecast: { suggestion: 'Buy', dropProbability: 32 } },
+      ],
+    );
+    const path = '/forecast/' + id;
+    const response = await page.request.get(path, { maxRedirects: 0 });
+    expect(await response.text()).not.toContain('og:image');
+    expect((await page.request.get(path + '/preview')).status()).toBe(404);
+    await page.goto(path);
+    await expect(page).toHaveURL('/');
+    await expect(page.getByRole('button', { name: 'Проверить цену' })).toBeVisible();
+    const refresh = await page.request.patch('/api/shared-forecasts/' + id);
+    expect(await refresh.json()).toEqual({ status: 'expired' });
   } finally {
     await db.end();
   }
