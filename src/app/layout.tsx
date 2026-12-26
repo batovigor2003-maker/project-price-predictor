@@ -5,7 +5,8 @@ import './globals.css';
 
 export const metadata: Metadata = {
   title: 'Чекбилет — когда покупать авиабилет',
-  description: 'Демонстрационный прогноз изменения цены авиабилета на ближайшие 7 дней.',
+  description:
+    'Проверьте цену билета на прямой рейс для одного взрослого в экономклассе. Узнайте вероятность снижения цены до вылета.',
 };
 
 export const viewport: Viewport = { viewportFit: 'cover', interactiveWidget: 'resizes-content' };

@@ -1,3 +1,6 @@
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
 
 const baseURL = 'http://127.0.0.1:3101';
@@ -12,6 +15,7 @@ export default defineConfig({
       DASHBOARD_USER: 'test',
       DASHBOARD_PASSWORD: 'test-only-password',
       ENABLE_FLIGHT_SEARCH: '1',
+      AIRHINT_LIMIT_KEY_DIR: mkdtempSync(join(tmpdir(), 'checkbilet-limit-')),
       AIRHINT_API_KEY: 'unused-in-limit-test',
     },
   },

@@ -20,8 +20,11 @@ export function getForecastClient(headers: Headers) {
 }
 
 export function reportRateLimit(client: string | null) {
-  if (client && process.env.MONITOR_URL) {
+  if (!client || !process.env.MONITOR_URL) return;
+  try {
     reportEvent({ type: 'blocked', client: clientHash(client).slice(0, 8) });
+  } catch {
+    console.warn('AirHint limit key unavailable');
   }
 }
 

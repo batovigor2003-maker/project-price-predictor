@@ -1,3 +1,6 @@
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { expect, test, vi } from 'vitest';
 import { createMonitor } from '../src/lib/monitoring';
 import { notifyMax } from '../src/lib/max-notifications';
@@ -30,7 +33,8 @@ test('one client must reach ten blocks in a rolling five minute window', () => {
   monitor.event({ type: 'blocked', client }, 300010);
   monitor.event({ type: 'blocked', client }, 300011);
   expect(send).toHaveBeenCalledTimes(1);
-  expect(send).toHaveBeenCalledWith(expect.stringContaining(client));
+  expect(send).toHaveBeenCalledWith(expect.stringContaining('10 блокировок'));
+  expect(JSON.stringify(send.mock.calls)).not.toContain(client);
   monitor.event({ type: 'blocked', client: '192.0.2.1' }, 300012);
   expect(send).toHaveBeenCalledTimes(1);
 });
@@ -51,7 +55,7 @@ test('application errors are reported immediately and then summarized every five
   expect(send).toHaveBeenCalledTimes(3);
 });
 
-test('only known provider events and short client identifiers are delivered', () => {
+test('only known provider events and aggregate counts are delivered', () => {
   const send = vi.fn();
   const monitor = createMonitor(send);
   monitor.event({ type: 'daily', client: 'aabbccdd' }, 0);
@@ -62,6 +66,7 @@ test('only known provider events and short client identifiers are delivered', ()
   monitor.event({ type: 'provider', provider: 'smartcaptcha', kind: '429' }, 0);
   monitor.event({ type: 'provider', provider: 'airhint', kind: '10000' }, 0);
   expect(send).toHaveBeenCalledTimes(5);
+  expect(JSON.stringify(send.mock.calls)).not.toContain('aabbccdd');
   expect(send).toHaveBeenCalledWith(expect.stringContaining('20'));
   expect(send).toHaveBeenCalledWith(expect.stringContaining('AirHint'));
   expect(send).toHaveBeenCalledWith(expect.stringContaining('SmartCaptcha'));
@@ -80,6 +85,7 @@ test('MAX receives only a private message and a rejected delivery hides the toke
 
 test('the app sends only the short identifier for a proxy rejection', async () => {
   const { POST } = await import('../src/app/api/price-check/route');
+  vi.stubEnv('AIRHINT_LIMIT_KEY_DIR', mkdtempSync(join(tmpdir(), 'checkbilet-limit-')));
   vi.stubEnv('MONITOR_URL', 'http://monitor:3101');
   const fetch = vi
     .spyOn(globalThis, 'fetch')
@@ -101,7 +107,7 @@ test('the app sends only the short identifier for a proxy rejection', async () =
     });
     expect(JSON.parse(String(fetch.mock.calls[0][1]?.body))).toEqual({
       type: 'blocked',
-      client: '37fcff24',
+      client: expect.stringMatching(/^[a-f0-9]{8}$/),
     });
   } finally {
     vi.restoreAllMocks();

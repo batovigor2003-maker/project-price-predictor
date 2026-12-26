@@ -1,5 +1,6 @@
 import { readFile, statfs } from 'node:fs/promises';
 import { Pool } from 'pg';
+import { cleanForecasts, cleanHistory, cleanLimits } from '../src/lib/history-cleanup.ts';
 import { hostUsage, moscowDay } from '../src/lib/daily-report.ts';
 import {
   loadReport,
@@ -81,6 +82,7 @@ if (process.argv.includes('--test')) {
     let previous = '';
     let reporting = false;
     let cleanupDay = '';
+    let cleanupFailed = false;
 
     async function collect() {
       const now = new Date();
@@ -101,14 +103,32 @@ if (process.argv.includes('--test')) {
       if (reporting) return;
       reporting = true;
       try {
+        const client = await pool.connect();
+        try {
+          await client.query('BEGIN');
+          await cleanHistory(client);
+          if (cleanupDay !== moscowDay(now)) {
+            await cleanForecasts(client, moscowDay(now));
+            await cleanLimits(client, moscowDay(now));
+          }
+          await client.query('COMMIT');
+          cleanupFailed = false;
+        } catch (error) {
+          await client.query('ROLLBACK');
+          if (!cleanupFailed)
+            await deliver('Чекбилет. Ошибка очистки истории. Повторим через минуту.');
+          cleanupFailed = true;
+          throw error;
+        } finally {
+          client.release();
+        }
         await sendDueReports(pool, now, (text) => notifyMax(token, user, text));
         const day = moscowDay(now);
         if (cleanupDay !== day) {
           await pool.query(
-            "DELETE FROM price_checks WHERE created_at < now() - interval '12 months'",
+            "DELETE FROM price_checks WHERE history_key IS NULL AND created_at < now() - interval '12 months'",
           );
           await pool.query("DELETE FROM api_calls WHERE created_at < now() - interval '12 months'");
-          await pool.query('DELETE FROM analytics_consents WHERE expires_at <= now()');
           await pool.query(
             "DELETE FROM daily_events WHERE event IN ('purchase_direct','purchase_partner','travelpayouts_missing_token','travelpayouts_local_limit') AND day < (now() AT TIME ZONE 'Europe/Moscow')::date - interval '12 months'",
           );

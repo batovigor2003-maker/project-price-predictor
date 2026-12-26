@@ -19,6 +19,11 @@ export function CookieSettings({ details = false }: { details?: boolean }) {
       {details && (
         <>
           <p>{decision ? status : 'Проверяем настройки…'}</p>
+          {(decision?.analyticsUntil || decision?.adsUntil) && (
+            <p>
+              <a href="mailto:questions2ib@yandex.ru">Отозвать согласие по email</a>
+            </p>
+          )}
           <p>
             <a href="/consent">Согласие на обработку данных</a>
           </p>
@@ -111,8 +116,8 @@ function SettingsSheet({ trigger, close }: { trigger: HTMLButtonElement; close: 
             <h3>Отозвать согласие?</h3>
             <p>Отключим аналитику и рекламу. Проверка цены и покупка останутся доступны.</p>
             <p>
-              Ранее собранная история хранится до 12 месяцев. Чтобы запросить удаление, напишите на{' '}
-              <a href="mailto:questions2ib@yandex.ru">questions2ib@yandex.ru</a>.
+              Связанную историю удалим в срок до 30 дней, если нет другого законного основания для
+              хранения. Отдельное заявление не требуется.
             </p>
           </>
         ) : (

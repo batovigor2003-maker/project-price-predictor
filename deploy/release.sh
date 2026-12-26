@@ -58,6 +58,9 @@ else
   printf 'Previous running image: none (first release)\n'
 fi
 
+step='initializing the daily limit key'
+"${compose[@]}" run --rm --no-deps app node --input-type=module -e 'import { loadLimitKey } from "./src/lib/airhint-limit-key.ts"; loadLimitKey();'
+
 step='starting PostgreSQL'
 "${compose[@]}" up -d --wait --wait-timeout 90 postgres
 

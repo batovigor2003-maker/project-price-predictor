@@ -1,6 +1,12 @@
 import { expect, test, vi } from 'vitest';
-import { attribution, trackGoal, trackStep } from '../src/lib/attribution';
-import { trackedFetch, recordCheck, recordDemand } from '../src/lib/analytics';
+import {
+  attribution,
+  campaign,
+  analyticsLocation,
+  trackGoal,
+  trackStep,
+} from '../src/lib/attribution';
+import { trackedFetch, checkValues, recordDemand } from '../src/lib/analytics';
 const values = vi.fn();
 vi.mock('@/db/client', () => ({ getUsageDb: () => ({ insert: () => ({ values }) }) }));
 test('a check without consent only increments the daily total', async () => {
@@ -62,7 +68,7 @@ test('records a failed API call without credentials or invented costs', async ()
   }
 });
 test('records cached advice with price and sanitized attribution', async () => {
-  await recordCheck(
+  const check = checkValues(
     {
       originCode: 'SVO',
       destinationCode: 'AER',
@@ -74,9 +80,11 @@ test('records cached advice with price and sanitized attribution', async () => {
     { forecast: { suggestion: 'Wait', dropProbability: 55 } },
     'cache',
     { utm_source: 'vk', token: 'secret' },
+    'private-key',
   );
-  expect(values).toHaveBeenLastCalledWith(
+  expect(check).toEqual(
     expect.objectContaining({
+      historyKey: 'private-key',
       amount: 9500,
       source: 'cache',
       suggestion: 'Wait',
@@ -100,4 +108,34 @@ test('sends only the goal name', () => {
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+test('drops contact details and unique IDs from campaign tags', () => {
+  expect(
+    campaign({
+      utm_source: 'mail@example.org',
+      utm_medium: '+7 (999) 123-45-67',
+      utm_campaign: 'spring_2026',
+      utm_content: '1234567890',
+      utm_term: '123e4567-e89b-12d3-a456-426614174000',
+    }),
+  ).toEqual({ utm_campaign: 'spring_2026' });
+});
+
+test('analytics never gets the ticket URL, query or private referrer', () => {
+  expect(
+    analyticsLocation('/forecast/123?price=1000', 'https://checkbilet.ru/?email=private'),
+  ).toEqual({
+    url: 'https://app.checkbilet.ru/forecast',
+    referer: 'https://checkbilet.ru/',
+  });
+  expect(
+    analyticsLocation(
+      '/search/SVO-LED-2099-12-24-SU-86000/123',
+      'https://app.checkbilet.ru/forecast/123',
+    ),
+  ).toEqual({
+    url: 'https://app.checkbilet.ru/forecast',
+    referer: 'https://app.checkbilet.ru/',
+  });
 });

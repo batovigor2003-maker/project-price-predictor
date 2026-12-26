@@ -70,6 +70,7 @@ export function ForecastBanner() {
     });
     if (!script.isConnected) {
       script.async = true;
+      script.referrerPolicy = 'no-referrer';
       script.src = loader;
       document.head.append(script);
     }

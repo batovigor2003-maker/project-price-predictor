@@ -18,3 +18,6 @@
 !scripts/
 !scripts/seed.ts
 !scripts/monitor.ts
+!scripts/withdraw-consent.ts
+!scripts/destruction-documents.ts
+!scripts/legacy-cleanup.ts

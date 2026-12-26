@@ -19,10 +19,13 @@ services:
       IGNAV_API_KEY: ${IGNAV_API_KEY:-}
       SMARTCAPTCHA_SITE_KEY: ${SMARTCAPTCHA_SITE_KEY:-}
       SMARTCAPTCHA_SERVER_KEY: ${SMARTCAPTCHA_SERVER_KEY:-}
+      AIRHINT_LIMIT_KEY_DIR: /var/lib/checkbilet/airhint
       AIRHINT_API_KEY: ${AIRHINT_API_KEY:-}
       ENABLE_FLIGHT_SEARCH: ${ENABLE_FLIGHT_SEARCH:-0}
       ENABLE_FORECAST_ADS: ${ENABLE_FORECAST_ADS:-0}
       ENABLE_TRAVELPAYOUTS_DRIVE: ${ENABLE_TRAVELPAYOUTS_DRIVE:-0}
+    volumes:
+      - checkbilet_airhint_key:/var/lib/checkbilet/airhint
     ports:
       - '127.0.0.1:3100:3000'
     logging: *logging
@@ -73,4 +76,5 @@ services:
     logging: *logging
 
 volumes:
+  checkbilet_airhint_key:
   checkbilet_postgres:

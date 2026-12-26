@@ -4,13 +4,13 @@ export const formatRub = (value: number): string =>
 
 // Demo data shown on the landing (illustration only, not real prices).
 export const DEMO = {
-  from: { code: "MOW", city: "Москва" },
+  from: { code: "SVO", city: "Москва" },
   to: { code: "AER", city: "Сочи" },
-  trip: "12–19 дек · 2 пасс.",
+  trip: "12–19 дек · 1 взрослый",
   price: "10 150 ₽",
   boughtYesterdayRub: 10150,
   todayRub: 8940,
-  chartTitle: "Москва → Сочи · прогноз 7 дней",
+  chartTitle: "Москва → Сочи · пример",
 };
 
 // Forecast states: 0 = goes down, 1 = goes up, 2 = no change.

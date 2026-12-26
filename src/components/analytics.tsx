@@ -3,7 +3,14 @@ import { createContext, useContext, useEffect, useState, useRef, type ReactNode 
 import { usePathname } from 'next/navigation';
 import { consentVersion, settingsVersion, mayLoadAnalytics, type Choice } from '@/lib/consent';
 import { Button } from './ui/button';
-import { counter, countEvent, currentCampaign, trackStep } from '@/lib/attribution';
+import {
+  analyticsLocation,
+  counter,
+  countEvent,
+  currentCampaign,
+  trackStep,
+  setAnalyticsCheck,
+} from '@/lib/attribution';
 
 type Decision = {
   choice: Choice;
@@ -23,6 +30,23 @@ const ConsentContext = createContext<{
 
 export function useConsent() {
   return useContext(ConsentContext);
+}
+
+function clearAnalyticsStorage() {
+  try {
+    sessionStorage.removeItem('checkbilet.campaign');
+    for (const storage of [localStorage, sessionStorage]) {
+      for (const key of Object.keys(storage)) {
+        if (key.startsWith('_ym')) storage.removeItem(key);
+      }
+    }
+  } catch {
+    // Storage may be disabled in the browser.
+  }
+  for (const cookie of document.cookie.split(';')) {
+    const name = cookie.split('=')[0].trim();
+    if (name.startsWith('_ym')) document.cookie = name + '=; Max-Age=0; Path=/';
+  }
 }
 
 export function Analytics({ children }: { children: ReactNode }) {
@@ -75,9 +99,14 @@ export function Analytics({ children }: { children: ReactNode }) {
         void load();
       }
     };
+    const resume = () => {
+      if (document.visibilityState === 'visible') void load();
+    };
+    document.addEventListener('visibilitychange', resume);
     window.addEventListener('storage', sync);
     window.addEventListener('pageshow', restore);
     return () => {
+      document.removeEventListener('visibilitychange', resume);
       window.removeEventListener('storage', sync);
       window.removeEventListener('pageshow', restore);
     };
@@ -135,14 +164,22 @@ export function Analytics({ children }: { children: ReactNode }) {
   }
 
   useEffect(() => {
-    if (choice !== 'accepted') {
-      try {
-        sessionStorage.removeItem('checkbilet.campaign');
-      } catch {
-        // Storage may be disabled in the browser.
-      }
-    }
+    if (choice !== 'accepted') clearAnalyticsStorage();
     if (!mayLoadAnalytics(location.hostname, choice) || window.ym) return;
+    const revision = decision?.revision;
+    setAnalyticsCheck(async () => {
+      try {
+        const response = await fetch('/api/consent', { cache: 'no-store' });
+        if (response.ok) {
+          const latest = await response.json();
+          if (latest.analyticsUntil && latest.revision === revision) return true;
+          setDecision(latest);
+        } else setPaused(true);
+      } catch {
+        setPaused(true);
+      }
+      return false;
+    });
     currentCampaign();
     const flags = window as unknown as Record<string, unknown>;
     flags['disableYaCounter' + counter] = false;
@@ -155,23 +192,27 @@ export function Analytics({ children }: { children: ReactNode }) {
       webvisor: false,
       clickmap: false,
       trackLinks: false,
-      accurateTrackBounce: true,
+      defer: true,
     });
+    const { url, referer } = analyticsLocation(location.pathname, document.referrer);
+    window.ym(counter, 'hit', url, { referer, title: 'Чекбилет' });
     if (document.referrer && new URL(document.referrer).hostname === 'checkbilet.ru')
       trackStep('entry', 'landing');
     if (new URLSearchParams(location.search).get('expired') === '1')
       trackStep('shared_view', 'expired');
     const script = document.createElement('script');
     script.async = true;
+    script.referrerPolicy = 'no-referrer';
     script.src = 'https://mc.yandex.ru/metrika/tag.js?id=' + counter;
     document.head.append(script);
     return () => {
+      setAnalyticsCheck(undefined);
       flags['disableYaCounter' + counter] = true;
       window.ym?.(counter, 'destruct', {});
       script.remove();
       delete window.ym;
     };
-  }, [choice]);
+  }, [choice, decision?.revision]);
 
   return (
     <ConsentContext.Provider value={{ ads, decision, choose, busy, error }}>
