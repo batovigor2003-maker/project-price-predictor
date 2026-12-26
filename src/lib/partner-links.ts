@@ -1,3 +1,4 @@
+import { recordDailyEvent, recordLinkRequest } from './analytics';
 import { isKnownAirport } from './airport-directory';
 import { aviasalesSearchUrl, isCalendarDate, moscowDate } from './price-check';
 
@@ -43,11 +44,20 @@ const recentRequests: number[] = [];
 
 export async function createPartnerLink(search: string) {
   const token = process.env.TRAVELPAYOUTS_API_TOKEN;
-  if (!token) return null;
+  if (!token) {
+    await recordDailyEvent('travelpayouts_missing_token').catch(() => false);
+    return null;
+  }
   const now = Date.now();
   while (recentRequests.length && recentRequests[0]! <= now - 60_000) recentRequests.shift();
-  if (recentRequests.length >= 100) return null;
+  if (recentRequests.length >= 100) {
+    await recordDailyEvent('travelpayouts_local_limit').catch(() => false);
+    return null;
+  }
   recentRequests.push(now);
+  const started = performance.now();
+  let status: number | null = null;
+  let outcome = 'network_error';
   try {
     const response = await fetch('https://api.travelpayouts.com/links/v1/create', {
       method: 'POST',
@@ -61,10 +71,19 @@ export async function createPartnerLink(search: string) {
       signal: AbortSignal.timeout(2000),
       cache: 'no-store',
     });
+    status = response.status;
+    outcome = 'http_error';
     if (!response.ok) return null;
+    outcome = 'invalid_link';
     const data = await response.json();
-    return partnerUrl(data.result?.links?.[0], search);
-  } catch {
+    const url = partnerUrl(data.result?.links?.[0], search);
+    if (url) outcome = 'success';
+    return url;
+  } catch (error) {
+    if (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError'))
+      outcome = 'timeout';
     return null;
+  } finally {
+    await recordLinkRequest(status, outcome, Math.round(performance.now() - started));
   }
 }

@@ -1,7 +1,12 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { partnerUrl, searchFromQuery } from '../src/lib/partner-links';
+import { createPartnerLink, partnerUrl, searchFromQuery } from '../src/lib/partner-links';
+
+const values = vi.fn();
+vi.mock('@/db/client', () => ({ getUsageDb: () => ({ insert: () => ({ values }) }) }));
 
 afterEach(() => {
+  vi.useRealTimers();
+  values.mockClear();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
 });
@@ -56,4 +61,42 @@ test('uses the marked destination returned by Travelpayouts', async () => {
   );
   expect(await response.json()).toEqual({ url: partner_url });
   expect(request).toHaveBeenCalledOnce();
+});
+
+test('counts an unusable HTTP 200 response and a timeout separately', async () => {
+  vi.stubEnv('TRAVELPAYOUTS_API_TOKEN', 'test-only');
+  vi.stubGlobal(
+    'fetch',
+    vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ result: { links: [{ code: 'failed' }] } }))
+      .mockRejectedValueOnce(new DOMException('Timed out', 'TimeoutError')),
+  );
+  expect(await createPartnerLink(url)).toBeNull();
+  expect(values).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      provider: 'travelpayouts',
+      status: 200,
+      outcome: 'invalid_link',
+      durationMs: expect.any(Number),
+    }),
+  );
+  expect(await createPartnerLink(url)).toBeNull();
+  expect(values).toHaveBeenLastCalledWith(
+    expect.objectContaining({ status: null, outcome: 'timeout' }),
+  );
+});
+
+test('counts a local skip without issuing another request', async () => {
+  vi.stubEnv('TRAVELPAYOUTS_API_TOKEN', 'test-only');
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2099-01-01'));
+  const request = vi.fn(async () => Response.json({ result: { links: [link] } }));
+  vi.stubGlobal('fetch', request);
+  for (let index = 0; index < 100; index++) await createPartnerLink(url);
+  expect(await createPartnerLink(url)).toBeNull();
+  expect(request).toHaveBeenCalledTimes(100);
+  expect(values).toHaveBeenLastCalledWith(
+    expect.objectContaining({ event: 'travelpayouts_local_limit' }),
+  );
 });

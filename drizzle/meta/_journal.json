@@ -78,6 +78,13 @@
       "when": 1798305611182,
       "tag": "0010_cookie-settings",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798309546336,
+      "tag": "0011_aviasales-monitoring",
+      "breakpoints": true
     }
   ]
 }

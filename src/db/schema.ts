@@ -169,6 +169,8 @@ export const apiCalls = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     provider: text('provider').notNull(),
     status: integer('http_status'),
+    durationMs: integer('duration_ms'),
+    outcome: text('outcome'),
     cost: real('cost'),
     currency: text('currency'),
   },

@@ -134,7 +134,7 @@ export function PriceCheckResults({
                 <a
                   data-tooltip-ignore="true"
                   onClick={() => {
-                    countEvent('purchase');
+                    countEvent(partnerLink ? 'purchase_partner' : 'purchase_direct');
                     trackGoal('aviasales_click');
                   }}
                   href={partnerLink ?? search}

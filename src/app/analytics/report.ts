@@ -1,6 +1,7 @@
 import { periods, rangeFor } from './periods';
 import type { loadDashboard } from '@/lib/dashboard';
 import type { metrikaReport } from '@/lib/metrika-report';
+import type { travelpayoutsReport } from '@/lib/travelpayouts-report';
 import type { rsyaReport } from '@/lib/rsya-report';
 
 const format = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
@@ -18,8 +19,18 @@ export function dashboardHtml(
   to: string,
   today: string,
   rsya: Awaited<ReturnType<typeof rsyaReport>>,
+  partner: Awaited<ReturnType<typeof travelpayoutsReport>>,
 ) {
-  const { demand, technical, providers, routes } = data;
+  const { demand, technical, providers, routes, aviasales } = data;
+  const classified = aviasales.direct + aviasales.partner;
+  const tracked = aviasales.started !== null && to >= aviasales.started;
+  const links = providers.find((row) => row.provider === 'travelpayouts');
+  const start = escape(aviasales.started ?? '—');
+  const updated = partner?.updated.toLocaleString('ru-RU', { timeZone: 'Europe/Moscow' });
+  const partnerReport = partner
+    ? `<dl>${metric('Клики Travelpayouts', partner.clicks)}${metric('Учтённые переходы', partner.redirects)}${metric('Подтверждённые бронирования', partner.paid)}${metric('В обработке', partner.processing)}${metric('Отменённые', partner.cancelled)}${metric('Подтверждённая комиссия', partner.confirmed, ' ₽')}${metric('Ожидаемая комиссия', partner.pending, ' ₽')}</dl>
+    <p>Период Travelpayouts ${escape(from)} — ${escape(to)}. Обновлено ${updated} (мск). Данные могут поступать с задержкой.</p>`
+    : '<p role="status">Статистика Travelpayouts недоступна.</p>';
   const calls = providers.reduce((sum, row) => sum + row.calls, 0);
   const availability = technical.samples
     ? 100 * (1 - technical.failures / technical.samples)
@@ -66,15 +77,23 @@ ${metrika ? '' : '<p role="status">Данные Метрики временно 
 <dl>${metric('Проверки цены', demand.checks)}${metric('С советом', demand.advice)}${metric('Без совета', demand.noAdvice)}${metric('Недоступно', demand.unavailable)}${metric('Дневной лимит', demand.limited)}${metric('Из кеша', demand.cached)}</dl>
 <h3>Популярные направления</h3>${routeRows ? '<table><tbody>' + routeRows + '</tbody></table>' : '<p>За этот период проверок нет.</p>'}
 <p>Учитываем дневные итоги и подробную историю. Исключаем обновления ссылок и проверки с метками qa / analytics.</p></section>
-<section aria-labelledby="business"><h2>Бизнес</h2><dl>${metric('Клики на Авиасейлз', metrika?.clicks)}${metric('Запросы к API', calls)}${metric('Выручка', null)}${metric('Расходы', null)}</dl>
-<p>Для расчёта денег нужны тарифы API и данные о продажах. Запросы включают тестовый трафик.</p>
+<section aria-labelledby="business"><h2>Бизнес</h2><dl>${metric('Клики на Авиасейлз · Метрика', metrika?.clicks)}${metric('Запросы к API', calls)}${metric('Комиссия Авиасейлс', partner?.confirmed, ' ₽')}${metric('Расходы', null)}</dl>
+<p>Учитываем подтверждённую комиссию по всему аккаунту. Для расчёта расходов нужны тарифы API. Запросы включают тестовый трафик.</p>
+<h3>Клики по кнопке покупки в Чекбилете</h3>
+<dl>${metric('Партнёрские клики', tracked ? aviasales.partner : null)}${metric('Обычные клики', tracked ? aviasales.direct : null)}${metric('Доля обычных кликов', classified ? (aviasales.direct * 100) / classified : null, ' %')}</dl>
+<p>Тип ссылки фиксируется при нажатии. Включены тестовые клики. Сбор с ${start} (мск). Доля рассчитана по кликам с известным типом ссылки.</p>
+<h3>Travelpayouts · Авиасейлс</h3><p>Все ссылки Авиасейлс по аккаунту, включая другие проекты и инструменты.</p>${partnerReport}
 <h3>РСЯ · Чекбилет</h3>
 <p>Баннер в прогнозе. Доход без НДС.</p>
 ${process.env.ENABLE_FORECAST_ADS === '1' ? '' : '<p>Показ баннера отключён.</p>'}
 ${rsya ? '' : '<p role="status">Статистика РСЯ недоступна.</p>'}
 <dl>${metric('Запросы рекламы', rsya?.requests)}${metric('Показы', rsya?.shows)}${metric('Видимые показы', rsya?.visible)}${metric('Клики', rsya?.clicks)}${metric('CTR', rsya?.ctr, ' %')}${metric('Доход РСЯ', rsya?.income, ' ₽')}${metric('Доход за 1000 видимых показов', rsya?.cpmv, ' ₽')}</dl>
+<h3>Запросы по поставщикам</h3>
 ${providerRows ? '<table><thead><tr><th>API</th><th>Запросы</th><th>Ошибки</th><th>Из них 429</th></tr></thead><tbody>' + providerRows + '</tbody></table>' : '<p>За этот период запросов к API нет.</p>'}</section>
 <section aria-labelledby="service"><h2>Сервис</h2><dl>${metric('Доступность', availability, ' %')}${metric('Проверки /health', technical.samples)}${metric('Сбоев /health', technical.failures)}${metric('Запросы к сервису', technical.requests)}${metric('Время ответа P95', technical.p95, ' мс')}${metric('Ошибки 5xx', technical.errors)}${metric('Блокировки 429', technical.blocked)}${metric('Достигли лимита AirHint, клиент-дни', technical.limited)}${metric('Пик CPU', technical.cpu, ' %')}${metric('Пик памяти', technical.ram, ' %')}${metric('Свободно на диске', technical.disk, ' ГиБ')}</dl>
-<p>Доступность по выполненным проверкам. P95 — время, за которое завершились 95 % запросов на проверку цены и обновление прогноза. Время московское.</p></section>
+<p>Доступность по выполненным проверкам. P95 — время, за которое завершились 95 % запросов на проверку цены и обновление прогноза. Время московское.</p><h3>Генерация ссылок Travelpayouts</h3>
+<dl>${metric('Запросы', tracked ? (links?.calls ?? 0) : null)}${metric('Успешные генерации', tracked ? aviasales.success : null)}${metric('Ошибки генерации', tracked ? (links?.errors ?? 0) : null)}${metric('Ответы 429', tracked ? (links?.limited ?? 0) : null)}${metric('Таймауты', tracked ? aviasales.timeouts : null)}${metric('Пропуски по лимиту', tracked ? aviasales.skipped : null)}${metric('Пропуски без токена', tracked ? aviasales.missingToken : null)}${metric('Медиана', aviasales.median, ' мс')}${metric('P95', aviasales.p95, ' мс')}</dl>
+<p>Сбор с ${start} (мск). Пропуски не входят в число запросов. Ошибки включают ответы без пригодной ссылки.</p></section>
+
 </main></body></html>`;
 }

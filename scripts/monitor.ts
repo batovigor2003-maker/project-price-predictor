@@ -109,6 +109,9 @@ if (process.argv.includes('--test')) {
           );
           await pool.query("DELETE FROM api_calls WHERE created_at < now() - interval '12 months'");
           await pool.query('DELETE FROM analytics_consents WHERE expires_at <= now()');
+          await pool.query(
+            "DELETE FROM daily_events WHERE event IN ('purchase_direct','purchase_partner','travelpayouts_missing_token','travelpayouts_local_limit') AND day < (now() AT TIME ZONE 'Europe/Moscow')::date - interval '12 months'",
+          );
           cleanupDay = day;
         }
       } catch {
