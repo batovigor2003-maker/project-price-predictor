@@ -84,6 +84,8 @@ test('accepts and revokes consent from the cookie page', async ({ page }) => {
   await page.reload();
   await expect(page.getByRole('region', { name: 'Настройки cookie' })).toBeHidden();
   await page.getByRole('link', { name: 'О данных и cookie' }).click();
+  await expect(page.getByRole('link', { name: 'Отозвать согласие по email' })).toHaveCount(0);
+  await expect(page.getByText(/в том же браузере/)).toBeVisible();
   await page.getByRole('button', { name: 'Настройки cookie', exact: true }).click();
   const sheet = page.getByRole('dialog');
   await expect(sheet.getByRole('switch', { name: 'Рекламные' })).toBeChecked();
