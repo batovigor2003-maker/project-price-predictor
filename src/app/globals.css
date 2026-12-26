@@ -2000,9 +2000,10 @@ html:has(.price-check-form-shell) {
 }
 .consent-banner {
   position: sticky;
-  bottom: max(var(--check-gap), env(safe-area-inset-bottom));
+  --banner-offset: max(var(--check-gap), env(safe-area-inset-bottom));
+  bottom: var(--banner-offset);
   z-index: 15;
-  margin: var(--check-space) auto;
+  margin: var(--check-space) auto var(--banner-offset);
   width: min(calc(100% - 2 * var(--check-space)), var(--check-width));
   padding: var(--check-space);
   border-radius: var(--check-tile);
@@ -2016,7 +2017,7 @@ html:has(.price-check-form-shell) {
 }
 .consent-banner a {
   color: var(--check-blue);
-  font-weight: 600;
+  font-weight: 400;
   text-decoration: underline;
 }
 .consent-banner > div {
@@ -2034,14 +2035,19 @@ html:has(.price-check-form-shell) {
   color: var(--check-light);
   background: var(--check-blue);
 }
-.consent-banner[data-inline='true'],
-body:has(.price-check-results-shell) .consent-banner {
+body:has(form:focus-within, .story-trigger:focus, dialog[open]) .consent-banner {
   position: static;
+}
+html:has(.consent-banner) {
+  scroll-padding-bottom: 9rem;
 }
 @media (max-width: 360px) {
   .consent-banner {
     font-size: 0.875rem;
     padding: var(--check-medium);
+  }
+  .consent-banner button {
+    font-size: var(--check-label);
   }
 }
 .legal-document {
