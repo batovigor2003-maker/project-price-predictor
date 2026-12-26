@@ -1,4 +1,4 @@
-import { trackGoal } from '@/lib/attribution';
+import { countEvent, trackGoal } from '@/lib/attribution';
 import { ArrowRight, ArrowRightLeft, Check, Clock } from 'lucide-react';
 import { useEffect, useState, type CSSProperties, type Ref } from 'react';
 import type { AirportOption } from '@/lib/airport-options';
@@ -133,7 +133,10 @@ export function PriceCheckResults({
               >
                 <a
                   data-tooltip-ignore="true"
-                  onClick={() => trackGoal('aviasales_click')}
+                  onClick={() => {
+                    countEvent('purchase');
+                    trackGoal('aviasales_click');
+                  }}
                   href={partnerLink ?? search}
                   target="_blank"
                   rel="noopener noreferrer"

@@ -1,5 +1,7 @@
 import { getUsageDb } from '@/db/client';
-import { apiCalls, priceChecks } from '@/db/schema';
+import { sql } from 'drizzle-orm';
+import { activeConsent } from './consent-store';
+import { apiCalls, dailyChecks, priceChecks } from '@/db/schema';
 import { campaign } from './attribution';
 import type { CheckedFare } from './price-check-service';
 import type { PriceCheckResult } from './price-check';
@@ -23,6 +25,47 @@ export async function trackedFetch(
   }
 }
 
+function outcome(result: PriceCheckResult | null | 'daily_limit') {
+  if (result === 'daily_limit') return result;
+  if (!result) return 'unavailable';
+  return result.forecast ? 'advice' : 'no_advice';
+}
+
+export async function recordDemand(
+  fare: CheckedFare,
+  result: PriceCheckResult | null | 'daily_limit',
+  source: 'cache' | 'check' | 'refresh',
+  utm: unknown,
+  consent: string | null,
+) {
+  try {
+    if (consent && (await activeConsent(consent))) return recordCheck(fare, result, source, utm);
+    if (source === 'refresh') return;
+    await getUsageDb()
+      ?.insert(dailyChecks)
+      .values({
+        day: sql`(now() AT TIME ZONE 'Europe/Moscow')::date`,
+        originCode: fare.originCode,
+        destinationCode: fare.destinationCode,
+        source,
+        outcome: outcome(result),
+        count: 1,
+      })
+      .onConflictDoUpdate({
+        target: [
+          dailyChecks.day,
+          dailyChecks.originCode,
+          dailyChecks.destinationCode,
+          dailyChecks.source,
+          dailyChecks.outcome,
+        ],
+        set: { count: sql`${dailyChecks.count} + 1` },
+      });
+  } catch {
+    console.warn('Demand analytics unavailable');
+  }
+}
+
 export async function recordCheck(
   fare: CheckedFare,
   result: PriceCheckResult | null | 'daily_limit',
@@ -42,14 +85,7 @@ export async function recordCheck(
         amount: fare.amount,
         source,
         utm: campaign(utm),
-        outcome:
-          result === 'daily_limit'
-            ? result
-            : !data
-              ? 'unavailable'
-              : data.forecast
-                ? 'advice'
-                : 'no_advice',
+        outcome: outcome(result),
         suggestion: data?.forecast?.suggestion,
         probability: data?.forecast?.dropProbability,
         minPrice: data?.historicalRange?.min,

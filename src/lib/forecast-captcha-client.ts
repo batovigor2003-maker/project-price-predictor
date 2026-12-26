@@ -124,7 +124,7 @@ export function createPriceCheckRequester(verify = requestCaptchaToken) {
       trackStep('captcha', 'token_received');
     }
 
-    const utm = currentCampaign();
+    const utm = typeof window !== 'undefined' && window.ym ? currentCampaign() : {};
     const response = await fetch('/api/price-check', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

@@ -36,6 +36,41 @@ export const tickets = pgTable('tickets', {
 
 export type Ticket = typeof tickets.$inferSelect;
 
+export const dailyEvents = pgTable(
+  'daily_events',
+  {
+    day: date('day').notNull(),
+    event: text('event').notNull(),
+    count: integer('count').notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.day, table.event] })],
+);
+
+export const dailyChecks = pgTable(
+  'daily_checks',
+  {
+    day: date('day').notNull(),
+    originCode: text('origin_code').notNull(),
+    destinationCode: text('destination_code').notNull(),
+    source: text('source').notNull(),
+    outcome: text('outcome').notNull(),
+    count: integer('count').notNull(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.day, table.originCode, table.destinationCode, table.source, table.outcome],
+    }),
+  ],
+);
+
+export const analyticsConsents = pgTable('analytics_consents', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  version: text('version').notNull(),
+  acceptedAt: timestamp('accepted_at', { withTimezone: true }).defaultNow().notNull(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  revokedAt: timestamp('revoked_at', { withTimezone: true }),
+});
+
 export const sharedForecasts = pgTable('shared_forecasts', {
   id: uuid('id').primaryKey().defaultRandom(),
   fare: jsonb('fare').$type<CheckedFare>().notNull(),

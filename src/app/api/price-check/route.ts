@@ -1,3 +1,4 @@
+import { consentId } from '@/lib/consent-store';
 import { trackRequest } from '@/lib/daily-report';
 import { reportEvent } from '@/lib/report-event';
 import { NextResponse } from 'next/server';
@@ -44,7 +45,13 @@ async function handleRequest(request: Request) {
     }
   }
 
-  const result = await checkFareWithCache(fare, request.signal, client, body.utm);
+  const result = await checkFareWithCache(
+    fare,
+    request.signal,
+    client,
+    body.utm,
+    consentId(request),
+  );
   if (result === 'daily_limit')
     return NextResponse.json(
       { code: result },

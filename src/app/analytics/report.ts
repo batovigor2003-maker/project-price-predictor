@@ -53,14 +53,19 @@ ${periods
 <label>По <input type="date" name="to" required value="${to}" max="${today}"></label><button>Показать</button></form></header>
 <nav aria-label="Разделы аналитики"><a id="product" href="#product">Продукт</a><a id="business" href="#business">Бизнес</a><a id="service" href="#service">Сервис</a></nav>
 <section aria-labelledby="product"><h2>Продукт</h2>
+<h3>События на сайте</h3>
+<dl>${metric('Открытия страниц', data.events.opens)}${metric('Клики по кнопке покупки', data.events.purchases)}</dl>
+<p>Считаем события без идентификаторов. Повторные открытия и клики учитываются отдельно.</p>
+<h3>Яндекс Метрика</h3>
 ${metrika ? '' : '<p role="status">Данные Метрики временно недоступны. Показатели посещаемости и целей отмечены прочерком.</p>'}
 <dl>${metric('Посетители', metrika?.users)}${metric('Визиты', metrika?.visits)}${metric('Отправки формы', metrika?.submitted)}${metric('Показы результата', metrika?.results)}${metric('Ошибки проверки', metrika?.errors)}${metric('Поделились прогнозом', metrika?.shared)}</dl>
 <h3>Доля визитов с достижением цели</h3>
 <dl>${metric('Отправка формы', metrika?.submitConversion, ' %')}${metric('Результат проверки', metrika?.resultConversion, ' %')}${metric('Клик на Авиасейлз', metrika?.clickConversion, ' %')}</dl>
-<p>Метрика учитывает достижения целей. Один посетитель может выполнить действие несколько раз.</p>
+<p>Метрика учитывает действия посетителей, разрешивших аналитику. Один посетитель может выполнить действие несколько раз.</p>
+<h3>Все проверки на сервере</h3>
 <dl>${metric('Проверки цены', demand.checks)}${metric('С советом', demand.advice)}${metric('Без совета', demand.noAdvice)}${metric('Недоступно', demand.unavailable)}${metric('Дневной лимит', demand.limited)}${metric('Из кеша', demand.cached)}</dl>
 <h3>Популярные направления</h3>${routeRows ? '<table><tbody>' + routeRows + '</tbody></table>' : '<p>За этот период проверок нет.</p>'}
-<p>В спросе исключены обновления ссылок и тестовая кампания qa / analytics.</p></section>
+<p>Учитываем дневные итоги и подробную историю. Исключаем обновления ссылок и проверки с метками qa / analytics.</p></section>
 <section aria-labelledby="business"><h2>Бизнес</h2><dl>${metric('Клики на Авиасейлз', metrika?.clicks)}${metric('Запросы к API', calls)}${metric('Выручка', null)}${metric('Расходы', null)}</dl>
 <p>Для расчёта денег нужны тарифы API и данные о продажах. Запросы включают тестовый трафик.</p>
 <h3>РСЯ · Чекбилет</h3>

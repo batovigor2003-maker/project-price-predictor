@@ -7,7 +7,7 @@ export function LegalDocument({ title, children }: { title: string; children: Re
       <a href="/">← Чекбилет</a>
       <h1 className="text-xl font-semibold">{title}</h1>
       <p>Документ действует для checkbilet.ru и app.checkbilet.ru.</p>
-      <p>Редакция от 25 декабря 2026 года.</p>
+      <p>Редакция от 26 декабря 2026 года.</p>
       {children}
       <h2>Владелец сайтов и оператор персональных данных</h2>
       <p>Индивидуальный предприниматель Батов Игорь Николаевич, ОГРНИП 325665800264319.</p>
