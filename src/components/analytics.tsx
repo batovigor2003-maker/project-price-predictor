@@ -22,27 +22,11 @@ export function Analytics({ children }: { children: ReactNode }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   const [expires, setExpires] = useState(0);
-  const [inline, setInline] = useState(false);
   const showBanner = path === '/' || path.startsWith('/forecast/') || path.startsWith('/search/');
 
   useEffect(() => {
     if (showBanner) countEvent('open');
   }, [path, showBanner]);
-
-  useEffect(() => {
-    if (!showBanner || choice !== null || inline) return;
-    const release = () => setInline(true);
-    const onFocus = (event: FocusEvent) => {
-      if (event.target instanceof Element && event.target.closest('form')) release();
-    };
-    if (window.scrollY > 0 || document.activeElement?.closest('form')) release();
-    window.addEventListener('scroll', release, { passive: true });
-    document.addEventListener('focusin', onFocus);
-    return () => {
-      window.removeEventListener('scroll', release);
-      document.removeEventListener('focusin', onFocus);
-    };
-  }, [showBanner, choice, inline]);
 
   useEffect(() => {
     let active = true;
@@ -152,12 +136,7 @@ export function Analytics({ children }: { children: ReactNode }) {
     <ConsentContext.Provider value={{ choice, choose, busy, error }}>
       {children}
       {showBanner && (choice === null || error || busy) && (
-        <aside
-          className="consent-banner"
-          data-inline={inline}
-          aria-label="Настройки cookie"
-          role="region"
-        >
+        <aside className="consent-banner" aria-label="Настройки cookie" role="region">
           <p>
             Используем cookie для работы сайта, аналитики и рекламы.{' '}
             <a href="/consent" target="_blank" rel="noopener">
@@ -172,7 +151,7 @@ export function Analytics({ children }: { children: ReactNode }) {
               variant="subtle"
               onClick={() => choose('declined')}
             >
-              Отклонить
+              Только основные
             </Button>
             <Button disabled={busy} type="button" onClick={() => choose('accepted')}>
               Принять все
