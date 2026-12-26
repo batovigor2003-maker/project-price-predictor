@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useRef } from 'react';
 import { useConsent } from './analytics';
-import { mayLoadAnalytics } from '@/lib/consent';
+import { mayLoadAds } from '@/lib/consent';
 
 const blockId = 'R-A-20742273-1';
 const renderTo = 'yandex_rtb_' + blockId;
@@ -28,14 +28,13 @@ declare global {
 
 export function ForecastBanner() {
   const slot = useRef<HTMLDivElement>(null);
-  const { choice } = useConsent();
+  const { ads } = useConsent();
 
   useLayoutEffect(() => {
     const container = slot.current;
     if (
       !container ||
-      !mayLoadAnalytics(location.hostname, choice) ||
-      document.documentElement.dataset.forecastAds !== 'on'
+      !mayLoadAds(location.hostname, ads, document.documentElement.dataset.forecastAds === 'on')
     )
       return;
     const callbacks = (window.yaContextCb ??= []);
@@ -76,10 +75,12 @@ export function ForecastBanner() {
     }
     return () => {
       active = false;
+      container.classList.remove('forecast-ad-active', 'forecast-ad-failed');
+      script.remove();
       script.removeEventListener('error', failed);
       if (rendered) window.Ya?.Context.AdvManager.destroy({ blockId });
     };
-  }, [choice]);
+  }, [ads]);
 
   return <div ref={slot} id={renderTo} className="forecast-ad" />;
 }

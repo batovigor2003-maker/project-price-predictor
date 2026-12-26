@@ -16,7 +16,7 @@ export function LegalDocument({ title, children }: { title: string; children: Re
         По вопросам обработки данных, работы сервиса и прав на материалы сайта пишите на{' '}
         <a href="mailto:questions2ib@yandex.ru">questions2ib@yandex.ru</a>.
       </p>
-      <LegalFooter />
+      <LegalFooter hideSettings={title === 'О данных и cookie'} />
     </main>
   );
 }

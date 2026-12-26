@@ -1,7 +1,7 @@
-import { and, eq, gt, isNull, sql } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { getUsageDb } from '@/db/client';
 import { analyticsConsents } from '@/db/schema';
-import { consentVersion } from './consent';
+import { consentVersion, permissions } from './consent';
 
 export const consentCookie = 'checkbilet-consent';
 export const declined = 'declined-' + consentVersion;
@@ -20,16 +20,6 @@ export async function activeConsent(id: string | null) {
   if (!id) return null;
   const db = getUsageDb();
   if (!db) return null;
-  const [grant] = await db
-    .select({ expiresAt: analyticsConsents.expiresAt })
-    .from(analyticsConsents)
-    .where(
-      and(
-        eq(analyticsConsents.id, id),
-        eq(analyticsConsents.version, consentVersion),
-        isNull(analyticsConsents.revokedAt),
-        gt(analyticsConsents.expiresAt, sql`now()`),
-      ),
-    );
-  return grant ?? null;
+  const [grant] = await db.select().from(analyticsConsents).where(eq(analyticsConsents.id, id));
+  return grant ? permissions(grant) : null;
 }

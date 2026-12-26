@@ -26,6 +26,7 @@ import { PriceCheckResults } from './price-check-results';
 import { PriceField, PriceInput } from './price-input';
 import { SuggestionField } from './suggestion-field';
 import { HomeStories } from './home-stories';
+import { ConsentBanner } from './analytics';
 import { LegalFooter } from './legal-footer';
 import { Button } from './ui/button';
 import { useKeyboardScrollRestore } from './use-keyboard-scroll-restore';
@@ -510,11 +511,16 @@ export function PriceCheck({
                   </div>
                 </form>
               </div>
-              <HomeStories coverLabels onForm={focusSearchForm} />
+              <div className="price-check-guides">
+                <HomeStories coverLabels onForm={focusSearchForm} />
+                <LegalFooter />
+                <ConsentBanner />
+              </div>
             </div>
           )}
         </section>
-        <LegalFooter />
+        {(result || pending) && <LegalFooter />}
+        {result && <ConsentBanner />}
         {calendar && (
           <FlightDateCalendar
             value={dates}

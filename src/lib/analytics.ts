@@ -39,7 +39,8 @@ export async function recordDemand(
   consent: string | null,
 ) {
   try {
-    if (consent && (await activeConsent(consent))) return recordCheck(fare, result, source, utm);
+    if (consent && (await activeConsent(consent))?.analyticsUntil)
+      return recordCheck(fare, result, source, utm);
     if (source === 'refresh') return;
     await getUsageDb()
       ?.insert(dailyChecks)
