@@ -84,6 +84,7 @@
   --muted: #687385;
   --line: #e7e9ed;
   --brand: #1951fc;
+  --success: #147c39;
   --brand-hover: #123fd2;
   --navy: #03195b;
   --cta: #ffd166;
@@ -1891,7 +1892,7 @@ html:has(.story-dialog[open]) {
   --check-yellow: #ffcf5e;
   --check-pink: #f9a5b3;
   --check-advice: #cef2d9;
-  --check-success: #147c39;
+  --check-success: var(--success);
   --check-space-badge: 0.75rem;
   --check-spark: #35bd75;
   --check-spark-gold: #ffbc37;
@@ -2532,5 +2533,113 @@ html:has(.consent-banner) {
     --check-stat: 2rem;
     --check-space: 1.25rem;
     --check-cover-gap: 0.75rem;
+  }
+}
+
+html[data-pull-refresh='pulling'] .pull-refresh,
+html[data-pull-refresh='loading'] .pull-refresh,
+html[data-pull-refresh='success'] .pull-refresh {
+  display: grid;
+}
+
+html[data-pull-refresh] {
+  overscroll-behavior-y: none;
+  --pull-height: 64px;
+}
+
+html[data-pull-refresh] .app-shell {
+  will-change: translate;
+  translate: 0 0;
+  transition: translate var(--motion-standard) var(--ease-out);
+}
+
+html[data-pull-refresh='loading'] .price-check-form-shell[data-restored='false'] form {
+  visibility: hidden;
+}
+
+html[data-pull-refresh='pulling'] .app-shell {
+  translate: 0 var(--pull-distance);
+  transition: none;
+}
+
+html[data-pull-refresh='loading'] .app-shell {
+  translate: 0 var(--pull-height);
+}
+
+html[data-pull-refresh='pulling'] .pull-refresh {
+  top: calc(env(safe-area-inset-top) + (var(--pull-distance) - var(--pull-size)) / 2);
+  opacity: clamp(0, calc(var(--pull-distance) / var(--pull-height)), 1);
+}
+
+.pull-refresh {
+  display: none;
+  --pull-size: 44px;
+  --pull-ring-size: 26px;
+  --pull-stroke: 3px;
+  --pull-offset: calc((var(--pull-height) - var(--pull-size)) / 2);
+  position: fixed;
+  top: calc(env(safe-area-inset-top) + var(--pull-offset));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 51;
+  pointer-events: none;
+  background: var(--surface);
+  width: var(--pull-size);
+  height: var(--pull-size);
+  place-items: center;
+  border-radius: 50%;
+  box-shadow: var(--shadow-card);
+}
+
+.pull-refresh-ring,
+.pull-refresh-check {
+  grid-area: 1 / 1;
+  transition: opacity var(--motion-fast) ease;
+}
+
+.pull-refresh-ring {
+  width: var(--pull-ring-size);
+  height: var(--pull-ring-size);
+  border: var(--pull-stroke) solid var(--line);
+  border-top-color: var(--brand);
+  border-right-color: var(--brand);
+  border-radius: 50%;
+  animation: pull-refresh-spin 800ms linear infinite;
+}
+
+.pull-refresh-check {
+  width: calc(var(--pull-ring-size) / 3);
+  height: calc(var(--pull-ring-size) * 2 / 3);
+  border: solid var(--success);
+  border-width: 0 var(--pull-stroke) var(--pull-stroke) 0;
+  transform: translateY(-10%) rotate(45deg);
+  opacity: 0;
+}
+
+html[data-pull-refresh='success'] .pull-refresh-ring {
+  opacity: 0;
+}
+
+html[data-pull-refresh='success'] .pull-refresh-check {
+  opacity: 1;
+}
+
+@keyframes pull-refresh-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-pull-refresh] .app-shell {
+    will-change: auto;
+    translate: none;
+    transition: none;
+  }
+
+  .pull-refresh-ring,
+  .pull-refresh-check {
+    animation: none;
+    transition: none;
   }
 }
