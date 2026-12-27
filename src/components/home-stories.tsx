@@ -114,6 +114,14 @@ export function HomeStories({
               key={story.id}
               type="button"
               className="story-trigger"
+              onPointerDown={(event) => {
+                if (event.isPrimary && event.button === 0) {
+                  event.currentTarget.dataset.pressed = 'true';
+                }
+              }}
+              onPointerUp={(event) => delete event.currentTarget.dataset.pressed}
+              onPointerCancel={(event) => delete event.currentTarget.dataset.pressed}
+              onPointerLeave={(event) => delete event.currentTarget.dataset.pressed}
               aria-label={coverLabels ? story.coverTitle : undefined}
               aria-haspopup="dialog"
               aria-description={isViewed ? 'Просмотрено' : 'Новая сторис'}
@@ -125,10 +133,12 @@ export function HomeStories({
                 show(index);
               }}
             >
-              <span
-                className={`story-icon story-theme-${story.theme}${isViewed ? ' story-icon-viewed' : ''}`}
-              >
-                <img src={story.thumbnail} alt="" />
+              <span className="story-cover">
+                <span
+                  className={`story-icon story-theme-${story.theme}${isViewed ? ' story-icon-viewed' : ''}`}
+                >
+                  <img src={story.thumbnail} alt="" />
+                </span>
               </span>
               <span>{coverLabels ? story.coverTitle : story.label}</span>
             </button>
