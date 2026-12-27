@@ -168,3 +168,77 @@ test.runIf(process.env.DATABASE_URL?.endsWith('/checkbilet_test'))(
     }
   },
 );
+
+test('AirHint alerts use the Moscow month and report only reached thresholds', async () => {
+  const { sendAirHintAlerts } = await import('../src/lib/daily-report-store');
+  const query = vi.fn().mockResolvedValue({ rows: [{ total: 4500 }], rowCount: 1 });
+  const pool = {
+    connect: async () => ({ query, release: vi.fn() }),
+  } as unknown as import('pg').Pool;
+  const send = vi.fn();
+  await sendAirHintAlerts(pool, new Date('2026-12-31T21:00:00Z'), send);
+  expect(query.mock.calls[0][1]).toEqual(['2027-01-01']);
+  expect(send.mock.calls.map(([text]) => text)).toEqual([
+    'Чекбилет. AirHint за январь 2027: достигнут порог 4 000. Использовано 4 500 из 5 000, осталось 500.',
+    'Чекбилет. AirHint за январь 2027: достигнут порог 4 500. Использовано 4 500 из 5 000, осталось 500.',
+  ]);
+});
+
+test.runIf(process.env.DATABASE_URL?.endsWith('/checkbilet_test'))(
+  'monthly AirHint alerts survive restarts, retry failed deliveries and reset at Moscow midnight',
+  async () => {
+    const { Pool } = await import('pg');
+    const { sendAirHintAlerts } = await import('../src/lib/daily-report-store');
+    const schema = 'alerts_test_' + crypto.randomUUID().replaceAll('-', '');
+    const admin = new Pool({ connectionString: process.env.DATABASE_URL });
+    await admin.query('CREATE SCHEMA ' + schema);
+    const pool = new Pool({
+      connectionString: process.env.DATABASE_URL,
+      options: '-c search_path=' + schema,
+    });
+    const send = vi.fn().mockResolvedValue(undefined);
+    const now = new Date('2027-01-31T20:59:59Z');
+    try {
+      await pool.query('CREATE TABLE api_calls (LIKE public.api_calls INCLUDING ALL)');
+      await pool.query('CREATE TABLE api_alerts (LIKE public.api_alerts INCLUDING ALL)');
+      await pool.query(`
+        INSERT INTO api_calls (provider, created_at, http_status)
+        SELECT 'airhint', '2026-12-31 21:00:00+00'::timestamptz, NULL FROM generate_series(1, 3999)
+        UNION ALL SELECT 'airhint', '2026-12-31 20:59:59+00', 200
+        UNION ALL SELECT 'smartcaptcha', '2027-01-01 00:00:00+00', 200
+      `);
+      await sendAirHintAlerts(pool, now, send);
+      expect(send).not.toHaveBeenCalled();
+      await pool.query(
+        "INSERT INTO api_calls (provider, created_at, http_status) VALUES ('airhint','2027-01-01',429)",
+      );
+      await Promise.all([sendAirHintAlerts(pool, now, send), sendAirHintAlerts(pool, now, send)]);
+      expect(send).toHaveBeenCalledTimes(1);
+      await pool.query(`
+        INSERT INTO api_calls (provider, created_at)
+        SELECT 'airhint', '2027-01-02' FROM generate_series(1, 800)
+      `);
+      send.mockRejectedValueOnce(new Error('MAX unavailable'));
+      await expect(sendAirHintAlerts(pool, now, send)).rejects.toThrow('MAX unavailable');
+      await sendAirHintAlerts(pool, now, send);
+      await sendAirHintAlerts(pool, now, send);
+      expect(send).toHaveBeenCalledTimes(4);
+      expect(send.mock.calls[2][0]).toContain('порог 4 500');
+      expect(send.mock.calls[3][0]).toContain('порог 4 800');
+      expect(send.mock.calls[3][0]).toContain('осталось 200');
+      const nextMonth = new Date('2027-01-31T21:00:00Z');
+      await sendAirHintAlerts(pool, nextMonth, send);
+      expect(send).toHaveBeenCalledTimes(4);
+      await pool.query(`
+        INSERT INTO api_calls (provider, created_at)
+        SELECT 'airhint', '2027-01-31 21:00:00+00' FROM generate_series(1, 4000)
+      `);
+      await sendAirHintAlerts(pool, nextMonth, send);
+      expect(send).toHaveBeenCalledTimes(5);
+      expect(send.mock.calls[4][0]).toContain('февраль 2027');
+    } finally {
+      await pool.end();
+      await admin.end();
+    }
+  },
+);

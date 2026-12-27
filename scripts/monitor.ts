@@ -6,6 +6,7 @@ import {
   loadReport,
   recordRequest,
   recordSample,
+  sendAirHintAlerts,
   sendDueReports,
 } from '../src/lib/daily-report-store.ts';
 import { createServer } from 'node:http';
@@ -103,6 +104,9 @@ if (process.argv.includes('--test')) {
       if (reporting) return;
       reporting = true;
       try {
+        await sendAirHintAlerts(pool, now, (text) => notifyMax(token, user, text)).catch(() => {
+          console.warn('AirHint usage alert failed');
+        });
         const client = await pool.connect();
         try {
           await client.query('BEGIN');
