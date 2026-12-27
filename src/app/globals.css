@@ -491,12 +491,26 @@ html.flight-sheet-open {
   font-size: 0.75rem;
   font-weight: 500;
 }
+.story-cover {
+  display: grid;
+  width: min(72px, 100%);
+  aspect-ratio: 1;
+  place-items: center;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .story-trigger .story-icon {
+    transition: width 100ms ease-out;
+  }
+  .story-trigger[data-pressed] .story-icon {
+    width: 95%;
+  }
+}
 .story-trigger[data-pointer-restored]:focus-visible {
   outline: none;
 }
 .story-icon {
   display: grid;
-  width: min(72px, 100%);
+  width: 100%;
   aspect-ratio: 1;
   place-items: center;
   overflow: hidden;
@@ -2221,9 +2235,11 @@ html:has(.consent-banner) {
   line-height: 1.15;
   text-wrap: balance;
 }
+.story-list-covers .story-cover {
+  width: 100%;
+}
 .story-list-covers .story-icon {
   position: relative;
-  width: 100%;
   border-radius: var(--check-space);
 }
 .story-list-covers .story-trigger > span:last-child {
