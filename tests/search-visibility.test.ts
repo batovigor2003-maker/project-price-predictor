@@ -31,3 +31,7 @@ test('landing discovery files belong to the landing host only', () => {
   const xml = readFileSync(path + 'sitemap.xml', 'utf8');
   expect(xml.match(/<loc>[^<]+<\/loc>/g)).toEqual(['<loc>https://checkbilet.ru/</loc>']);
 });
+
+test('the release image includes the Next.js header configuration', () => {
+  expect(readFileSync('.dockerignore', 'utf8').split(/\r?\n/)).toContain('!next.config.mjs');
+});
