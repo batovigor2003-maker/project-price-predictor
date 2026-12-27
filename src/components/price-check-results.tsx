@@ -113,7 +113,14 @@ export function PriceCheckResults({
         </header>
         {result ? (
           <>
-            <ForecastCard amount={amount} result={result} />
+            <div className="grid gap-2">
+              <ForecastCard amount={amount} result={result} />
+              {result.forecast && (
+                <p className="text-center text-xs text-[var(--check-dim)]">
+                  Прогноз носит рекомендательный характер, не гарантирует изменения цены.
+                </p>
+              )}
+            </div>
             <ForecastShareActions
               disclosure={
                 <div className="purchase-disclosure text-center text-xs text-[var(--check-dim)]">

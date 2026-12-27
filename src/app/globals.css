@@ -1521,10 +1521,18 @@ html:has(.story-dialog[open]) {
 @media (max-height: 735px) {
   .price-check-result-viewport:has(.forecast-ad-active) {
     --check-space-badge: var(--check-gap);
+    --check-space: var(--check-gap);
     gap: var(--check-small);
   }
   .forecast-ad-active {
     height: 4.75rem;
+  }
+  .price-check-result-viewport:has(.forecast-ad-active) .price-forecast-card {
+    padding-block: var(--check-small);
+  }
+  .price-check-result-viewport:has(.forecast-ad-active) .forecast-metrics {
+    margin-top: var(--check-small);
+    padding-top: var(--check-small);
   }
   .price-check-result-viewport:has(.forecast-ad-active) .forecast-metric {
     gap: var(--check-small);
@@ -1533,6 +1541,10 @@ html:has(.story-dialog[open]) {
 @media (max-height: 660px) {
   .price-check-results-shell:has(.forecast-ad-active) {
     --header-content-height: var(--check-action);
+  }
+  .price-check-result-viewport:has(.forecast-ad-active) {
+    --check-space-badge: var(--check-small);
+    padding-block: 0;
   }
   .price-check-result-viewport:has(.forecast-ad-active) > header p {
     margin-block: 0;
