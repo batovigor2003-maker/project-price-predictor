@@ -2265,8 +2265,8 @@ html:has(.consent-banner) {
   top: -102%;
 }
 .story-list-covers .story-trigger .story-icon:not(.story-icon-viewed) {
-  outline: none;
-  box-shadow: 0 0 0 var(--check-cover-outline) var(--check-blue);
+  outline-color: var(--check-blue);
+  outline-width: var(--check-cover-outline);
 }
 .story-guide {
   --guide-inset: var(--check-large);
