@@ -1,6 +1,6 @@
 import type { Pool, PoolClient } from 'pg';
 import type { MonitorEvent } from './monitoring.ts';
-import { formatReport, reportCutoff, type DailyReport } from './daily-report.ts';
+import { formatReport, moscowDay, reportCutoff, type DailyReport } from './daily-report.ts';
 
 export async function recordSample(
   pool: Pool,
@@ -102,6 +102,58 @@ export async function sendDueReports(
         'UPDATE report_days SET sent_at = clock_timestamp() WHERE day = $1::date',
         [day],
       );
+      await client.query('COMMIT');
+    }
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+const airHintThresholds = [4000, 4500, 4800];
+const airHintQuota = 5000;
+const formatCount = (value: number) => value.toLocaleString('ru-RU').replaceAll('\u00a0', ' ');
+
+export async function sendAirHintAlerts(
+  pool: Pool,
+  now: Date,
+  send: (message: string) => Promise<void>,
+) {
+  const period = moscowDay(now).slice(0, 7) + '-01';
+  const client = await pool.connect();
+  try {
+    const { rows } = await client.query<{ total: number }>(
+      `SELECT count(*)::int AS total FROM api_calls
+       WHERE provider = 'airhint'
+         AND created_at >= ($1::date::timestamp AT TIME ZONE 'Europe/Moscow')
+         AND created_at < (($1::date + interval '1 month') AT TIME ZONE 'Europe/Moscow')`,
+      [period],
+    );
+    const total = rows[0].total;
+    const month = now
+      .toLocaleDateString('ru-RU', {
+        timeZone: 'Europe/Moscow',
+        month: 'long',
+        year: 'numeric',
+      })
+      .replace(/ г\.$/, '');
+    for (const threshold of airHintThresholds) {
+      if (total < threshold) break;
+      await client.query('BEGIN');
+      const claimed = await client.query(
+        `INSERT INTO api_alerts (provider, period, kind) VALUES ('airhint', $1::date, $2)
+         ON CONFLICT DO NOTHING`,
+        [period, String(threshold)],
+      );
+      if (claimed.rowCount) {
+        const remaining = Math.max(0, airHintQuota - total);
+        await send(
+          `Чекбилет. AirHint за ${month}: достигнут порог ${formatCount(threshold)}. ` +
+            `Использовано ${formatCount(total)} из ${formatCount(airHintQuota)}, осталось ${formatCount(remaining)}.`,
+        );
+      }
       await client.query('COMMIT');
     }
   } catch (error) {
