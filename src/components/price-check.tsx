@@ -1,6 +1,6 @@
 'use client';
 import { useRefreshStatus } from '@/components/pull-to-refresh';
-import { trackGoal, trackStep } from '@/lib/attribution';
+import { trackGoal, trackPriceResult, trackStep } from '@/lib/attribution';
 
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import {
@@ -313,7 +313,7 @@ export function PriceCheck({
       } else {
         await waitForForecastDisplay(started, controller.signal);
         if (controller.signal.aborted) return;
-        trackGoal('price_result');
+        trackPriceResult(outcome.result.forecast);
         trackStep('advice', outcome.result.forecast?.suggestion ?? 'none');
         if (outcome.result.forecast && !outcome.result.sharePath) trackStep('share_link_missing');
         const checked = outcome.result;
