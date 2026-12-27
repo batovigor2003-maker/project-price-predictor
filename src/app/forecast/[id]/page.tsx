@@ -2,7 +2,6 @@ import type { Metadata } from 'next';
 import { cache } from 'react';
 import { notFound, redirect } from 'next/navigation';
 import { SharedForecastView } from '@/components/shared-forecast-view';
-import { LegalFooter } from '@/components/legal-footer';
 import { sharedFareDetails } from '@/lib/shared-forecast-fare';
 import { getSharedForecast } from '@/lib/shared-forecasts';
 import { sharedForecastTiming } from '@/lib/shared-forecast-status';
@@ -48,25 +47,13 @@ export default async function ForecastPage({ params }: ForecastPageProps) {
   if (expired) redirect('/?new=1&expired=1');
   return (
     <div className="app-shell app-shell-results price-check-results-shell">
-      <header className="app-header">
-        <div className="app-header-content mx-auto flex max-w-6xl items-center gap-3">
-          <a href="/?new=1" className="text-base font-semibold">
-            ЧЕКБИЛЕТ
-          </a>
-        </div>
-      </header>
-      <main className="app-main mx-auto max-w-[960px] pb-6 sm:pb-8">
-        <section id="search" className="scroll-mt-4" aria-labelledby="search-title">
-          <SharedForecastView
-            id={saved.id}
-            needsRefresh={needsRefresh}
-            calculatedAt={calculatedAt}
-            details={sharedFareDetails(saved.fare)}
-            result={saved.latestResult}
-          />
-        </section>
-        <LegalFooter />
-      </main>
+      <SharedForecastView
+        id={saved.id}
+        needsRefresh={needsRefresh}
+        calculatedAt={calculatedAt}
+        details={sharedFareDetails(saved.fare)}
+        result={saved.latestResult}
+      />
     </div>
   );
 }

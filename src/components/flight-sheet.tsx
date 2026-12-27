@@ -18,6 +18,7 @@ export function FlightSheet({
   onConfirm,
   onClose,
   focusAfterConfirm,
+  restoreFocusOnClose = false,
 }: {
   title: string;
   titleId: string;
@@ -30,6 +31,7 @@ export function FlightSheet({
   confirmDisabled?: boolean;
   onConfirm?: () => void;
   onClose: () => void;
+  restoreFocusOnClose?: boolean;
   focusAfterConfirm?: () => void;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -84,7 +86,7 @@ export function FlightSheet({
       focusAfterConfirm();
       return;
     }
-    restoreTriggerFocus.current = focusTrigger;
+    restoreTriggerFocus.current = focusTrigger || restoreFocusOnClose;
     closeAction.current = () => {
       if (confirm) onConfirm?.();
       onClose();

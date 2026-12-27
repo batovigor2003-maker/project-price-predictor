@@ -1878,6 +1878,7 @@ html:has(.story-dialog[open]) {
   }
 }
 
+.feedback-sheet,
 .cookie-sheet,
 .consent-banner,
 .price-check-form-shell,
@@ -2654,4 +2655,20 @@ html[data-pull-refresh='success'] .pull-refresh-check {
     animation: none;
     transition: none;
   }
+}
+
+.feedback-sheet {
+  --sheet-width: var(--check-width);
+  --sheet-offset: 100%;
+  margin: auto auto 0;
+  max-height: calc(var(--feedback-height, 100dvh) - var(--header-content-height, 4rem));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
+}
+.feedback-sheet .flight-sheet-grip {
+  display: grid;
+  height: var(--check-space);
+  place-items: center;
+  touch-action: none;
 }
