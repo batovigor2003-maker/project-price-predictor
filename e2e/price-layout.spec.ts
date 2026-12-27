@@ -217,6 +217,10 @@ test('shows a single forecast card and keeps the second action below the first s
     await page.reload();
     await expect(title).toBeVisible();
     expect(await animations()).toBe(0);
+    await page.getByRole('button', { name: 'Обратная связь', exact: true }).click();
+    await expect(page.getByRole('dialog', { name: 'Обратная связь' })).toBeVisible();
+    await page.getByRole('button', { name: 'Закрыть обратную связь' }).click();
+    await expect(page.getByRole('dialog', { name: 'Обратная связь' })).toBeHidden();
     await expect(card).toContainText('32%');
     await expect(card.locator('.probability-track span')).toHaveCount(10);
     await expect(card).toContainText('Цена вряд ли снизится');

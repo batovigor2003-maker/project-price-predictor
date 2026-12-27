@@ -4,6 +4,7 @@ import {
   campaign,
   analyticsLocation,
   trackGoal,
+  trackPriceResult,
   trackStep,
 } from '../src/lib/attribution';
 import { trackedFetch, checkValues, recordDemand } from '../src/lib/analytics';
@@ -138,4 +139,28 @@ test('analytics never gets the ticket URL, query or private referrer', () => {
     url: 'https://app.checkbilet.ru/forecast',
     referer: 'https://app.checkbilet.ru/',
   });
+});
+
+test('keeps only the public search engine origin for direct arrivals', () => {
+  for (const host of ['yandex.ru', 'www.google.com']) {
+    const origin = 'https://' + host + '/';
+    expect(analyticsLocation('/', origin + 'search?q=private').referer).toBe(origin);
+  }
+  expect(analyticsLocation('/', 'https://yandex.ru.example.org/?q=private').referer).toBe(
+    'https://app.checkbilet.ru/',
+  );
+});
+
+test('counts successful advice separately from responses without advice', () => {
+  const ym = vi.fn();
+  vi.stubGlobal('window', { ym });
+  try {
+    trackPriceResult(null);
+    expect(ym).not.toHaveBeenCalledWith(115542691, 'reachGoal', 'forecast_success');
+    trackPriceResult({ suggestion: 'Wait', dropProbability: 55 });
+    expect(ym).toHaveBeenCalledWith(115542691, 'reachGoal', 'forecast_success');
+    expect(ym.mock.calls.filter((call) => call[2] === 'price_result')).toHaveLength(2);
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

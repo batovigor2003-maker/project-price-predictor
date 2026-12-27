@@ -1,6 +1,6 @@
 'use client';
 import { useRefreshStatus } from '@/components/pull-to-refresh';
-import { trackGoal, trackStep } from '@/lib/attribution';
+import { trackGoal, trackPriceResult, trackStep } from '@/lib/attribution';
 
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import {
@@ -34,6 +34,8 @@ import { PriceField, PriceInput } from './price-input';
 import { SuggestionField } from './suggestion-field';
 import { HomeStories } from './home-stories';
 import { ConsentBanner } from './analytics';
+import { FeedbackButton } from './feedback-button';
+import { fareContext } from '@/lib/feedback';
 import { LegalFooter } from './legal-footer';
 import { Button } from './ui/button';
 import { useKeyboardScrollRestore } from './use-keyboard-scroll-restore';
@@ -311,7 +313,7 @@ export function PriceCheck({
       } else {
         await waitForForecastDisplay(started, controller.signal);
         if (controller.signal.aborted) return;
-        trackGoal('price_result');
+        trackPriceResult(outcome.result.forecast);
         trackStep('advice', outcome.result.forecast?.suggestion ?? 'none');
         if (outcome.result.forecast && !outcome.result.sharePath) trackStep('share_link_missing');
         const checked = outcome.result;
@@ -360,6 +362,15 @@ export function PriceCheck({
           >
             ЧЕКБИЛЕТ
           </a>
+          <FeedbackButton
+            context={fareContext({
+              origin: origin?.code,
+              destination: destination?.code,
+              ...dates,
+              amount,
+              suggestion: result?.forecast?.suggestion,
+            })}
+          />
         </div>
       </header>
       <main className="app-main mx-auto max-w-[960px] pb-6 sm:pb-8">

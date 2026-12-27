@@ -1,3 +1,5 @@
+import type { PriceCheckResult } from './price-check';
+
 const fields = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'];
 export function campaign(input: unknown) {
   const result: Record<string, string> = {};
@@ -36,9 +38,18 @@ export function analyticsLocation(path: string, referrer: string) {
     path.startsWith('/forecast/') || path.startsWith('/search/')
       ? 'https://app.checkbilet.ru/forecast'
       : 'https://app.checkbilet.ru/';
-  const referer = referrer.startsWith('https://checkbilet.ru/')
-    ? 'https://checkbilet.ru/'
-    : 'https://app.checkbilet.ru/';
+  const publicOrigins = [
+    'https://checkbilet.ru/',
+    'https://yandex.ru/',
+    'https://www.yandex.ru/',
+    'https://ya.ru/',
+    'https://www.google.com/',
+    'https://google.com/',
+    'https://www.google.ru/',
+    'https://google.ru/',
+  ];
+  const referer =
+    publicOrigins.find((origin) => referrer.startsWith(origin)) ?? 'https://app.checkbilet.ru/';
   return { url, referer };
 }
 
@@ -88,6 +99,7 @@ export function trackGoal(
   goal:
     | 'price_submit'
     | 'price_result'
+    | 'forecast_success'
     | 'price_error'
     | 'forecast_refresh'
     | 'forecast_share'
@@ -98,6 +110,11 @@ export function trackGoal(
   } catch {
     /* Analytics must not interrupt the form. */
   }
+}
+
+export function trackPriceResult(forecast: PriceCheckResult['forecast']) {
+  trackGoal('price_result');
+  if (forecast) trackGoal('forecast_success');
 }
 
 export function trackStep(
