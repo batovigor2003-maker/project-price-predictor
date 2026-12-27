@@ -11,6 +11,7 @@ import {
 } from '../src/lib/daily-report-store.ts';
 import { createServer } from 'node:http';
 import { checkSite, createMonitor } from '../src/lib/monitoring.ts';
+import { feedbackBytes, feedbackMessage } from '../src/lib/feedback.ts';
 import { notifyMax } from '../src/lib/max-notifications.ts';
 
 const token = process.env.MAX_BOT_TOKEN?.trim() ?? '';
@@ -154,11 +155,31 @@ if (process.argv.includes('--test')) {
 
   function startEventReceiver(pool: Pool) {
     const server = createServer(async (req, res) => {
-      if (req.method !== 'POST' || req.url !== '/') {
+      if (req.method !== 'POST' || !['/', '/feedback'].includes(req.url ?? '')) {
         res.writeHead(404).end();
         return;
       }
       try {
+        if (req.url === '/feedback') {
+          const chunks: Buffer[] = [];
+          let bytes = 0;
+          for await (const chunk of req) {
+            bytes += chunk.length;
+            if (bytes > feedbackBytes) {
+              res.writeHead(413).end();
+              return;
+            }
+            chunks.push(chunk);
+          }
+          const text = feedbackMessage(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+          if (!text) {
+            res.writeHead(400).end();
+            return;
+          }
+          await notifyMax(token, user, text);
+          res.writeHead(204).end();
+          return;
+        }
         let body = '';
         for await (const chunk of req) {
           body += chunk;
