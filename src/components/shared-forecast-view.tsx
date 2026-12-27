@@ -1,4 +1,5 @@
 'use client';
+import { useRefreshStatus } from '@/components/pull-to-refresh';
 import { trackGoal, trackStep } from '@/lib/attribution';
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -38,6 +39,7 @@ export function SharedForecastView({
 
   const [current, setCurrent] = useState({ result, calculatedAt });
   const [status, setStatus] = useState(needsRefresh ? 'loading' : 'ready');
+  useRefreshStatus(status);
 
   useEffect(() => {
     trackStep('shared_view', needsRefresh ? 'needs_refresh' : 'ready');

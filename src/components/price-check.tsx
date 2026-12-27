@@ -1,4 +1,5 @@
 'use client';
+import { useRefreshStatus } from '@/components/pull-to-refresh';
 import { trackGoal, trackStep } from '@/lib/attribution';
 
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
@@ -108,6 +109,7 @@ export function PriceCheck({
   const returnToForm = useRef(false);
 
   useKeyboardScrollRestore(formRef, !result);
+  useRefreshStatus(restored ? 'ready' : 'loading');
   useEffect(
     () => () => {
       if (request.current) trackStep('request_cancelled');
@@ -339,6 +341,7 @@ export function PriceCheck({
 
   return (
     <div
+      data-restored={restored}
       className={
         result || pending
           ? 'app-shell app-shell-results price-check-results-shell'

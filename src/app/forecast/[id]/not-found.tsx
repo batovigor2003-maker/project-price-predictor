@@ -1,8 +1,10 @@
 'use client';
+import { useRefreshStatus } from '@/components/pull-to-refresh';
 import { useEffect } from 'react';
 import { trackStep } from '@/lib/attribution';
 
 export default function ForecastNotFound() {
+  useRefreshStatus('error');
   useEffect(() => trackStep('shared_view', 'not_found'), []);
   return (
     <main className="app-main mx-auto max-w-[960px] py-8">
