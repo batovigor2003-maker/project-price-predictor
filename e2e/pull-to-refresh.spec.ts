@@ -163,7 +163,7 @@ test('keeps the form on one layer and skips empty fields during draft restoratio
   await price.blur();
   await page.addInitScript(() => {
     const frames: string[] = [];
-    Object.assign(window, { frames });
+    Object.assign(window, { priceFrames: frames });
     function sample() {
       const field = document.querySelector<HTMLInputElement>('.price-check-price-field input');
       if (field && getComputedStyle(field).visibility === 'visible') frames.push(field.value);
@@ -178,7 +178,9 @@ test('keeps the form on one layer and skips empty fields during draft restoratio
   await release();
   await expect(root).toHaveAttribute('data-pull-refresh', 'success');
   await expect(price).toHaveValue(/5\s?000/);
-  const frames = await page.evaluate(() => (window as Window & { frames?: string[] }).frames);
+  const frames = await page.evaluate(
+    () => (window as Window & { priceFrames?: string[] }).priceFrames,
+  );
   expect(frames?.length).toBeGreaterThan(0);
   expect(frames).not.toContain('');
   await expect(page.locator('.app-shell')).toHaveCSS('will-change', 'translate');
