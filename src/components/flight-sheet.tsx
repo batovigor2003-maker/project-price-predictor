@@ -38,6 +38,7 @@ export function FlightSheet({
   const titleRef = useRef<HTMLHeadingElement>(null);
   const closeAction = useRef<(() => void) | null>(null);
   const restoreTriggerFocus = useRef(true);
+  const startedOnBackdrop = useRef(false);
   const drag = useRef<{ pointerId: number; startY: number } | null>(null);
   const [confirming, setConfirming] = useState(false);
 
@@ -141,8 +142,13 @@ export function FlightSheet({
         event.preventDefault();
         close();
       }}
+      onPointerDown={(event) => {
+        startedOnBackdrop.current = event.target === event.currentTarget;
+      }}
       onClick={(event) => {
-        if (event.target === event.currentTarget) close(false, event.detail === 0);
+        if (event.target === event.currentTarget && startedOnBackdrop.current) {
+          close(false, event.detail === 0);
+        }
       }}
       onKeyDownCapture={(event) => {
         if (closeAction.current) event.preventDefault();

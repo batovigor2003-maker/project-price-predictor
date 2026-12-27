@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { MessageCircle, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { canSend, feedbackDraft, feedbackLimit, type FeedbackContext } from '@/lib/feedback';
 import { FlightSheet } from './flight-sheet';
+import { PriceCheckNotice } from './price-check-notice';
 import { Button } from './ui/button';
 
 export function FeedbackButton({ context }: { context: FeedbackContext }) {
@@ -36,35 +37,109 @@ function FeedbackSheet({
 }) {
   const [draft, setDraft] = useState(() => feedbackDraft(null, ''));
   const [status, setStatus] = useState<'idle' | 'pending' | 'error' | 'sent'>('idle');
+  const [limitReached, setLimitReached] = useState(false);
+  useLayoutEffect(() => {
+    if (!limitReached) return;
+    const timeout = window.setTimeout(() => setLimitReached(false), 1800);
+    return () => window.clearTimeout(timeout);
+  }, [limitReached]);
   const input = useRef<HTMLTextAreaElement>(null);
   useLayoutEffect(() => {
     const field = input.current;
     const sheet = field?.closest('dialog');
     const viewport = window.visualViewport;
     if (!field || !sheet || !viewport) return;
-    function fit() {
-      if (!viewport || !sheet || !field) return;
-      sheet.style.setProperty('--feedback-height', viewport.height + 'px');
-      sheet.style.bottom =
-        Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop) + 'px';
-      if (document.activeElement !== field) return;
+    const header = sheet.querySelector<HTMLElement>('.flight-sheet-header');
+    const content = sheet.querySelector<HTMLElement>('.flight-sheet-content');
+    if (!header || !content) return;
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let timer = 0;
+    let frame = 0;
+    let restore = false;
+    let lockedHeight = 0;
+    let initialHeight = 0;
+    let initialTop = 0;
+    function alignField() {
+      if (!sheet || !field || !header || !viewport || !content) return;
+      const behavior = motion.matches ? 'instant' : 'smooth';
+      if (restore) {
+        restore = false;
+        lockedHeight = 0;
+        sheet.style.removeProperty('height');
+        sheet.style.removeProperty('top');
+        sheet.style.removeProperty('bottom');
+        sheet.style.removeProperty('--feedback-height');
+        sheet.style.removeProperty('--feedback-visible');
+        content.scrollTo({ top: 0, behavior });
+        return;
+      }
+      if (document.activeElement !== field || viewport.height === initialHeight) return;
       const bounds = field.getBoundingClientRect();
-      const visible = sheet.getBoundingClientRect();
-      if (bounds.bottom > visible.bottom) sheet.scrollTop += bounds.bottom - visible.bottom;
-      else if (bounds.top < visible.top) sheet.scrollTop += bounds.top - visible.top;
+      const bottom = Math.min(
+        sheet.getBoundingClientRect().bottom,
+        viewport.offsetTop + viewport.height,
+      );
+      const headerBounds = header.getBoundingClientRect();
+      const target = Math.max(headerBounds.bottom, bottom - headerBounds.height - bounds.height);
+      const offset = bounds.top - target;
+      if (Math.abs(offset) > 1) content.scrollBy({ top: offset, behavior });
     }
-    fit();
-    viewport.addEventListener('resize', fit);
-    viewport.addEventListener('scroll', fit);
-    field.addEventListener('focus', fit);
-    field.addEventListener('input', fit);
-    field.addEventListener('select', fit);
+    function resize() {
+      if (!viewport || !sheet) return;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        sheet.style.setProperty('--feedback-top', viewport.offsetTop + 'px');
+        if (
+          !lockedHeight ||
+          (viewport.height === initialHeight &&
+            viewport.offsetTop === initialTop &&
+            !sheet.style.top)
+        )
+          return;
+        sheet.style.setProperty(
+          '--feedback-visible',
+          Math.min(lockedHeight, viewport.height) + 'px',
+        );
+        // Move the whole sheet with the keyboard, keeping its layout stable.
+        const top = Math.max(
+          viewport.offsetTop,
+          viewport.offsetTop + viewport.height - lockedHeight,
+        );
+        sheet.style.top = top + 'px';
+        sheet.style.bottom = 'auto';
+      });
+      // Safari sends several viewport updates during a single keyboard animation.
+      window.clearTimeout(timer);
+      timer = window.setTimeout(alignField, 90);
+    }
+    function focus() {
+      if (!sheet || !viewport) return;
+      if (!lockedHeight) {
+        initialHeight = viewport.height;
+        initialTop = viewport.offsetTop;
+        lockedHeight = sheet.offsetHeight;
+        sheet.style.setProperty('--feedback-height', lockedHeight + 'px');
+        sheet.style.height = lockedHeight + 'px';
+      }
+      restore = false;
+      resize();
+    }
+    function blur() {
+      restore = true;
+      resize();
+    }
+    resize();
+    viewport.addEventListener('resize', resize);
+    viewport.addEventListener('scroll', resize);
+    field.addEventListener('focus', focus);
+    field.addEventListener('blur', blur);
     return () => {
-      viewport.removeEventListener('resize', fit);
-      viewport.removeEventListener('scroll', fit);
-      field.removeEventListener('focus', fit);
-      field.removeEventListener('input', fit);
-      field.removeEventListener('select', fit);
+      cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+      field.removeEventListener('blur', blur);
+      field.removeEventListener('focus', focus);
+      viewport.removeEventListener('resize', resize);
+      viewport.removeEventListener('scroll', resize);
     };
   }, []);
   const sending = useRef(false);
@@ -100,7 +175,7 @@ function FeedbackSheet({
       footer={
         <>
           {status === 'error' && (
-            <p role="alert" className="mb-2 text-sm">
+            <p role="alert" className="mb-2 text-balance text-sm">
               Не удалось отправить отзыв. Попробуйте ещё раз.
             </p>
           )}
@@ -122,12 +197,13 @@ function FeedbackSheet({
         </>
       }
     >
+      {limitReached && <PriceCheckNotice text="Достигнут лимит в 500 символов" />}
       <fieldset
         disabled={busy || status === 'sent'}
         className="min-w-0 px-[var(--sheet-padding)] pb-5 pt-4"
       >
         <div className="flex items-center justify-between gap-2">
-          <h3 id="feedback-rating" className="font-semibold">
+          <h3 id="feedback-rating" className="font-semibold text-balance">
             Был ли полезен прогноз?
           </h3>
           <button
@@ -155,24 +231,32 @@ function FeedbackSheet({
             );
           })}
         </div>
-        <label htmlFor="feedback-comment" className="mb-2 mt-6 block font-semibold">
-          Что можно улучшить?
-        </label>
+        <div className="mb-2 mt-6 flex items-center justify-between gap-2">
+          <label htmlFor="feedback-comment" className="font-semibold text-balance">
+            Что можно улучшить?
+          </label>
+          <span className="shrink-0 text-sm text-[var(--muted)]">
+            {draft.count} из {feedbackLimit}
+          </span>
+        </div>
         <textarea
           ref={input}
           id="feedback-comment"
           rows={3}
           className="block w-full resize-none rounded-xl bg-[var(--field)] px-4 py-3 text-base placeholder:text-[var(--muted)]"
-          placeholder="Расскажите, что понравилось или чего не хватило"
+          placeholder="Расскажите, что понравилось или чего не хватило"
           aria-describedby="feedback-hint"
           value={draft.comment}
-          onChange={(event) => setDraft(feedbackDraft(draft.rating, event.target.value))}
+          onChange={(event) => {
+            const next = feedbackDraft(draft.rating, event.target.value);
+            setLimitReached(next.comment !== event.target.value);
+            setDraft(next);
+          }}
         />
         <div id="feedback-hint" className="mt-2 text-sm text-[var(--muted)]">
-          <p className="text-right">
-            {draft.count} из {feedbackLimit}
+          <p className="text-balance">
+            Пожалуйста, не указывайте персональные данные в&nbsp;отзыве.
           </p>
-          <p>Пожалуйста, не указывайте персональные данные в отзыве.</p>
         </div>
       </fieldset>
     </FlightSheet>
