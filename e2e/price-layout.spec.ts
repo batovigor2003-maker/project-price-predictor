@@ -161,6 +161,11 @@ test('shows a single forecast card and keeps the second action below the first s
   try {
     await page.goto('/forecast/' + id);
     const card = page.locator('.price-forecast-card');
+    const note = page.getByText(
+      'Прогноз носит рекомендательный характер, не гарантирует изменения цены.',
+      { exact: true },
+    );
+    await expect(note).toBeVisible();
     await expect(card).toContainText('Лучше купить сейчас');
     const purchaseLink = page.getByRole('link', { name: 'Купить билет на Авиасейлс' });
     await expect(purchaseLink.locator('span > span')).toHaveText(['Купить билет', 'на Авиасейлс']);
@@ -244,6 +249,19 @@ test('shows a single forecast card and keeps the second action below the first s
       await expect(disclosure).toHaveCount(1);
       await expect(page.locator('.tp-advertiser-info')).toHaveCount(1);
       const label = await disclosure.boundingBox();
+      const caption = await note.boundingBox();
+      const bounds = await card.boundingBox();
+      expect(caption!.y).toBeGreaterThanOrEqual(bounds!.y + bounds!.height);
+      expect(caption!.y + caption!.height).toBeLessThanOrEqual(buy!.y);
+      for (const property of ['color', 'font-size', 'line-height', 'text-align']) {
+        await expect(note).toHaveCSS(
+          property,
+          await disclosure.evaluate(
+            (el, key) => getComputedStyle(el).getPropertyValue(key),
+            property,
+          ),
+        );
+      }
       expect(label!.y).toBeGreaterThanOrEqual(buy!.y + buy!.height);
       expect(another!.y - label!.y - label!.height).toBeLessThanOrEqual(12);
       expect(label!.y - buy!.y - buy!.height).toBeLessThanOrEqual(8);
@@ -395,6 +413,7 @@ test('shows a single forecast card and keeps the second action below the first s
       ]);
       await page.reload();
       await expect(card).toContainText(copy);
+      await expect(note).toHaveCount(forecast ? 1 : 0);
       await expect(card).toContainText('Цена найденного билета');
       await expect(card.locator('.price-history-track')).toHaveCount(range ? 1 : 0);
       await expect(card.locator('.probability-track')).toHaveCount(forecast ? 1 : 0);
