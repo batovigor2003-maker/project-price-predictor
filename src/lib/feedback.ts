@@ -89,3 +89,8 @@ export function feedbackMessage(data: unknown) {
 }
 
 export const feedbackBytes = 16384;
+
+export function scheduleFeedbackClose(close: () => void) {
+  const timer = setTimeout(close, 2000);
+  return () => clearTimeout(timer);
+}
