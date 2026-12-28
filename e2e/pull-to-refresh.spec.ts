@@ -40,7 +40,7 @@ test('only pulls on supported pages outside open dialogs', async ({ page }) => {
     await expect(page.locator('html')).toHaveAttribute('data-pull-refresh', 'enabled');
     const finish = await pull(page);
     await expect(page.locator('.pull-refresh')).toBeVisible();
-    await finish();
+    await Promise.all([page.waitForEvent('load'), finish()]);
   }
 });
 
