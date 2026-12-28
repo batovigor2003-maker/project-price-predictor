@@ -1,4 +1,5 @@
 'use client';
+import { ArrowDownUp } from 'lucide-react';
 import { useRefreshStatus } from '@/components/pull-to-refresh';
 import { trackGoal, trackPriceResult, trackStep } from '@/lib/attribution';
 
@@ -30,7 +31,7 @@ import { captchaConsentText } from '@/lib/captcha-consent';
 import { FlightSheet } from './flight-sheet';
 import { PriceCheckNotice } from './price-check-notice';
 import { PriceCheckResults } from './price-check-results';
-import { PriceField, PriceInput } from './price-input';
+import { PriceInput } from './price-input';
 import { SuggestionField } from './suggestion-field';
 import { HomeStories } from './home-stories';
 import { ConsentBanner } from './analytics';
@@ -219,6 +220,23 @@ export function PriceCheck({
     setResult(null);
     started.current = false;
     setShowShareHint(false);
+  }
+
+  function swapRoute() {
+    setOrigin(destination);
+    setDestination(origin);
+    setQueries((previous) => ({
+      ...previous,
+      origin: previous.destination,
+      destination: previous.origin,
+    }));
+    setPrice('');
+    setInvalid((previous) => ({
+      ...previous,
+      origin: undefined,
+      destination: undefined,
+      price: undefined,
+    }));
   }
 
   function clearInvalid(field: CheckField) {
@@ -439,6 +457,14 @@ export function PriceCheck({
                         }}
                         concreteOnly
                       />
+                      <button
+                        type="button"
+                        className="route-swap action-control"
+                        aria-label="Поменять направление"
+                        onClick={swapRoute}
+                      >
+                        <ArrowDownUp size={18} aria-hidden />
+                      </button>
                       <AirportField
                         label="Куда"
                         inputRef={destinationInput}
@@ -464,6 +490,7 @@ export function PriceCheck({
                     <div className="date-fields grid grid-cols-2 gap-2 sm:gap-3">
                       <FlightDateField
                         label="Туда"
+                        required
                         buttonRef={departureButton}
                         value={dates.departureDate}
                         invalid={Boolean(invalid.departure)}
@@ -485,6 +512,7 @@ export function PriceCheck({
                       <SuggestionField
                         className={fieldClass + ' airport-field price-airline-field'}
                         label="Авиакомпания"
+                        required
                         inputRef={airlineInput}
                         placeholder="Название или код"
                         selection={selectedAirline}
@@ -515,22 +543,17 @@ export function PriceCheck({
                           </span>
                         )}
                       />
-                      <PriceField
-                        roundTrip={Boolean(dates.returnDate)}
+                      <PriceInput
+                        inputRef={priceInput}
+                        value={price}
                         invalid={Boolean(invalid.price)}
-                      >
-                        <PriceInput
-                          inputRef={priceInput}
-                          value={price}
-                          invalid={Boolean(invalid.price)}
-                          onChange={(next) => {
-                            if (parseRubles(price) === null && parseRubles(next) !== null)
-                              trackStep('field', 'price');
-                            setPrice(next);
-                            if (parseRubles(next) !== null) clearInvalid('price');
-                          }}
-                        />
-                      </PriceField>
+                        onChange={(next) => {
+                          if (parseRubles(price) === null && parseRubles(next) !== null)
+                            trackStep('field', 'price');
+                          setPrice(next);
+                          if (parseRubles(next) !== null) clearInvalid('price');
+                        }}
+                      />
                     </div>
                   </fieldset>
                   <div className="mt-3">

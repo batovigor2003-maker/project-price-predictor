@@ -59,15 +59,15 @@ test('keeps the form usable and remembers refusal across visits', async ({ page 
   await expect(banner).toBeInViewport({ ratio: 1 });
   expect((await banner.boundingBox())!.y).toBeCloseTo(initial!.y);
   await page.setViewportSize({ width: 320, height: 568 });
-  await page.getByLabel('Цена найденного билета').fill('9500');
-  await page.getByLabel('Цена найденного билета').blur();
+  await page.getByLabel('Цена билета').fill('9500');
+  await page.getByLabel('Цена билета').blur();
   await expect(banner.getByRole('link', { name: 'Подробнее' })).toHaveAttribute('href', '/consent');
   await expect(banner.getByRole('link', { name: 'Подробнее' })).toHaveCSS('font-weight', '400');
   await banner.getByRole('button', { name: 'Только основные' }).click();
   await expect(banner).toBeHidden();
   await page.reload();
   await expect(banner).toBeHidden();
-  await expect(page.getByLabel('Цена найденного билета')).toHaveValue(/9\s?500/);
+  await expect(page.getByLabel('Цена билета')).toHaveValue(/9\s?500/);
   await page.getByRole('link', { name: 'О данных и cookie' }).click();
   await expect(page.getByText('Аналитика и реклама отключены', { exact: true })).toBeVisible();
 });
@@ -244,7 +244,7 @@ for (const width of [320, 390, 1280]) {
   test('cookie settings keep the ticket and focus at ' + width, async ({ page }) => {
     await page.setViewportSize({ width, height: 568 });
     await page.goto('/');
-    const price = page.getByLabel('Цена найденного билета');
+    const price = page.getByLabel('Цена билета');
     await price.fill('9500');
     await price.blur();
     const settings = page.getByRole('button', { name: 'Настройки cookie', exact: true });

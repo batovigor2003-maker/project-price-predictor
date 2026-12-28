@@ -5,7 +5,7 @@ for (const path of ['/', '/flights']) {
     await page.setViewportSize({ width: 320, height: 680 });
     await page.goto(path);
     const button = page.getByRole('button', { name: 'Обратная связь', exact: true });
-    const price = page.getByLabel('Цена найденного билета');
+    const price = page.getByLabel('Цена билета');
     if (path === '/') await price.fill('5000');
     if (await page.evaluate(() => navigator.maxTouchPoints > 0)) await button.tap();
     else await button.click();

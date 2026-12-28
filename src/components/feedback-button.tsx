@@ -20,7 +20,7 @@ export function FeedbackButton({ context }: { context: FeedbackContext }) {
         type="button"
         aria-label="Обратная связь"
         aria-haspopup="dialog"
-        className="action-control ml-auto grid size-10 shrink-0 place-items-center rounded-[var(--check-tile)] bg-white/10 text-white hover:bg-white/20"
+        className="action-control ml-auto grid size-8 shrink-0 place-items-center rounded-[var(--check-tile)] bg-white/10 text-white hover:bg-white/20"
         onClick={(event) => setTrigger(event.currentTarget)}
       >
         <MessageCircle size={18} aria-hidden />
