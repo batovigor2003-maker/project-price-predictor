@@ -20,6 +20,13 @@
 }
 @font-face {
   font-family: Rubik;
+  src: url('/fonts/rubik-currency-400.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+20BD;
+}
+@font-face {
+  font-family: Rubik;
   src: url('/fonts/rubik-cyrillic-500.woff2') format('woff2');
   font-weight: 500;
   font-display: swap;
@@ -1324,6 +1331,12 @@ html:has(.story-dialog[open]) {
   }
 }
 
+.price-check-form-shell .airport-field input,
+.price-check-form-shell .suggestion-selected-text,
+.price-check-form-shell .date-fields button span.truncate,
+.price-check-form-shell .price-check-price-field input {
+  @apply font-normal;
+}
 .airport-field input::placeholder {
   color: var(--muted);
   opacity: 1;

@@ -28,13 +28,37 @@ test('links to the legal documents below the stories', async ({ page }) => {
   }
 });
 
+test('uses regular text for price check hints and values', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.goto('/');
+  const fields = page.locator('form input:not([type="hidden"]), .date-fields button span.truncate');
+  await expect(fields).toHaveCount(6);
+  for (const field of await fields.all()) {
+    await expect(field).toHaveCSS('font-weight', '400');
+  }
+  const airport = page.getByPlaceholder('Город или аэропорт').first();
+  await airport.fill('SVO');
+  await expect(airport).toHaveCSS('font-weight', '400');
+  await page.getByRole('option', { name: /SVO/ }).first().click();
+  await expect(page.locator('.suggestion-selected-text')).toHaveCSS('font-weight', '400');
+  const price = page.getByPlaceholder('Например, 9 500 ₽');
+  await price.fill('9500');
+  await expect(price).toHaveCSS('font-weight', '400');
+  const currencyWeights = await price.evaluate(async (input) => {
+    const { fontWeight, fontSize, fontFamily } = getComputedStyle(input);
+    const fonts = await document.fonts.load(`${fontWeight} ${fontSize} ${fontFamily}`, '₽');
+    return fonts.map((font) => font.weight);
+  });
+  expect(currencyWeights).toEqual(['400']);
+});
+
 test('places the heading above the form and four illustrated covers below it', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('#yandex_rtb_R-A-20742273-1')).toHaveCount(0);
   for (const width of [320, 390, 1280]) {
     await page.setViewportSize({ width, height: 844 });
     const form = page.locator('form');
-    const headingStories = page.getByRole('heading', { name: 'Полезно знать 👀' });
+    const headingStories = page.getByRole('heading', { name: 'Полезно знать', exact: true });
     await expect(headingStories).toBeVisible();
     const covers = page.getByRole('region', { name: 'Сторис' }).getByRole('button');
     await expect(covers).toHaveText([
