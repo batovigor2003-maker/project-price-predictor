@@ -262,7 +262,6 @@ function FeedbackSheet({
 }
 
 export function FeedbackSuccess({ trigger, close }: { trigger: HTMLElement; close: () => void }) {
-  useEffect(() => scheduleFeedbackClose(close), [close]);
   return (
     <FlightSheet
       title="Обратная связь"
@@ -272,11 +271,7 @@ export function FeedbackSuccess({ trigger, close }: { trigger: HTMLElement; clos
       className="feedback-sheet feedback-success"
       trigger={trigger}
       onClose={close}
-      footer={
-        <Button type="button" size="lg" className="w-full" onClick={close}>
-          Готово
-        </Button>
-      }
+      footer={(dismiss) => <FeedbackSuccessActions dismiss={dismiss} />}
     >
       <div
         role="status"
@@ -289,5 +284,14 @@ export function FeedbackSuccess({ trigger, close }: { trigger: HTMLElement; clos
         <p className="text-balance text-[var(--muted)]">Вы помогаете сделать Чекбилет лучше.</p>
       </div>
     </FlightSheet>
+  );
+}
+
+function FeedbackSuccessActions({ dismiss }: { dismiss: () => void }) {
+  useEffect(() => scheduleFeedbackClose(dismiss), [dismiss]);
+  return (
+    <Button type="button" size="lg" className="w-full" onClick={dismiss}>
+      Готово
+    </Button>
   );
 }

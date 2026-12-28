@@ -26,7 +26,7 @@ export function FlightSheet({
   trigger: HTMLElement;
   className: string;
   children: ReactNode;
-  footer?: ReactNode;
+  footer?: ReactNode | ((dismiss: () => void) => ReactNode);
   busy?: boolean;
   confirmDisabled?: boolean;
   onConfirm?: () => void;
@@ -192,17 +192,19 @@ export function FlightSheet({
         </header>
         {children}
         <footer className="flight-sheet-footer">
-          {footer ?? (
-            <Button
-              type="button"
-              disabled={confirmDisabled}
-              aria-busy={confirming || undefined}
-              onClick={(event) => close(true, event.detail === 0)}
-              className="w-full"
-            >
-              Готово
-            </Button>
-          )}
+          {typeof footer === 'function'
+            ? footer(close)
+            : (footer ?? (
+                <Button
+                  type="button"
+                  disabled={confirmDisabled}
+                  aria-busy={confirming || undefined}
+                  onClick={(event) => close(true, event.detail === 0)}
+                  className="w-full"
+                >
+                  Готово
+                </Button>
+              ))}
         </footer>
       </div>
     </dialog>
