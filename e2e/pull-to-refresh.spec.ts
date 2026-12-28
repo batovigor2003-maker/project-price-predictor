@@ -103,7 +103,7 @@ test('a swipe restores the same page and data as a browser reload', async ({ pag
     for (const path of ['/?q=1', '/flights?q=1', '/forecast/' + id]) {
       await page.goto(path);
       const root = page.locator('html');
-      const price = page.getByLabel('Цена найденного билета');
+      const price = page.getByLabel('Цена билета');
       const screen = page
         .locator(path.startsWith('/forecast') ? '.price-forecast-card' : 'form')
         .first();
@@ -158,7 +158,7 @@ test('keeps the form on one layer and skips empty fields during draft restoratio
   await page.goto('/');
   const root = page.locator('html');
   await expect(root).toHaveAttribute('data-pull-refresh', 'enabled');
-  const price = page.getByLabel('Цена найденного билета');
+  const price = page.getByLabel('Цена билета');
   await price.fill('5000');
   await price.blur();
   await page.addInitScript(() => {

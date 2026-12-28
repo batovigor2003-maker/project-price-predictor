@@ -26,6 +26,7 @@ export function AirportField({ label, selection, onSelect, concreteOnly = false,
 
   return <SuggestionField
     label={label}
+    required={concreteOnly}
     placeholder="Город или аэропорт"
     selection={selection}
     onSelect={onSelect}

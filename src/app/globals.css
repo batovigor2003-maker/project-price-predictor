@@ -499,6 +499,8 @@ html.flight-sheet-open {
   font-weight: 500;
 }
 .story-cover {
+  -webkit-touch-callout: none;
+  user-select: none;
   display: grid;
   width: min(72px, 100%);
   aspect-ratio: 1;
@@ -528,6 +530,7 @@ html.flight-sheet-open {
   color: var(--story-accent);
 }
 .story-icon img {
+  pointer-events: none;
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -2009,7 +2012,27 @@ html:has(.price-check-form-shell) {
   padding: var(--check-space);
 }
 .search-card-price-check .route-fields {
+  position: relative;
   grid-template-columns: minmax(0, 1fr);
+}
+.search-card-price-check .route-fields .airport-field {
+  @apply pr-12;
+}
+.search-card-price-check .route-fields .airport-field:last-child::before {
+  @apply absolute right-12 top-0;
+  left: var(--check-space);
+  border-top: 1px solid var(--line);
+  content: '';
+}
+.route-swap {
+  @apply absolute inset-y-0 right-1 my-auto grid size-10 place-items-center;
+  z-index: 1;
+  background: transparent;
+  color: var(--check-text);
+}
+.route-swap:hover,
+.route-swap:focus-visible {
+  color: var(--check-blue);
 }
 .search-card-price-check .route-fields-live > .airport-field:first-child {
   border-radius: var(--radius-field) var(--radius-field) 0 0;
@@ -2070,6 +2093,9 @@ html:has(.price-check-form-shell) {
 }
 .price-check-guides .consent-banner > div {
   margin-top: var(--check-gap);
+}
+.consent-banner > p:first-child {
+  font-size: calc(1em - 0.03125rem);
 }
 .consent-banner a {
   color: var(--check-blue);
@@ -2730,4 +2756,42 @@ html[data-pull-refresh='success'] .pull-refresh-check {
 
 .feedback-success .flight-sheet-title {
   opacity: 0;
+}
+
+.price-help-button {
+  @apply absolute inset-y-0 right-1 my-auto grid size-10 place-items-center;
+  color: var(--muted);
+}
+.price-help-button span {
+  @apply grid size-4 place-items-center rounded-full border text-xs leading-none;
+  border-color: currentColor;
+}
+.price-help-text {
+  @apply absolute inset-x-0 bottom-full mb-2 rounded-xl p-3 text-sm;
+  z-index: 16;
+  background: var(--check-ink);
+  color: var(--check-light);
+  box-shadow: var(--shadow-card);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 160ms var(--ease-form-out),
+    visibility 160ms;
+}
+.price-help-text[aria-hidden='false'] {
+  opacity: 1;
+  visibility: visible;
+}
+@media (prefers-reduced-motion: reduce) {
+  .price-help-text {
+    transition: none;
+  }
+}
+.search-card-price-check .price-check-price-field {
+  @apply pr-12;
+}
+
+.search-card-price-check .text-xs {
+  @apply font-normal;
 }

@@ -41,7 +41,7 @@ test('uses regular text for price check hints and values', async ({ page }) => {
   await expect(airport).toHaveCSS('font-weight', '400');
   await page.getByRole('option', { name: /SVO/ }).first().click();
   await expect(page.locator('.suggestion-selected-text')).toHaveCSS('font-weight', '400');
-  const price = page.getByPlaceholder('Например, 9 500 ₽');
+  const price = page.getByPlaceholder('9 500 ₽');
   await price.fill('9500');
   await expect(price).toHaveCSS('font-weight', '400');
   const currencyWeights = await price.evaluate(async (input) => {
@@ -81,6 +81,15 @@ test('places the heading above the form and four illustrated covers below it', a
     }
     await expect(covers.nth(1)).toHaveAccessibleName('Где взять цену?');
     await expect(covers.locator('svg')).toHaveCount(0);
+    for (const cover of await covers.all()) {
+      await expect(cover.locator('img')).toHaveCSS('pointer-events', 'none');
+      const menuAllowed = await cover
+        .locator('.story-cover')
+        .evaluate((preview) =>
+          preview.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })),
+        );
+      expect(menuAllowed).toBe(false);
+    }
 
     const heading = await page
       .getByRole('heading', { name: 'Покупать сейчас или подождать?' })
@@ -104,7 +113,7 @@ test('places the heading above the form and four illustrated covers below it', a
   await page.evaluate(() => document.fonts.ready);
   const storyBounds = await page.getByRole('region', { name: 'Сторис' }).boundingBox();
   expect(storyBounds!.y + storyBounds!.height).toBeLessThanOrEqual(680);
-  const price = page.getByLabel('Цена найденного билета');
+  const price = page.getByLabel('Цена билета');
   await price.fill('5000');
   const stories = page.getByRole('region', { name: 'Сторис' });
   const dialog = page.getByRole('dialog');
@@ -134,9 +143,7 @@ test('places the heading above the form and four illustrated covers below it', a
         'На сайте авиакомпании',
         'В Чекбилете',
       ]);
-      await expect(dialog.locator('.price-check-price-field')).toContainText(
-        'Цена найденного билета',
-      );
+      await expect(dialog.locator('.price-check-price-field')).toContainText('Цена билета');
     }
     await dialog.getByRole('button', { name: 'Закрыть сторис' }).click();
     await expect(stories.getByRole('button', { name: cover }).locator('.story-icon')).toHaveCSS(
@@ -152,7 +159,7 @@ test('places the heading above the form and four illustrated covers below it', a
     await dialog.getByRole('button', { name: secondAction }).click();
     await expect(dialog).toBeHidden();
     await expect(price).toHaveValue(/5\s?000/);
-    await expect(page.getByLabel('Куда', { exact: true })).toHaveValue('');
+    await expect(page.getByRole('combobox', { name: 'Куда', exact: true })).toHaveValue('');
   }
 });
 
@@ -461,7 +468,7 @@ test('shows a single forecast card and keeps the second action below the first s
       const box = (await target.boundingBox())!;
       const offset = target === header ? 5 : 10;
       await page.touchscreen.tap(box.x + offset, box.y + offset);
-      await expect(page.getByLabel('Цена найденного билета')).toHaveValue(/86\s?000/, {
+      await expect(page.getByLabel('Цена билета')).toHaveValue(/86\s?000/, {
         timeout: 5000,
       });
       await page.goto('/forecast/' + id);
@@ -472,7 +479,7 @@ test('shows a single forecast card and keeps the second action below the first s
     await expect(page.getByRole('dialog')).toBeHidden();
     await expect(page.getByRole('link', { name: 'Купить билет на Авиасейлс' })).toBeVisible();
     await page.getByRole('button', { name: 'Проверить другой билет' }).click();
-    await expect(page.getByLabel('Цена найденного билета')).toHaveValue('');
+    await expect(page.getByLabel('Цена билета')).toHaveValue('');
     await expect(banner).toHaveCount(0);
     await db.query('UPDATE shared_forecasts SET latest_result=$1 WHERE id=$2', [result, id]);
     await page.goto('/');
@@ -495,6 +502,7 @@ test('shows a single forecast card and keeps the second action below the first s
     await page.reload();
     const searchPath = '/forecast/' + id;
     await expect(page).toHaveURL(searchPath);
+    await expect(page.locator('.consent-banner p').first()).toHaveCSS('font-size', '15.5px');
     await expect(purchaseLink).toHaveAccessibleName('Купить билет на Авиасейлс');
     const route = (await header.locator('h1').boundingBox())!;
     await page.touchscreen.tap(route.x + 10, route.y + 10);
@@ -547,5 +555,103 @@ test('expired forecasts expose no metadata or preview before cleanup', async ({ 
     expect(await refresh.json()).toEqual({ status: 'expired' });
   } finally {
     await db.end();
+  }
+});
+
+test('price help works for both trip types without changing the amount', async ({ page }) => {
+  await page.goto('/');
+  const price = page.getByLabel('Цена билета');
+  const help = page.getByRole('button', { name: 'Какую цену указать' });
+  const hint = page.getByText(
+    'Укажите цену с сайта авиакомпании или агрегатора за одного взрослого в экономе. Туда-обратно — укажите общую цену за оба перелёта.',
+    { exact: true },
+  );
+  await price.fill('9500');
+  for (const returnDate of [null, '2099-12-26']) {
+    await page.evaluate((returnDate) => {
+      const key = 'checkbilet:price-check-draft:v1';
+      const draft = JSON.parse(sessionStorage.getItem(key)!);
+      draft.dates.returnDate = returnDate;
+      sessionStorage.setItem(key, JSON.stringify(draft));
+    }, returnDate);
+    await page.reload();
+    await expect(price).toHaveValue('9 500 ₽');
+    await help.click();
+    await expect(hint).toBeVisible();
+    await expect(hint).toHaveCSS('position', 'absolute');
+    await expect(hint.locator('span')).toHaveCSS('margin-top', '4px');
+    await expect(hint).toHaveCSS('transition-duration', '0.16s, 0.16s');
+    await expect(hint).toBeHidden({ timeout: 5000 });
+    await help.click();
+    await help.press('Escape');
+    await expect(hint).toBeHidden();
+    await help.press('Enter');
+    await expect(hint).toBeVisible();
+    await help.click();
+    await expect(hint).toBeHidden();
+    await help.click();
+    await price.click();
+    await expect(hint).toBeHidden();
+    await expect(price).toHaveValue('9 500 ₽');
+  }
+});
+
+test('swap moves selected airports and search text and clears the old fare', async ({ page }) => {
+  await page.goto('/');
+  const from = page.getByRole('combobox', { name: 'Откуда', exact: true });
+  const to = page.getByRole('combobox', { name: 'Куда', exact: true });
+  const swap = page.getByRole('button', { name: 'Поменять направление' });
+  const price = page.getByLabel('Цена билета');
+  await expect(swap).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await from.fill('Моск');
+  await swap.click();
+  await expect(to).toHaveValue('Моск');
+  await expect(from).toHaveValue('');
+  await to.fill('SVO');
+  await page.getByRole('option', { name: /SVO/ }).first().click();
+  await page.keyboard.press('Escape');
+  await swap.click();
+  await expect(from).toHaveValue(/SVO/);
+  await expect(to).toHaveValue('');
+  await to.fill('AER');
+  await page.getByRole('option', { name: /AER/ }).first().click();
+  await page.getByRole('button', { name: 'Туда и обратно' }).click();
+  await page.locator('.flight-date-days button:not(:disabled)').last().click();
+  await page.getByRole('button', { name: 'Готово' }).click();
+  const airline = page.getByRole('combobox', { name: 'Авиакомпания', exact: true });
+  await airline.fill('SU');
+  await page.getByRole('option', { name: /SU/ }).first().click();
+  await price.fill('9500');
+  const dates = page.locator('.date-fields button');
+  const selectedDates = await dates.allTextContents();
+  await swap.click();
+  for (const reload of [false, true]) {
+    if (reload) await page.reload();
+    await expect(from).toHaveValue(/AER/);
+    await expect(to).toHaveValue(/SVO/);
+    await expect(price).toHaveValue('');
+    await expect(airline).toHaveValue(/Аэрофлот/);
+    await expect(dates).toHaveText(selectedDates);
+  }
+});
+
+test('form labels, required fields and compact controls fit the screen', async ({ page }) => {
+  await page.goto('/');
+  const labels = page.locator('form .text-xs');
+  await expect(labels).toHaveCount(6);
+  for (const label of await labels.all()) await expect(label).toHaveCSS('font-weight', '400');
+  await expect(labels.filter({ hasText: '*' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Туда.*обязательное/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Обратно.*обязательное/ })).toHaveCount(0);
+  await expect(page.locator('form input[aria-required=true]')).toHaveCount(4);
+  const feedback = page.getByRole('button', { name: 'Обратная связь', exact: true });
+  await expect(feedback).toHaveCSS('height', '32px');
+  await expect(feedback).toHaveCSS('width', '32px');
+  const consent = page.locator('.consent-banner p').first();
+  for (const width of [320, 390, 640, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(consent).toHaveCSS('font-size', '12.5px');
+    await expect(consent.locator('a')).toHaveCSS('font-size', '12.5px');
+    await expect(page.getByRole('button', { name: 'Поменять направление' })).toBeVisible();
   }
 });

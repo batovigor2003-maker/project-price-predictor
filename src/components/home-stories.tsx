@@ -133,11 +133,11 @@ export function HomeStories({
                 show(index);
               }}
             >
-              <span className="story-cover">
+              <span className="story-cover" onContextMenu={(event) => event.preventDefault()}>
                 <span
                   className={`story-icon story-theme-${story.theme}${isViewed ? ' story-icon-viewed' : ''}`}
                 >
-                  <img src={story.thumbnail} alt="" />
+                  <img src={story.thumbnail} alt="" draggable={false} />
                 </span>
               </span>
               <span>{coverLabels ? story.coverTitle : story.label}</span>

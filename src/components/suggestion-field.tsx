@@ -32,6 +32,7 @@ export function SuggestionField<T extends Suggestion>({
   draftInput,
   className = 'airport-field',
   invalid = false,
+  required = false,
   keepListWithinPage = false,
   inputRef: externalInputRef,
 }: {
@@ -51,6 +52,7 @@ export function SuggestionField<T extends Suggestion>({
   draftInput?: SuggestionDraft;
   className?: string;
   invalid?: boolean;
+  required?: boolean;
   keepListWithinPage?: boolean;
   inputRef?: RefObject<HTMLInputElement | null>;
 }) {
@@ -176,6 +178,7 @@ export function SuggestionField<T extends Suggestion>({
           aria-controls={expanded ? listId : undefined}
           aria-activedescendant={expanded && options[active] ? `${id}-option-${active}` : undefined}
           spellCheck={false}
+          aria-required={required || undefined}
           aria-invalid={invalid || undefined}
           autoComplete="off"
           maxLength={80}
