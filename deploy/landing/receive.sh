@@ -32,10 +32,18 @@ verify() {
   local path=$1 output=$2
   status=$(curl -fsS --max-time 10 --resolve "$domain:443:127.0.0.1" \
     --output "$output" --write-out '%{http_code}' "https://$domain$path")
+  if [[ $path == / && $status == 302 ]]; then
+    target=$(curl -fsS --max-time 10 --resolve "$domain:443:127.0.0.1" \
+      --output /dev/null --write-out '%{redirect_url}' "https://$domain/")
+    test "$target" = https://app.checkbilet.ru/
+    return
+  fi
   test "$status" = 200
 }
 verify / "$stage/live.html"
-cmp "$root/releases/$release/index.html" "$stage/live.html"
+if [[ $status == 200 ]]; then
+  cmp "$root/releases/$release/index.html" "$stage/live.html"
+fi
 verify /release-sha.txt "$stage/live-sha.txt"
 test "$(cat "$stage/live-sha.txt")" = "$sha"
-printf 'Nginx served HTTP 200 for / from release %s\n' "$sha"
+printf 'Nginx verified / from release %s\n' "$sha"
