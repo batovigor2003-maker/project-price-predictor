@@ -2716,5 +2716,5 @@ html[data-pull-refresh='success'] .pull-refresh-check {
 }
 
 .feedback-success .flight-sheet-title {
-  visibility: hidden;
+  opacity: 0;
 }
