@@ -1,7 +1,13 @@
 'use client';
-import { useLayoutEffect, useRef, useState } from 'react';
-import { MessageCircle, ThumbsDown, ThumbsUp } from 'lucide-react';
-import { canSend, feedbackDraft, feedbackLimit, type FeedbackContext } from '@/lib/feedback';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Check, MessageCircle, ThumbsDown, ThumbsUp } from 'lucide-react';
+import {
+  canSend,
+  feedbackDraft,
+  feedbackLimit,
+  scheduleFeedbackClose,
+  type FeedbackContext,
+} from '@/lib/feedback';
 import { FlightSheet } from './flight-sheet';
 import { PriceCheckNotice } from './price-check-notice';
 import { Button } from './ui/button';
@@ -155,13 +161,14 @@ function FeedbackSheet({
         body: JSON.stringify({ rating: draft.rating, comment: draft.comment, context }),
         signal: AbortSignal.timeout(20000),
       });
-      setStatus(response.ok ? 'sent' : 'error');
+      setStatus(response.status === 204 ? 'sent' : 'error');
     } catch {
       setStatus('error');
     } finally {
       sending.current = false;
     }
   }
+  if (status === 'sent') return <FeedbackSuccess trigger={trigger} close={close} />;
   return (
     <FlightSheet
       title="Обратная связь"
@@ -179,29 +186,20 @@ function FeedbackSheet({
               Не удалось отправить отзыв. Попробуйте ещё раз.
             </p>
           )}
-          {status === 'sent' ? (
-            <p role="status" className="py-3 text-center font-semibold">
-              Спасибо за отзыв!
-            </p>
-          ) : (
-            <Button
-              type="button"
-              size="lg"
-              className="w-full"
-              disabled={busy || !canSend(draft)}
-              onClick={send}
-            >
-              {busy ? 'Отправляем…' : 'Отправить отзыв'}
-            </Button>
-          )}
+          <Button
+            type="button"
+            size="lg"
+            className="w-full"
+            disabled={busy || !canSend(draft)}
+            onClick={send}
+          >
+            {busy ? 'Отправляем…' : 'Отправить отзыв'}
+          </Button>
         </>
       }
     >
       {limitReached && <PriceCheckNotice text="Достигнут лимит в 500 символов" />}
-      <fieldset
-        disabled={busy || status === 'sent'}
-        className="min-w-0 px-[var(--sheet-padding)] pb-5 pt-4"
-      >
+      <fieldset disabled={busy} className="min-w-0 px-[var(--sheet-padding)] pb-5 pt-4">
         <div className="flex items-center justify-between gap-2">
           <h3 id="feedback-rating" className="font-semibold text-balance">
             Был ли полезен прогноз?
@@ -259,6 +257,37 @@ function FeedbackSheet({
           </p>
         </div>
       </fieldset>
+    </FlightSheet>
+  );
+}
+
+export function FeedbackSuccess({ trigger, close }: { trigger: HTMLElement; close: () => void }) {
+  useEffect(() => scheduleFeedbackClose(close), [close]);
+  return (
+    <FlightSheet
+      title="Обратная связь"
+      titleId="feedback-title"
+      closeLabel="Закрыть обратную связь"
+      restoreFocusOnClose
+      className="feedback-sheet feedback-success"
+      trigger={trigger}
+      onClose={close}
+      footer={
+        <Button type="button" size="lg" className="w-full" onClick={close}>
+          Готово
+        </Button>
+      }
+    >
+      <div
+        role="status"
+        className="grid justify-items-center gap-2 px-[var(--sheet-padding)] pb-10 text-center"
+      >
+        <span className="grid size-16 place-items-center rounded-full bg-[var(--check-advice)] text-[var(--check-success)]">
+          <Check className="size-9" aria-hidden />
+        </span>
+        <h3 className="text-balance text-2xl font-semibold">Спасибо за отзыв!</h3>
+        <p className="text-balance text-[var(--muted)]">Вы помогаете сделать Чекбилет лучше.</p>
+      </div>
     </FlightSheet>
   );
 }

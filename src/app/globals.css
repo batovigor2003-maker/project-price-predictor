@@ -2714,3 +2714,7 @@ html[data-pull-refresh='success'] .pull-refresh-check {
   place-items: center;
   touch-action: none;
 }
+
+.feedback-success .flight-sheet-title {
+  visibility: hidden;
+}

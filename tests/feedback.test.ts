@@ -1,5 +1,5 @@
-import { expect, it } from 'vitest';
-import { feedbackDraft, canSend } from '../src/lib/feedback';
+import { expect, it, vi } from 'vitest';
+import { feedbackDraft, canSend, scheduleFeedbackClose } from '../src/lib/feedback';
 
 it('keeps the comment on reset and accepts either field', () => {
   const draft = feedbackDraft('yes', 'Удобно');
@@ -55,4 +55,22 @@ it('includes the fare and advice only when available', () => {
   expect(feedbackMessage({ ...data, comment: 'а'.repeat(501) })).toBeNull();
   expect(feedbackMessage({ ...data, context: { user_id: '123' } })).toBeNull();
   expect(feedbackMessage({ rating: null, comment: ' ', context: {} })).toBeNull();
+});
+
+it('closes the confirmation once after two seconds and cancels on early dismissal', () => {
+  vi.useFakeTimers();
+  try {
+    const close = vi.fn();
+    scheduleFeedbackClose(close);
+    vi.advanceTimersByTime(1999);
+    expect(close).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(close).toHaveBeenCalledOnce();
+    const cancel = scheduleFeedbackClose(close);
+    cancel();
+    vi.advanceTimersByTime(2000);
+    expect(close).toHaveBeenCalledOnce();
+  } finally {
+    vi.useRealTimers();
+  }
 });
