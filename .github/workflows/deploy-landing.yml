@@ -80,6 +80,11 @@ jobs:
           cmp "$dist/release-sha.txt" "$credentials/live-sha.txt"
           status=$(curl -fsS --max-time 8 --retry 4 --retry-all-errors --retry-max-time 40 \
             --output "$credentials/live.html" --write-out '%{http_code}' "$LANDING_URL/")
-          test "$status" = 200
-          cmp "$dist/index.html" "$credentials/live.html"
+          if [[ $status == 302 ]]; then
+            target=$(curl -fsS --max-time 8 --output /dev/null --write-out '%{redirect_url}' "$LANDING_URL/")
+            test "$target" = "$PUBLIC_APP_URL/"
+          else
+            test "$status" = 200
+            cmp "$dist/index.html" "$credentials/live.html"
+          fi
           printf 'Public HTTPS /: HTTP %s, release %s\n' "$status" "$GITHUB_SHA"
