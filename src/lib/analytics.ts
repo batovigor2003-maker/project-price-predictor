@@ -1,7 +1,14 @@
 import { getUsageDb } from '@/db/client';
 import { eq, sql } from 'drizzle-orm';
 import { permissions } from './consent';
-import { analyticsConsents, apiCalls, dailyChecks, dailyEvents, priceChecks } from '@/db/schema';
+import {
+  analyticsConsents,
+  apiCalls,
+  dailyChecks,
+  dailyEvents,
+  dailyUtmOpenings,
+  priceChecks,
+} from '@/db/schema';
 import { campaign } from './attribution';
 import type { CheckedFare } from './price-check-service';
 import type { PriceCheckResult } from './price-check';
@@ -108,13 +115,27 @@ export function checkValues(
   };
 }
 
-export async function recordDailyEvent(event: string) {
+export async function recordDailyEvent(event: string, tags?: unknown) {
   const db = getUsageDb();
   if (!db) return false;
+  const utm = campaign(tags);
+  const day = sql`(now() AT TIME ZONE 'Europe/Moscow')::date`;
+  if (event === 'open' && Object.keys(utm).length) {
+    await db.execute(sql`
+      WITH opening AS (
+        INSERT INTO ${dailyEvents} (day,event,count) VALUES (${day},'open',1)
+        ON CONFLICT (day,event) DO UPDATE SET count = ${dailyEvents.count} + 1
+        RETURNING day
+      )
+      INSERT INTO ${dailyUtmOpenings} (day,utm,count) SELECT day,${JSON.stringify(utm)}::jsonb,1 FROM opening
+      ON CONFLICT (day,utm) DO UPDATE SET count = ${dailyUtmOpenings.count} + 1
+    `);
+    return true;
+  }
   await db
     .insert(dailyEvents)
     .values({
-      day: sql`(now() AT TIME ZONE 'Europe/Moscow')::date`,
+      day,
       event,
       count: 1,
     })
