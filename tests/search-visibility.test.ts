@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import { readFileSync } from 'node:fs';
 import robots from '../src/app/robots';
 import sitemap from '../src/app/sitemap';
+import { FORECASTS } from '../price-predictor-landing/src/data/forecast';
 import config from '../next.config.mjs';
 
 test('only the public application home is listed and canonical for reset links', () => {
@@ -34,4 +35,11 @@ test('landing discovery files belong to the landing host only', () => {
 
 test('the release image includes the Next.js header configuration', () => {
   expect(readFileSync('.dockerignore', 'utf8').split(/\r?\n/)).toContain('!next.config.mjs');
+});
+
+test('landing examples show probabilities and only supported advice', () => {
+  for (const example of FORECASTS) {
+    expect(example.probability).toMatch(/^(100|[1-9]?[0-9])%$/);
+    expect(['Можно подождать', 'Лучше купить сейчас']).toContain(example.advice);
+  }
 });

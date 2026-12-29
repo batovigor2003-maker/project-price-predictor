@@ -13,7 +13,7 @@ export function initForecastCycle(): void {
     const f = FORECASTS[i];
     root.dataset.fc = String(i);
     for (const el of fields) {
-      const key = el.dataset.f as "arrow" | "label" | "delta" | "advice";
+      const key = el.dataset.f as "arrow" | "label" | "probability" | "advice";
       el.textContent = f[key];
     }
     bars.forEach((bar, n) => {

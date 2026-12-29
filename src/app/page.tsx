@@ -7,7 +7,7 @@ import { dateAfter } from '@/lib/demo-data';
 export const dynamic = 'force-dynamic';
 const title = 'Прогноз цены авиабилета — покупать сейчас или ждать? | Чекбилет';
 const description =
-  'Проверьте цену билета на прямой рейс для одного взрослого в экономклассе. Узнайте вероятность снижения цены до вылета.';
+  'Введите цену найденного билета на прямой рейс для одного взрослого в экономклассе. Узнайте вероятность снижения цены до вылета.';
 const url = 'https://app.checkbilet.ru/';
 const image = url + 'checkbilet.png';
 
@@ -27,11 +27,42 @@ export const metadata: Metadata = {
   verification: { yandex: '340969d8dc8e9a5d' },
 };
 
+const structuredData = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    { '@type': 'WebSite', '@id': url + '#website', name: 'Чекбилет', url, inLanguage: 'ru' },
+    {
+      '@type': 'WebPage',
+      '@id': url + '#webpage',
+      name: title,
+      description,
+      url,
+      inLanguage: 'ru',
+      isPartOf: { '@id': url + '#website' },
+      mainEntity: { '@id': url + '#application' },
+    },
+    {
+      '@type': 'WebApplication',
+      '@id': url + '#application',
+      name: 'Чекбилет',
+      description,
+      url,
+      inLanguage: 'ru',
+    },
+  ],
+};
+
 export default async function Home({ searchParams }: { searchParams: Promise<{ new?: string }> }) {
   const reset = (await searchParams).new === '1';
   const today = new Date(moscowDate() + 'T00:00:00Z');
   return (
     <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(structuredData).replaceAll('<', '\\u003c'),
+        }}
+      />
       <link rel="preload" as="image" href={airlineLogoSprite} />
       <PriceCheck defaultDepartureDate={dateAfter(7, today)} reset={reset} />
     </>
