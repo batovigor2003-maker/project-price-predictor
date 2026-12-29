@@ -1,8 +1,8 @@
-import { defaultPeriod, periods, rangeFor } from './periods';
+import { defaultPeriod, periods, rangeFor, previousPeriod } from './periods';
 import { getPool } from '@/db/client';
 import { authorized } from '@/lib/dashboard-auth';
 import { loadDashboard } from '@/lib/dashboard';
-import { metrikaReport } from '@/lib/metrika-report';
+import { metrikaReport, metrikaBreakdown } from '@/lib/metrika-report';
 import { travelpayoutsReport } from '@/lib/travelpayouts-report';
 import { rsyaReport } from '@/lib/rsya-report';
 import { isCalendarDate, moscowDate } from '@/lib/price-check';
@@ -59,14 +59,34 @@ export async function GET(request: Request) {
       selected: params.get('utmPeriod') === 'selected',
       search: (params.get('utmSearch') ?? '').trim().slice(0, 128),
     }).finally(() => client.release());
-    const [metrika, rsya, partner] = await Promise.all([
+    const prior = previousPeriod(from, to, today);
+    const [metrika, rsya, partner, channels, activity, previous] = await Promise.all([
       metrikaReport(from, to),
       rsyaReport(from, to),
       travelpayoutsReport(from, to),
+      metrikaBreakdown(from, to, 'lastTrafficSource'),
+      metrikaBreakdown(from, to, 'date'),
+      prior
+        ? pool
+            .connect()
+            .then((client) =>
+              loadDashboard(client, prior.from, prior.to, { selected: true }).finally(() =>
+                client.release(),
+              ),
+            )
+        : null,
     ]);
-    return new Response(dashboardHtml(data, metrika, from, to, today, rsya, partner), {
-      headers: { ...headers, 'Content-Type': 'text/html; charset=utf-8' },
-    });
+    return new Response(
+      dashboardHtml(data, metrika, from, to, today, rsya, partner, {
+        channels,
+        activity,
+        previous,
+        prior,
+      }),
+      {
+        headers: { ...headers, 'Content-Type': 'text/html; charset=utf-8' },
+      },
+    );
   } catch {
     return new Response('Отчёт временно недоступен', { status: 503, headers });
   }

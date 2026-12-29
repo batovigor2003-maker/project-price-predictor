@@ -5,6 +5,12 @@ test('switches reports and keeps the selected report when changing dates', async
   await page.goto('/analytics');
   expect(await page.evaluate(() => document.body.scrollWidth)).toBe(390);
   await expect(page.locator('section:visible')).toHaveCount(1);
+  await expect(page.locator('nav a')).toHaveCount(4);
+  await expect(page.locator('section[aria-labelledby=overview]')).toBeVisible();
+  await expect(
+    page.getByText('Визиты с советом после собственной проверки', { exact: true }),
+  ).toBeVisible();
+  await page.getByRole('link', { name: 'Продукт', exact: true }).click();
   await expect(page.locator('section[aria-labelledby=product]')).toBeVisible();
   await page.getByRole('link', { name: 'Бизнес' }).click();
   await expect(page.locator('section[aria-labelledby=business]')).toBeVisible();
@@ -17,6 +23,7 @@ test('switches reports and keeps the selected report when changing dates', async
   await expect(page.getByText('Запросы к API', { exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.body.scrollWidth)).toBe(390);
   await expect(page.locator('section[aria-labelledby=product]')).toBeHidden();
+  await page.locator('header summary').click();
   await page.getByRole('button', { name: 'Вчера' }).click();
   await expect(page.locator('section[aria-labelledby=business]')).toBeVisible();
   const from = page.locator('header [name=from]');
@@ -25,6 +32,7 @@ test('switches reports and keeps the selected report when changing dates', async
   await page.getByRole('link', { name: 'Сервис' }).click();
   await expect(page.locator('section[aria-labelledby=service]')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Генерация ссылок Travelpayouts' })).toBeVisible();
+  await page.locator('header summary').click();
   await page.getByRole('button', { name: 'Неделя' }).click();
   await expect(page.locator('section[aria-labelledby=service]')).toBeVisible();
   expect(Date.parse(await to.inputValue()) - Date.parse(await from.inputValue())).toBe(
@@ -39,7 +47,9 @@ test('switches reports and keeps the selected report when changing dates', async
     ['Месяц', 30],
     ['Квартал', 90],
   ] as const) {
+    if (!(await from.isVisible())) await page.locator('header summary').click();
     await page.getByRole('button', { name: label }).click();
+    await page.locator('header summary').click();
     await expect(page.getByRole('button', { name: label })).toHaveAttribute('aria-pressed', 'true');
     expect(Date.parse(await to.inputValue()) - Date.parse(await from.inputValue())).toBe(
       (days - 1) * 86400000,
@@ -70,12 +80,14 @@ test('keeps the header and report aligned across tabs', async ({ page }) => {
         };
       });
     const before = await layout();
+    await page.locator('header summary').click();
     const gap = await page.evaluate(
       () =>
-        document.querySelector('nav')!.getBoundingClientRect().top -
-        document.querySelector('form')!.getBoundingClientRect().bottom,
+        document.querySelector('form')!.getBoundingClientRect().top -
+        document.querySelector('nav')!.getBoundingClientRect().bottom,
     );
     expect(gap).toBeGreaterThanOrEqual(16);
+    await page.locator('header summary').click();
     for (const label of ['Бизнес', 'Сервис', 'Продукт']) {
       await page.getByRole('link', { name: label }).click();
       expect(await layout()).toEqual(before);
@@ -95,6 +107,7 @@ test('reports repeated tagged openings after refusing analytics', async ({ page 
     expect(await page.evaluate(() => sessionStorage.getItem('checkbilet.campaign'))).toBeNull();
   }
   await page.goto('/analytics');
+  await page.getByRole('link', { name: 'Продукт', exact: true }).click();
   await page.getByRole('searchbox').fill(tag);
   await page.getByRole('button', { name: 'Найти' }).click();
   const row = page.getByRole('row').filter({ hasText: tag });

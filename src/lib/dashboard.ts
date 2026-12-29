@@ -5,7 +5,7 @@ const bounds = `WITH bounds AS (
  ($2::date + 1)::timestamp AT TIME ZONE 'Europe/Moscow' AS end_at
 )`;
 const demand = `${bounds}, demand AS (
- SELECT origin_code, destination_code, source, outcome, 1 AS weight FROM price_checks, bounds
+ SELECT (created_at AT TIME ZONE 'Europe/Moscow')::date AS day, origin_code, destination_code, source, outcome, 1 AS weight FROM price_checks, bounds
  WHERE created_at >= start_at AND created_at < end_at
  AND (history_key IS NULL OR EXISTS (
    SELECT 1 FROM analytics_consents AS grant_record
@@ -14,7 +14,7 @@ const demand = `${bounds}, demand AS (
  AND source IN ('check','cache')
  AND NOT (utm @> '{"utm_source":"qa","utm_campaign":"analytics"}')
  UNION ALL
- SELECT origin_code, destination_code, source, outcome, count AS weight FROM daily_checks
+ SELECT day, origin_code, destination_code, source, outcome, count AS weight FROM daily_checks
  WHERE day BETWEEN $1::date AND $2::date AND source IN ('check','cache')
 )`;
 
@@ -107,6 +107,7 @@ FROM api_calls,bounds WHERE provider='travelpayouts' AND created_at>=start_at AN
     errors: number;
     blocked: number;
     limited: number;
+    airhintMonth: number;
   }>(
     `${bounds}, samples AS (
  SELECT count(healthy)::int AS samples, count(*) FILTER(WHERE NOT healthy)::int AS failures,
@@ -120,8 +121,62 @@ FROM api_calls,bounds WHERE provider='travelpayouts' AND created_at>=start_at AN
  FROM monitor_requests,bounds WHERE recorded_at>=start_at AND recorded_at<end_at
 )
 SELECT samples.*,traffic.*,
+ (SELECT count(*)::int FROM api_calls WHERE provider='airhint'
+  AND created_at >= (date_trunc('month',now() AT TIME ZONE 'Europe/Moscow') AT TIME ZONE 'Europe/Moscow')
+  AND created_at < end_at) AS "airhintMonth",
  (SELECT count(*)::int FROM airhint_usage WHERE day BETWEEN $1::date AND $2::date AND attempts>=20) AS limited
-FROM samples,traffic`,
+FROM samples,traffic,bounds`,
+    period,
+  );
+  const daily = await client.query<{
+    day: string;
+    checks: number | null;
+    advice: number | null;
+    requests: number | null;
+    errors: number | null;
+    p95: number | null;
+    uptime: number | null;
+  }>(
+    `${demand}, checks AS (
+    SELECT day,sum(weight)::int AS checks,coalesce(sum(weight) FILTER(WHERE outcome='advice'),0)::int AS advice
+    FROM demand GROUP BY day
+  ), traffic AS (
+    SELECT (recorded_at AT TIME ZONE 'Europe/Moscow')::date AS day, count(*)::int AS requests,
+      count(*) FILTER(WHERE status BETWEEN 500 AND 599)::int AS errors,
+      percentile_disc(0.95) WITHIN GROUP (ORDER BY duration) AS p95
+    FROM monitor_requests,bounds WHERE recorded_at>=start_at AND recorded_at<end_at GROUP BY day
+  ), health AS (
+    SELECT (minute AT TIME ZONE 'Europe/Moscow')::date AS day,
+      100.0 * count(*) FILTER(WHERE healthy) / nullif(count(healthy),0) AS uptime
+    FROM monitor_samples,bounds WHERE minute>=start_at AND minute<end_at GROUP BY day
+  )
+  SELECT d::date::text AS day,checks,advice,requests,errors,p95,uptime::float8
+  FROM generate_series($1::date::timestamp,$2::date::timestamp,interval '1 day') AS d
+  LEFT JOIN checks ON checks.day=d::date LEFT JOIN traffic ON traffic.day=d::date
+  LEFT JOIN health ON health.day=d::date ORDER BY d`,
+    period,
+  );
+  const forecast = await client.query<{
+    buy: number;
+    wait: number;
+    oneWay: number;
+    roundTrip: number;
+    depth: string;
+    checks: number;
+  }>(
+    `${bounds}
+    SELECT count(*) FILTER(WHERE suggestion='Buy')::int AS buy,
+    count(*) FILTER(WHERE suggestion='Wait')::int AS wait,
+    count(*) FILTER(WHERE return_date IS NULL)::int AS "oneWay",
+    count(*) FILTER(WHERE return_date IS NOT NULL)::int AS "roundTrip",
+    CASE WHEN departure_date-(created_at AT TIME ZONE 'Europe/Moscow')::date<=2 THEN '0–2'
+    WHEN departure_date-(created_at AT TIME ZONE 'Europe/Moscow')::date<=7 THEN '3–7'
+    WHEN departure_date-(created_at AT TIME ZONE 'Europe/Moscow')::date<=30 THEN '8–30' ELSE '31+' END AS depth,
+    count(*)::int AS checks
+    FROM price_checks p JOIN analytics_consents c ON c.history_key=p.history_key,bounds
+    WHERE created_at>=start_at AND created_at<end_at AND c.revoked_at IS NULL
+    AND source IN ('check','cache') AND NOT (utm @> '{"utm_source":"qa","utm_campaign":"analytics"}')
+    GROUP BY depth ORDER BY min(departure_date-(created_at AT TIME ZONE 'Europe/Moscow')::date)`,
     period,
   );
   const utm = await client.query<{
@@ -150,6 +205,8 @@ FROM samples,traffic`,
     [from, to, filter.selected ?? false, filter.search ?? ''],
   );
   return {
+    daily: daily.rows,
+    forecast: forecast.rows,
     utm: utm.rows,
     utmFilter: filter,
     demand: totals.rows[0],

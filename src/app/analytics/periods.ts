@@ -1,4 +1,13 @@
 export const defaultPeriod = { key: 'week', label: 'Неделя', days: 7 };
+export function previousPeriod(from: string, to: string, today: string) {
+  if (to === today) return null;
+  const end = Date.parse(from) - 86400000;
+  const start = end - (Date.parse(to) - Date.parse(from));
+  return {
+    from: new Date(start).toISOString().slice(0, 10),
+    to: new Date(end).toISOString().slice(0, 10),
+  };
+}
 export const periods = [
   { key: 'today', label: 'Сегодня', days: 1 },
   { key: 'yesterday', label: 'Вчера', days: 1 },
