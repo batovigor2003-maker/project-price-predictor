@@ -1,20 +1,18 @@
 ---
 import { APP_URL } from "../config";
+import { landingLink } from "../landing-link";
 const { header = false } = Astro.props;
 ---
-<a href={APP_URL} data-checkbilet-cta class={header ? "header-action" : "cta"}>Проверить билет</a>
+<a href={landingLink(APP_URL)} data-checkbilet-cta class={header ? "header-action" : "cta"}>
+  Проверить билет
+</a>
 
 <script>
-const params=new URLSearchParams(location.search);
-for(const link of document.querySelectorAll<HTMLAnchorElement>('[data-checkbilet-cta]')){
-const url=new URL(link.href);
-for(const key of ['utm_source','utm_medium','utm_campaign','utm_term','utm_content']){
-const value=params.get(key);
-if(value && value.length<=128 && /^[\p{L}\d_.-]+$/u.test(value) &&
-  !/\d{7,}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i.test(value)) {
-  url.searchParams.set(key,value);
-}
-}
-link.href=url.href;
-}
+  import { APP_URL } from "../config";
+  import { landingLink } from "../landing-link";
+
+  const href = landingLink(APP_URL, location.search);
+  for (const link of document.querySelectorAll<HTMLAnchorElement>("[data-checkbilet-cta]")) {
+    link.href = href;
+  }
 </script>

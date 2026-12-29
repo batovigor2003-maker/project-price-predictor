@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import { readFileSync } from 'node:fs';
 import robots from '../src/app/robots';
 import sitemap from '../src/app/sitemap';
+import { landingLink } from '../price-predictor-landing/src/landing-link';
 import { FORECASTS } from '../price-predictor-landing/src/data/forecast';
 import config from '../next.config.mjs';
 
@@ -50,4 +51,14 @@ test('landing examples show probabilities and only supported advice', () => {
     expect(example.probability).toMatch(/^(100|[1-9]?[0-9])%$/);
     expect(['Можно подождать', 'Лучше купить сейчас']).toContain(example.advice);
   }
+});
+
+test('landing links identify direct visits and preserve valid campaign tags', () => {
+  const app = 'https://app.checkbilet.ru/';
+  const direct = 'utm_source=checkbilet&utm_medium=internal&utm_campaign=landing';
+  expect(landingLink(app)).toBe(app + '?' + direct);
+  expect(landingLink(app, '?utm_source=12345678&token=private')).toBe(app + '?' + direct);
+  expect(landingLink(app, '?utm_source=vk&utm_campaign=summer&token=private')).toBe(
+    app + '?utm_source=vk&utm_campaign=summer',
+  );
 });
