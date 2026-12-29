@@ -10,17 +10,16 @@ export const DEMO = {
   price: "10 150 ₽",
   boughtYesterdayRub: 10150,
   todayRub: 8940,
-  chartTitle: "Москва → Сочи · пример",
+  chartTitle: "Вероятность снижения до вылета",
 };
 
-// Forecast states: 0 = goes down, 1 = goes up, 2 = no change.
+// Three illustrative forecasts, not decision thresholds.
 export type ForecastState = 0 | 1 | 2;
 
 export interface Forecast {
   arrow: string;
   label: string;
-  listLabel: string;
-  delta: string;
+  probability: string;
   advice: string;
   bars: number[]; // bar heights, % of chart height
 }
@@ -28,27 +27,24 @@ export interface Forecast {
 export const FORECASTS: Forecast[] = [
   {
     arrow: "↘",
-    label: "Снизится",
-    listLabel: "Снизится",
-    delta: "−12%",
-    advice: "Лучше подождать",
+    label: "Цена может снизиться",
+    probability: "78%",
+    advice: "Можно подождать",
     bars: [50, 58, 62, 70, 66, 60, 52, 46, 40, 36],
   },
   {
     arrow: "↗",
-    label: "Вырастет",
-    listLabel: "Вырастет",
-    delta: "+18%",
-    advice: "Покупайте сейчас",
+    label: "Цена вряд ли снизится",
+    probability: "26%",
+    advice: "Лучше купить сейчас",
     bars: [40, 44, 50, 48, 56, 62, 70, 78, 86, 96],
   },
   {
-    arrow: "→",
-    label: "Без изменений",
-    listLabel: "Останется примерно такой же",
-    delta: "±2%",
-    advice: "Можно не спешить",
-    bars: [56, 60, 58, 62, 57, 60, 59, 61, 58, 60],
+    arrow: "↗",
+    label: "Снижение маловероятно",
+    probability: "45%",
+    advice: "Лучше купить сейчас",
+    bars: [56, 60, 58, 62, 57, 60, 59, 61, 64, 66],
   },
 ];
 

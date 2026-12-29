@@ -10,7 +10,7 @@ const url = "https://checkbilet.ru/";
 const image = url + "checkbilet.png";
 const title = "Чекбилет — подешевеет ли авиабилет?";
 const description =
-  "Узнайте, как Чекбилет помогает решить, покупать авиабилет сейчас или подождать. Посмотрите пример прогноза и проверьте свой билет.";
+  "Укажите цену найденного авиабилета. Чекбилет оценит вероятность снижения цены до вылета и подскажет, покупать сейчас или подождать.";
 ---
 <!doctype html>
 <html lang="ru">
@@ -34,10 +34,20 @@ const description =
     <meta name="twitter:image" content={image} />
     <script type="application/ld+json" set:html={JSON.stringify({
       "@context": "https://schema.org",
-      "@type": "WebSite",
-      name: "Чекбилет",
-      url,
-    })} />
+      "@graph": [
+        { "@type": "WebSite", "@id": url + "#website", name: "Чекбилет", url, inLanguage: "ru" },
+        {
+          "@type": "WebPage",
+          "@id": url + "#webpage",
+          url,
+          name: title,
+          description,
+          inLanguage: "ru",
+          isPartOf: { "@id": url + "#website" },
+          about: { "@id": "https://app.checkbilet.ru/#application" },
+        },
+      ],
+    }).replaceAll("<", "\\u003c")} />
     <meta name="theme-color" content="#f3f4f6" />
   </head>
   <body class="m-0">
