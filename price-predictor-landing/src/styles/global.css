@@ -30,6 +30,7 @@
 
 
 @layer base {
+  html { scroll-padding-top: 4.5rem; }
   body {
     background: var(--color-bg);
     color: var(--color-ink);
@@ -61,7 +62,7 @@
   background: linear-gradient(var(--color-blue-600) 53%, var(--color-bg) 53%);
 }
 .header-action {
-  @apply hidden rounded-field bg-white/10 px-4 py-2.5 text-sm font-medium hover:bg-white/20 md:block;
+  @apply inline-flex min-h-11 items-center rounded-field bg-white/10 px-4 text-sm font-medium text-white hover:bg-white/20;
 }
 .cta {
   @apply inline-flex min-h-14 w-full shrink-0 items-center justify-center rounded-field bg-action px-6 text-base font-semibold text-navy-900 hover:bg-action-hover md:w-auto;
