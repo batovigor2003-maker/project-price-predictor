@@ -14,9 +14,26 @@ test('only the public application home and both guides are listed', () => {
     { url: home + 'guides/summer' },
   ]);
   expect(robots()).toEqual({
-    rules: { userAgent: '*', allow: '/' },
+    rules: [
+      { userAgent: '*', allow: '/' },
+      ...['YandexAdditional', 'YandexAdditionalBot', 'OAI-SearchBot', 'PerplexityBot'].map(
+        (userAgent) => ({ userAgent, disallow: '/privacy' }),
+      ),
+    ],
     sitemap: home + 'sitemap.xml',
   });
+});
+
+test('the public privacy policy can be crawled for its noindex directive', async () => {
+  const rules = await config.headers();
+  expect(rules).toContainEqual({
+    source: '/privacy',
+    headers: [{ key: 'X-Robots-Tag', value: 'noindex' }],
+  });
+  expect(readFileSync('src/components/legal-footer.tsx', 'utf8')).toContain('href="/privacy"');
+  expect(readFileSync('price-predictor-landing/src/components/Footer.astro', 'utf8')).toContain(
+    '"/privacy"',
+  );
 });
 
 test('technical and shared responses remain crawlable but carry noindex', async () => {
