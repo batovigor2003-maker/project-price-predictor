@@ -7,51 +7,31 @@ export const DEMO = {
   from: { code: "SVO", city: "Москва" },
   to: { code: "AER", city: "Сочи" },
   trip: "12–19 дек · 1 взрослый",
-  price: "10 150 ₽",
-  boughtYesterdayRub: 10150,
-  todayRub: 8940,
+  yesterdayRub: 8940,
+  todayRub: 10150,
   chartTitle: "Вероятность снижения до вылета",
 };
 
-// Three illustrative forecasts, not decision thresholds.
-export type ForecastState = 0 | 1 | 2;
-
-export interface Forecast {
-  arrow: string;
-  label: string;
-  probability: string;
-  advice: string;
-  bars: number[]; // bar heights, % of chart height
-}
-
-export const FORECASTS: Forecast[] = [
+// Two illustrative forecasts, not decision thresholds.
+export const FORECASTS = [
   {
+    state: "wait",
     arrow: "↘",
     label: "Цена может снизиться",
     probability: "78%",
     advice: "Можно подождать",
-    bars: [50, 58, 62, 70, 66, 60, 52, 46, 40, 36],
   },
   {
+    state: "buy",
     arrow: "↗",
     label: "Цена вряд ли снизится",
     probability: "26%",
     advice: "Лучше купить сейчас",
-    bars: [40, 44, 50, 48, 56, 62, 70, 78, 86, 96],
   },
-  {
-    arrow: "↗",
-    label: "Снижение маловероятно",
-    probability: "45%",
-    advice: "Лучше купить сейчас",
-    bars: [56, 60, 58, 62, 57, 60, 59, 61, 64, 66],
-  },
-];
-
-// Order of rows in the solution list.
-export const LIST_ORDER: ForecastState[] = [1, 0, 2];
-
-// Number of leading bars that show price history (the rest is the forecast).
-export const HISTORY_BARS = 3;
+] as const;
 
 export const CYCLE_MS = 2800;
+
+export function segmentFill(probability: number, index: number): string {
+  return `${Math.min(100, Math.max(0, (probability - index * 10) * 10))}%`;
+}

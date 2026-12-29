@@ -42,6 +42,10 @@ test('the release image includes the Next.js header configuration', () => {
 });
 
 test('landing examples show probabilities and only supported advice', () => {
+  expect(FORECASTS.map((example) => [example.probability, example.advice])).toEqual([
+    ['78%', 'Можно подождать'],
+    ['26%', 'Лучше купить сейчас'],
+  ]);
   for (const example of FORECASTS) {
     expect(example.probability).toMatch(/^(100|[1-9]?[0-9])%$/);
     expect(['Можно подождать', 'Лучше купить сейчас']).toContain(example.advice);

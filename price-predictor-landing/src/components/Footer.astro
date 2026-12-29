@@ -1,0 +1,35 @@
+---
+import { APP_URL } from "../config";
+---
+<footer class="footer">
+  <nav class="flex flex-wrap gap-x-6 gap-y-4" aria-label="Документы">
+    <a href={new URL("/privacy", APP_URL).href}>Политика конфиденциальности</a>
+    <a href={new URL("/terms", APP_URL).href}>Пользовательское соглашение</a>
+    <a href={new URL("/cookies", APP_URL).href}>О данных и cookie</a>
+    <button id="open-requisites" aria-haspopup="dialog">Реквизиты ИП</button>
+  </nav>
+</footer>
+<dialog id="requisites" class="m-auto w-[calc(100%-32px)] max-w-[440px] rounded-card bg-white p-5 text-ink backdrop:bg-navy-900/40" aria-labelledby="requisites-title">
+  <div class="mb-5 flex items-center justify-between gap-3">
+    <h2 id="requisites-title" class="text-xl">Реквизиты ИП</h2>
+    <form method="dialog">
+      <button class="size-9 rounded-field bg-bg text-2xl" aria-label="Закрыть реквизиты">×</button>
+    </form>
+  </div>
+  <dl class="grid gap-4 text-sm">
+    <div><dt>Индивидуальный предприниматель</dt><dd>Батов Игорь Николаевич</dd></div>
+    <div><dt>ОГРНИП</dt><dd>325665800264319</dd></div>
+    <div><dt>Адрес</dt><dd>620085, Екатеринбург, б-р Самоцветный, д. 6</dd></div>
+    <div><dt>Контактная почта</dt><dd><a class="text-blue-600" href="mailto:questions2ib@yandex.ru">questions2ib@yandex.ru</a></dd></div>
+  </dl>
+</dialog>
+<script>
+  const dialog = document.querySelector<HTMLDialogElement>("#requisites")!;
+  document.querySelector("#open-requisites")?.addEventListener("click", () => dialog.showModal());
+  dialog.addEventListener("click", (event) => {
+    if (event.target !== dialog) return;
+    const rect = dialog.getBoundingClientRect();
+    if (event.clientX < rect.left || event.clientX > rect.right ||
+        event.clientY < rect.top || event.clientY > rect.bottom) dialog.close();
+  });
+</script>

@@ -2,63 +2,143 @@
 @import "@fontsource/rubik/400.css";
 @import "@fontsource/rubik/500.css";
 @import "@fontsource/rubik/600.css";
-@import "@fontsource/rubik/700.css";
+
 
 @theme {
   --font-sans: "Rubik", system-ui, sans-serif;
+  --color-ink: #172033;
+  --color-success: #147c39;
+  --color-positive: #63d998;
+  --color-negative: #ff777d;
+  --color-warning: #ffcf5e;
+  --color-neutral-bar: #b6c2d9;
+  --color-loss: #ffe8eb;
+  --color-loss-text: #9c3346;
   --color-navy-900: #03195b;
-  --color-blue-800: #0b2cb1;
+
   --color-blue-600: #1951fc;
   --color-action: #ffd166;
   --color-action-hover: #ffe199;
   --color-bg: #f3f4f6;
   --color-line: #e7e9ed;
-  --color-divider: #e7e9ed;
+
   --color-muted: #687385;
+  --radius-card: 18px;
+  --radius-field: 12px;
+  --shadow-card: 0 5px 24px rgba(20, 32, 54, .045);
 }
 
-:root {
-  --surface: #fff;
-  --field: #f6f7f8;
-  --ink: #172033;
-  --brand: #1951fc;
-  --navy: #03195b;
-  --radius-card: 18px;
-  --shadow-card: 0 5px 24px rgba(20,32,54,.045);
-  --motion-fast: 140ms;
-  --motion-standard: 220ms;
-  --ease-out: cubic-bezier(.2,.75,.2,1);
-}
 
 @layer base {
   body {
     background: var(--color-bg);
-    color: var(--ink);
+    color: var(--color-ink);
     font-family: var(--font-sans);
-    line-height: normal;
+    line-height: 1.45;
+    --accent: var(--color-positive);
   }
-  h1, h2 { text-wrap: balance; }
-  p { text-wrap: pretty; }
+  body[data-forecast-state="buy"] { --accent: var(--color-negative); }
+  h1, h2 {
+    font-weight: 600;
+    letter-spacing: -.02em;
+    text-wrap: balance;
+  }
+  button { cursor: pointer; }
+  a:focus-visible, button:focus-visible {
+    outline: 3px solid var(--color-blue-600);
+    outline-offset: 3px;
+  }
+  header a:focus-visible, .cta:focus-visible { outline-color: white; }
+  dt { @apply text-xs text-muted mb-1; }
+  dd { overflow-wrap: anywhere; }
 }
 
-[data-fc="0"] { --fc-main: #2fd189; --fc-tint: #dcf7ea; --fc-dark: #0f8a52; }
-[data-fc="1"] { --fc-main: #ff5a6e; --fc-tint: #ffe3e7; --fc-dark: #c8243a; }
-[data-fc="2"] { --fc-main: #ffd166; --fc-tint: #fff3d4; --fc-dark: #a87400; }
-
-.fc-text { color: var(--fc-dark); transition: color var(--motion-standard); }
-.fc-bar { transition: height var(--motion-standard) var(--ease-out), background var(--motion-standard); }
-.fc-bar[data-future] { background: var(--fc-main); }
-
-.fc-row { transition: background var(--motion-standard); }
-.fc-chip { color: var(--fc-dark); transition: color var(--motion-standard); }
-.fc-row[data-active] { background: #f6f7f8; }
-
-.btn {
-  transition: background-color var(--motion-fast), transform var(--motion-fast), opacity var(--motion-fast);
+.wrap, .panel, .final-card, .footer {
+  @apply mx-auto max-w-[1120px];
+  width: calc(100% - 32px);
 }
-.btn:active { transform: scale(.98); }
-.btn:focus-visible {
-  outline: 2px solid var(--brand);
-  outline-offset: 3px;
+.hero {
+  background: linear-gradient(var(--color-blue-600) 53%, var(--color-bg) 53%);
 }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
+.header-action {
+  @apply hidden rounded-field bg-white/10 px-4 py-2.5 text-sm font-medium hover:bg-white/20 md:block;
+}
+.cta {
+  @apply inline-flex min-h-14 w-full shrink-0 items-center justify-center rounded-field bg-action px-6 text-base font-semibold text-navy-900 hover:bg-action-hover md:w-auto;
+}
+.eyebrow { @apply mb-3 text-sm text-muted; }
+.badge {
+  @apply relative mx-auto mb-2 grid size-10 place-items-center rounded-full;
+  color: var(--color-blue-600);
+  background: color-mix(in srgb, currentColor 12%, white);
+}
+.badge::before {
+  content: "";
+  @apply size-5 rounded-full border-2;
+}
+.badge::after {
+  content: "";
+  @apply absolute h-2 w-1.5 border-b-2 border-l-2;
+  transform: translate(2px, -3px);
+}
+[data-forecast-state="buy"] .badge { color: var(--color-success); }
+[data-forecast-state="buy"] .badge::before {
+  @apply h-2.5 w-4 rounded-none border-t-0 border-r-0;
+  transform: translateY(-2px) rotate(-45deg);
+}
+[data-forecast-state="buy"] .badge::after { content: none; }
+.value {
+  @apply block whitespace-nowrap font-semibold tabular-nums;
+  font-size: clamp(20px, 6.5vw, 27px);
+  letter-spacing: -.02em;
+}
+.metric-label { @apply mt-1 min-h-14 text-xs text-muted md:min-h-10; }
+.segmented, .price-track {
+  @apply mt-2 flex h-2 gap-1;
+}
+.segmented span {
+  @apply flex-1 rounded-full;
+  background: linear-gradient(to right, var(--accent) var(--filled), var(--color-line) var(--filled));
+}
+.price-track {
+  @apply relative rounded-full;
+  background: linear-gradient(to right, var(--color-positive) 33%, var(--color-warning) 33% 66%, var(--color-negative) 66%);
+}
+.price-track::after {
+  content: "";
+  @apply absolute top-1/2 size-3 -translate-y-1/2 rounded-full bg-navy-900;
+  left: 61%;
+}
+.panel {
+  @apply my-6 grid items-center gap-4 rounded-card bg-white p-5 md:my-12 md:grid-cols-2 md:gap-8 md:p-8;
+}
+.panel h2 { @apply text-[26px] leading-tight md:text-[40px]; }
+.section-copy { @apply mt-4 text-base leading-relaxed text-muted md:text-[17px]; }
+.sample { @apply min-w-0 rounded-card bg-bg p-3 md:p-5; }
+.comparison { @apply mb-2 flex items-center justify-between gap-2 text-sm text-muted; }
+.comparison strong { @apply whitespace-nowrap text-xl font-semibold text-ink md:text-[28px]; }
+.bar { @apply h-4 overflow-hidden rounded-lg; }
+.selected-prob { @apply flex items-center gap-2; }
+.selected-prob::before {
+  content: "";
+  @apply size-2.5 rounded-full;
+  background: var(--accent);
+}
+.forecast-row {
+  @apply flex items-center gap-2 rounded-field border border-transparent bg-white p-2 text-left hover:border-blue-600 md:gap-3 md:p-3;
+}
+.forecast-row[aria-pressed="true"] { @apply border-blue-600 bg-blue-600/5; }
+.row-chip { @apply grid size-7 shrink-0 place-items-center rounded-lg bg-loss text-lg text-loss-text; }
+[data-forecast="wait"] .row-chip { @apply bg-positive/30; color: var(--color-success); }
+.final-card {
+  @apply mb-8 flex flex-col gap-5 rounded-card bg-blue-600 p-5 text-white md:flex-row md:items-center md:justify-between md:p-8;
+}
+.footer { @apply border-t border-line pt-5 pb-8 text-sm text-muted; }
+.footer a:hover, .footer button:hover { @apply underline; }
+
+@media (min-width: 48rem) {
+  .hero { background: linear-gradient(var(--color-blue-600) 63%, var(--color-bg) 63%); }
+}
+@media (max-width: 47.99rem) {
+  .wrap, .panel, .final-card, .footer { max-width: 655px; }
+}

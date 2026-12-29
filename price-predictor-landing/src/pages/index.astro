@@ -4,7 +4,7 @@ import Hero from "../components/Hero.astro";
 import Problem from "../components/Problem.astro";
 import Solution from "../components/Solution.astro";
 import FinalCta from "../components/FinalCta.astro";
-import { APP_URL } from "../config";
+import Footer from "../components/Footer.astro";
 
 const url = "https://checkbilet.ru/";
 const image = url + "checkbilet.png";
@@ -48,25 +48,16 @@ const description =
         },
       ],
     }).replaceAll("<", "\\u003c")} />
-    <meta name="theme-color" content="#f3f4f6" />
+    <meta name="theme-color" content="#1951fc" />
   </head>
-  <body class="m-0">
-    <main class="mx-auto max-w-[480px] lg:max-w-none" data-forecast-root data-fc="0">
-      <Hero />
+  <body data-forecast-state="wait">
+    <Hero />
+    <main>
       <Problem />
       <Solution />
       <FinalCta />
     </main>
-    <footer class="mx-auto max-w-[480px] px-4 pb-8 text-left text-sm text-muted sm:px-6 lg:max-w-[1168px]">
-      <nav aria-label="Документы" class="flex flex-col items-start gap-3 border-t border-divider pt-5">
-        <a class="hover:underline" href={new URL("/privacy", APP_URL).href}>Политика конфиденциальности</a>
-        <a class="hover:underline" href={new URL("/terms", APP_URL).href}>Пользовательское соглашение</a>
-        <a class="hover:underline" href={new URL("/cookies", APP_URL).href}>О данных и cookie</a>
-      </nav>
-      <p class="mt-4">ИП Батов Игорь Николаевич · ОГРНИП 325665800264319</p>
-      <p>620085, Екатеринбург, б-р Самоцветный, д. 6</p>
-      <a class="hover:underline" href="mailto:questions2ib@yandex.ru">questions2ib@yandex.ru</a>
-    </footer>
+    <Footer />
     <script>
       import { initForecastCycle } from "../scripts/forecast-cycle";
       initForecastCycle();

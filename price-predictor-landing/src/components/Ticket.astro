@@ -1,16 +1,42 @@
 ---
-import { DEMO, FORECASTS } from "../data/forecast";
-const f = FORECASTS[0];
+import { DEMO, FORECASTS, formatRub } from "../data/forecast";
+import Probability from "./Probability.astro";
+const forecast = FORECASTS[0];
 ---
-<div class="w-full max-w-[390px] rounded-[14px] bg-white p-5 shadow-[var(--shadow-card)] lg:p-6">
-  <p class="text-xs font-medium text-muted">Пример прогноза для билета</p>
-  <div class="mt-4 flex items-center justify-between gap-3">
-    <div><p class="text-[27px] font-semibold leading-none">{DEMO.from.code}</p><p class="mt-1 text-xs text-muted">{DEMO.from.city}</p></div>
-    <span class="text-lg text-muted" aria-hidden="true">→</span>
-    <div class="text-right"><p class="text-[27px] font-semibold leading-none">{DEMO.to.code}</p><p class="mt-1 text-xs text-muted">{DEMO.to.city}</p></div>
+<div class="ticket mx-auto mt-6 grid max-w-[655px] rounded-card bg-white p-4 text-left shadow-card md:mt-8 md:grid-cols-[3fr_5fr] md:gap-x-6 md:p-6">
+  <p class="eyebrow md:col-span-2">Пример прогноза для билета</p>
+  <div class="md:pt-2">
+    <div class="flex items-center justify-between rounded-field bg-bg px-3 py-3">
+      <div>
+        <strong class="text-2xl font-semibold">{DEMO.from.code}</strong>
+        <p class="text-sm text-muted">{DEMO.from.city}</p>
+      </div>
+      <span class="text-xl text-muted" aria-hidden="true">→</span>
+      <div class="text-right">
+        <strong class="text-2xl font-semibold">{DEMO.to.code}</strong>
+        <p class="text-sm text-muted">{DEMO.to.city}</p>
+      </div>
+    </div>
+    <p class="mt-2 text-xs text-muted">{DEMO.trip}</p>
   </div>
-  <div class="mt-5 flex items-end justify-between gap-3 border-t border-line pt-4">
-    <div><p class="text-xs text-muted">{DEMO.trip}</p><p class="mt-1 text-xl font-semibold">{DEMO.price}</p></div>
-    <div class="text-right" aria-live="polite"><p class="fc-text text-sm font-semibold"><span data-f="arrow">{f.arrow}</span> <span data-f="label">{f.label}</span></p><p class="mt-1 text-xs text-muted" data-f="advice">{f.advice}</p></div>
+  <div class="md:border-l md:border-line md:pl-5">
+    <div class="py-4 text-center md:pt-1 md:pb-3">
+      <div class="badge" aria-hidden="true"></div>
+      <h2 class="text-xl" data-field="advice">{forecast.advice}</h2>
+      <p class="mt-1 text-sm text-muted" data-field="label">{forecast.label}</p>
+    </div>
+    <div class="grid grid-cols-2 border-t border-line pt-3">
+      <div class="border-r border-line pr-2 md:pr-4">
+        <strong class="value" data-field="probability">{forecast.probability}</strong>
+        <p class="metric-label">Вероятность снижения цены до вылета</p>
+        <Probability />
+      </div>
+      <div class="pl-2 md:pl-4">
+        <strong class="value">{formatRub(DEMO.todayRub)}</strong>
+        <p class="metric-label">Цена найденного билета</p>
+        <div class="price-track" aria-hidden="true"></div>
+      </div>
+    </div>
   </div>
+  <p class="mt-3 text-center text-xs text-muted md:col-span-2">Иллюстративный пример прогноза.</p>
 </div>
