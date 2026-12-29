@@ -1912,6 +1912,7 @@ html:has(.story-dialog[open]) {
 .feedback-sheet,
 .cookie-sheet,
 .consent-banner,
+.guide-page,
 .price-check-form-shell,
 .price-check-results-shell {
   --check-width: 32.5rem;
@@ -1982,10 +1983,12 @@ html:has(.price-check-form-shell) {
 .price-check-form-shell .app-main {
   padding-bottom: max(var(--check-small), env(safe-area-inset-bottom));
 }
+.guide-page .app-header,
 .price-check-form-shell .app-header,
 .price-check-results-shell .app-header {
   background: var(--check-blue);
 }
+.guide-page .app-header-content,
 :is(.price-check-form-shell, .price-check-results-shell) .app-header-content,
 :is(.price-check-form-shell, .price-check-results-shell) .app-main {
   max-width: var(--check-width);
@@ -2558,6 +2561,7 @@ html:has(.consent-banner) {
   }
 }
 @media (max-height: 700px) and (max-width: 639px) {
+  .guide-page,
   .price-check-form-shell {
     --header-content-height: 3rem;
     --check-heading: var(--check-title);
@@ -2593,6 +2597,7 @@ html:has(.consent-banner) {
   }
 }
 @media (min-width: 640px) {
+  .guide-page,
   .price-check-form-shell,
   .price-check-results-shell {
     --check-width: var(--check-width-desktop);
