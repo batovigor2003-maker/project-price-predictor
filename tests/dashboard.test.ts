@@ -3,6 +3,23 @@ import { Pool } from 'pg';
 import { parseReport } from '../src/lib/metrika-report';
 import { authorized } from '../src/lib/dashboard-auth';
 import { loadDashboard } from '../src/lib/dashboard';
+import { previousPeriod } from '../src/app/analytics/periods';
+import { parseBreakdown } from '../src/lib/metrika-report';
+
+test('compares complete Moscow periods and skips the unfinished day', () => {
+  expect(previousPeriod('2026-12-01', '2026-12-07', '2026-12-08')).toEqual({
+    from: '2026-11-24',
+    to: '2026-11-30',
+  });
+  expect(previousPeriod('2026-12-01', '2026-12-08', '2026-12-08')).toBeNull();
+});
+
+test('uses target visits instead of repeated goal reaches and rejects partial reports', () => {
+  const report = { data: [{ dimensions: [{ name: 'Поиск' }], metrics: [10, 4] }], total_rows: 1 };
+  expect(parseBreakdown(report)).toEqual([{ name: 'Поиск', visits: 10, submitted: 4 }]);
+  expect(parseBreakdown({ ...report, total_rows: 2 })).toBeNull();
+  expect(parseBreakdown({ ...report, sampled: true })).toBeNull();
+});
 test.runIf(process.env.DATABASE_URL?.endsWith('/checkbilet_test'))(
   'uses Moscow dates, excludes QA from demand and includes all API calls',
   async () => {
@@ -66,6 +83,9 @@ test.runIf(process.env.DATABASE_URL?.endsWith('/checkbilet_test'))(
       });
       expect(combined.demand).toMatchObject({ checks: 5, cached: 1, advice: 5 });
       expect(combined.routes).toEqual([{ route: 'SVO → AER', checks: 5 }]);
+      expect(combined.daily).toEqual([
+        expect.objectContaining({ day: '2098-01-02', checks: 5, advice: 5 }),
+      ]);
     } finally {
       await client.query('ROLLBACK');
       client.release();
