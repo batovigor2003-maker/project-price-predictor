@@ -19,8 +19,8 @@ test('switches reports and keeps the selected report when changing dates', async
   await expect(page.locator('section[aria-labelledby=product]')).toBeHidden();
   await page.getByRole('button', { name: 'Вчера' }).click();
   await expect(page.locator('section[aria-labelledby=business]')).toBeVisible();
-  const from = page.locator('[name=from]');
-  const to = page.locator('[name=to]');
+  const from = page.locator('header [name=from]');
+  const to = page.locator('header [name=to]');
   await expect(from).toHaveValue(await to.inputValue());
   await page.getByRole('link', { name: 'Сервис' }).click();
   await expect(page.locator('section[aria-labelledby=service]')).toBeVisible();
@@ -81,4 +81,22 @@ test('keeps the header and report aligned across tabs', async ({ page }) => {
       expect(await layout()).toEqual(before);
     }
   }
+});
+
+test('reports repeated tagged openings after refusing analytics', async ({ page }) => {
+  const tag = 'campaign-' + Date.now().toString(36);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Только основные' }).click();
+  await expect(page.getByRole('region', { name: 'Настройки cookie' })).toBeHidden();
+  for (let count = 0; count < 2; count++) {
+    const saved = page.waitForResponse((response) => response.url().endsWith('/api/statistics'));
+    await page.goto('/?utm_source=vk&utm_content=' + tag);
+    expect((await saved).status()).toBe(204);
+    expect(await page.evaluate(() => sessionStorage.getItem('checkbilet.campaign'))).toBeNull();
+  }
+  await page.goto('/analytics');
+  await page.getByRole('searchbox').fill(tag);
+  await page.getByRole('button', { name: 'Найти' }).click();
+  const row = page.getByRole('row').filter({ hasText: tag });
+  await expect(row.getByRole('cell')).toHaveText(['2', '0', /\d{2}\.\d{2}\.\d{4}/]);
 });

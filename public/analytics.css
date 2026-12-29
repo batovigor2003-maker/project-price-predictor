@@ -185,3 +185,17 @@ main:has(#service:target) section[aria-labelledby='service'] {
     font-size: var(--label-size);
   }
 }
+
+form[action='#utm'] input[type='search'] {
+  min-width: 0;
+}
+.utm-table {
+  overflow-x: auto;
+}
+.utm-table th:first-child {
+  min-width: 14rem;
+  overflow-wrap: anywhere;
+}
+.utm-table td:last-child {
+  white-space: nowrap;
+}

@@ -17,7 +17,25 @@ test.runIf(process.env.DATABASE_URL?.endsWith('/checkbilet_test'))(
       await client.query(
         "INSERT INTO api_calls(created_at,provider,http_status) VALUES ('2098-01-02 00:00:00+00','airhint',200)",
       );
+      await client.query(`INSERT INTO daily_utm_openings(day,utm,count) VALUES
+        ('2098-01-02','{"utm_source":"dashboard-test"}',2),('2098-01-03','{"utm_source":"dashboard-test"}',3)`);
+      await client.query(
+        `UPDATE price_checks SET utm='{"utm_source":"dashboard-test"}' WHERE created_at='2098-01-01 21:00:00+00'`,
+      );
       const data = await loadDashboard(client, '2098-01-02', '2098-01-02');
+      expect(data.utm.filter((row) => row.utm.utm_source === 'dashboard-test')).toEqual([
+        {
+          utm: { utm_source: 'dashboard-test' },
+          openings: 5,
+          checks: 1,
+          lastOpening: '2098-01-03',
+        },
+      ]);
+      const filtered = await loadDashboard(client, '2098-01-02', '2098-01-02', {
+        selected: true,
+        search: 'DASHBOARD-TEST',
+      });
+      expect(filtered.utm[0].openings).toBe(2);
       expect(data.demand).toMatchObject({ checks: 1, cached: 1 });
       expect(data.routes).toEqual([{ route: 'SVO → AER', checks: 1 }]);
       expect(data.providers).toEqual([{ provider: 'airhint', calls: 1, errors: 0, limited: 0 }]);

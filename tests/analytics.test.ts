@@ -9,7 +9,8 @@ import {
 } from '../src/lib/attribution';
 import { trackedFetch, checkValues, recordDemand } from '../src/lib/analytics';
 const values = vi.fn();
-vi.mock('@/db/client', () => ({ getUsageDb: () => ({ insert: () => ({ values }) }) }));
+const execute = vi.fn();
+vi.mock('@/db/client', () => ({ getUsageDb: () => ({ execute, insert: () => ({ values }) }) }));
 test('a check without consent only increments the daily total', async () => {
   const upsert = vi.fn();
   values.mockReturnValueOnce({ onConflictDoUpdate: upsert });
@@ -163,4 +164,21 @@ test('counts successful advice separately from responses without advice', () => 
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+test('counts only filtered opening tags even without analytics consent', async () => {
+  const { POST } = await import('../src/app/api/statistics/route');
+
+  const result = await POST(
+    new Request('https://app.checkbilet.ru/api/statistics', {
+      method: 'POST',
+      headers: { 'sec-fetch-site': 'same-origin' },
+      body: JSON.stringify({ utm_source: 'vk', utm_term: '123456789', token: 'secret' }),
+    }),
+  );
+  expect(result.status).toBe(204);
+  expect(execute).toHaveBeenCalledOnce();
+  const { PgDialect } = await import('drizzle-orm/pg-core');
+  const query = new PgDialect().sqlToQuery(execute.mock.calls[0][0]);
+  expect(query.params).toEqual(['{"utm_source":"vk"}']);
 });

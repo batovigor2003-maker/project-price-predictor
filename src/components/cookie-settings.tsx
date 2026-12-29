@@ -139,7 +139,7 @@ function SettingsSheet({ trigger, close }: { trigger: HTMLButtonElement; close: 
             <div className="cookie-category">
               <div>
                 <h3>Аналитические</h3>
-                <p>Яндекс Метрика, история проверок и метки UTM</p>
+                <p>Яндекс Метрика, история проверок и сохранение UTM во вкладке</p>
               </div>
               <button
                 type="button"
