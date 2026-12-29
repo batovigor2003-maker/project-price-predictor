@@ -1,0 +1,9 @@
+---
+import { FORECASTS, segmentFill } from "../data/forecast";
+const probability = Number.parseInt(FORECASTS[0].probability);
+---
+<div class="segmented" aria-hidden="true">
+  {Array.from({ length: 10 }, (_, index) => (
+    <span style={`--filled: ${segmentFill(probability, index)}`}></span>
+  ))}
+</div>

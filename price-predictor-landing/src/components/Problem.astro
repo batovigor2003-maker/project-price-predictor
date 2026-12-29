@@ -1,19 +1,34 @@
 ---
 import { DEMO, formatRub } from "../data/forecast";
-const differenceRub = DEMO.boughtYesterdayRub - DEMO.todayRub;
+const difference = DEMO.todayRub - DEMO.yesterdayRub;
+const share = DEMO.yesterdayRub / DEMO.todayRub * 100;
 ---
-<section class="px-4 py-8 sm:px-6 lg:py-14">
-  <div class="mx-auto grid max-w-[1120px] gap-6 lg:grid-cols-2 lg:items-center lg:gap-16">
-    <h2 class="m-0 max-w-[500px] text-[25px] leading-[1.2] font-semibold tracking-[-.02em] lg:text-[38px]">
-      Купили авиабилет, а на следующий день он подешевел?
-    </h2>
-    <div class="rounded-[18px] bg-white p-5 shadow-[var(--shadow-card)] lg:p-7">
-      <p class="text-xs font-medium text-muted">Пример изменения цены</p>
-      <div class="mt-5 grid grid-cols-2">
-        <div class="border-r border-line pr-3"><p class="text-xs text-muted">Вчера</p><p class="mt-1 text-xl font-semibold lg:text-2xl">{formatRub(DEMO.boughtYesterdayRub)}</p></div>
-        <div class="pl-4"><p class="text-xs text-muted">Сегодня</p><p class="mt-1 text-xl font-semibold lg:text-2xl">{formatRub(DEMO.todayRub)}</p></div>
+<section class="panel" aria-labelledby="problem-title">
+  <div>
+    <h2 id="problem-title">Подождали один день, а билет подорожал?</h2>
+    <p class="section-copy">Вы решили подождать с покупкой, а на следующий день заплатили за тот же билет на {formatRub(difference)} больше.</p>
+  </div>
+  <div class="sample">
+    <p class="eyebrow">Пример: один и тот же авиабилет</p>
+    <div class="grid gap-5">
+      <div>
+        <div class="comparison">
+          <div>Вчера<p class="text-xs">Решили подождать</p></div>
+          <strong>{formatRub(DEMO.yesterdayRub)}</strong>
+        </div>
+        <div class="bar bg-line"><span class="block h-full rounded-full bg-positive" style={`width: ${share}%`}></span></div>
       </div>
-      <p class="mt-5 border-t border-line pt-4 text-sm font-medium">Разница в этом примере <span class="font-semibold text-blue-600">{formatRub(differenceRub)}</span></p>
+      <div>
+        <div class="comparison">
+          <div>Сегодня<p class="text-xs">Купили билет</p></div>
+          <strong>{formatRub(DEMO.todayRub)}</strong>
+        </div>
+        <div class="bar bg-negative"><span class="block h-full bg-neutral-bar" style={`width: ${share}%`}></span></div>
+      </div>
+    </div>
+    <div class="mt-5 flex items-center gap-3 rounded-field bg-loss p-3 text-loss-text">
+      <span class="text-2xl" aria-hidden="true">↗</span>
+      <div><strong class="text-2xl font-semibold">+{formatRub(difference)}</strong><p class="text-xs">Переплата за один день</p></div>
     </div>
   </div>
 </section>

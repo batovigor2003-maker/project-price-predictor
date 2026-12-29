@@ -1,19 +1,8 @@
 ---
 import { APP_URL } from "../config";
-interface Props {
-  variant?: "primary" | "dark";
-  class?: string;
-}
-const { variant = "primary", class: className = "" } = Astro.props;
-const colors =
-  variant === "primary"
-    ? "bg-action text-navy-900 hover:bg-action-hover"
-    : "bg-navy-900 text-white hover:bg-blue-800";
+const { header = false } = Astro.props;
 ---
-<a
-  href={APP_URL} data-checkbilet-cta
-  class:list={["btn flex items-center justify-center rounded-xl font-semibold", colors, className]}
->Проверить билет</a>
+<a href={APP_URL} data-checkbilet-cta class={header ? "header-action" : "cta"}>Проверить билет</a>
 
 <script>
 const params=new URLSearchParams(location.search);

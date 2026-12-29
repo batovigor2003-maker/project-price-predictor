@@ -1,35 +1,41 @@
-import { CYCLE_MS, FORECASTS } from "../data/forecast";
+import { CYCLE_MS, FORECASTS, segmentFill } from "../data/forecast";
 
-// Show each demo forecast state once.
+type Forecast = (typeof FORECASTS)[number];
+
 export function initForecastCycle(): void {
-  const root = document.querySelector<HTMLElement>("[data-forecast-root]");
-  if (!root) return;
+  const buttons = document.querySelectorAll<HTMLButtonElement>("[data-forecast]");
+  const tracks = document.querySelectorAll<HTMLElement>(".segmented");
+  const fields = document.querySelectorAll<HTMLElement>("[data-field]");
 
-  const bars = Array.from(root.querySelectorAll<HTMLElement>("[data-bar]"));
-  const rows = Array.from(root.querySelectorAll<HTMLElement>("[data-row]"));
-  const fields = Array.from(root.querySelectorAll<HTMLElement>("[data-f]"));
-
-  const apply = (i: number): void => {
-    const f = FORECASTS[i];
-    root.dataset.fc = String(i);
-    for (const el of fields) {
-      const key = el.dataset.f as "arrow" | "label" | "probability" | "advice";
-      el.textContent = f[key];
+  function show(forecast: Forecast) {
+    document.body.dataset.forecastState = forecast.state;
+    for (const field of fields) {
+      const key = field.dataset.field as "advice" | "label" | "probability";
+      field.textContent = forecast[key];
     }
-    bars.forEach((bar, n) => {
-      bar.style.height = `${f.bars[n]}%`;
-    });
-    for (const row of rows) {
-      row.toggleAttribute("data-active", Number(row.dataset.row) === i);
+    const probability = Number.parseInt(forecast.probability);
+    for (const track of tracks) {
+      track.querySelectorAll<HTMLElement>("span").forEach((segment, index) => {
+        segment.style.setProperty("--filled", segmentFill(probability, index));
+      });
     }
-  };
-
-  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    apply(0);
-    return;
+    for (const button of buttons) {
+      button.setAttribute("aria-pressed", String(button.dataset.forecast === forecast.state));
+    }
   }
 
-  for (let state = 1; state < FORECASTS.length; state += 1) {
-    window.setTimeout(() => apply(state), CYCLE_MS * state);
+  const timers = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ? []
+    : [
+        window.setTimeout(() => show(FORECASTS[1]), CYCLE_MS),
+        window.setTimeout(() => show(FORECASTS[0]), CYCLE_MS * 2),
+      ];
+
+  for (const button of buttons) {
+    button.addEventListener("click", () => {
+      for (const timer of timers) window.clearTimeout(timer);
+      const forecast = FORECASTS.find((item) => item.state === button.dataset.forecast);
+      if (forecast) show(forecast);
+    });
   }
 }
