@@ -18,7 +18,12 @@ const demand = `${bounds}, demand AS (
  WHERE day BETWEEN $1::date AND $2::date AND source IN ('check','cache')
 )`;
 
-export async function loadDashboard(client: PoolClient, from: string, to: string) {
+export async function loadDashboard(
+  client: PoolClient,
+  from: string,
+  to: string,
+  filter: { selected?: boolean; search?: string } = {},
+) {
   const period = [from, to];
   const events = await client.query<{
     opens: number;
@@ -119,7 +124,34 @@ SELECT samples.*,traffic.*,
 FROM samples,traffic`,
     period,
   );
+  const utm = await client.query<{
+    utm: Record<string, string>;
+    openings: number;
+    checks: number;
+    lastOpening: string | null;
+  }>(
+    `${bounds}, activity AS (
+    SELECT utm, count AS openings, 0 AS checks, day FROM daily_utm_openings
+    WHERE NOT $3::boolean OR day BETWEEN $1::date AND $2::date
+    UNION ALL
+    SELECT utm, 0, 1, NULL::date FROM price_checks, bounds
+    WHERE (NOT $3::boolean OR (created_at >= start_at AND created_at < end_at))
+    AND source IN ('check','cache')
+    AND (history_key IS NULL OR EXISTS (
+      SELECT 1 FROM analytics_consents AS grant_record
+      WHERE grant_record.history_key = price_checks.history_key AND grant_record.revoked_at IS NULL
+    ))
+  )
+  SELECT utm, sum(openings)::int AS openings, sum(checks)::int AS checks, max(day)::text AS "lastOpening"
+  FROM activity
+  WHERE utm <> '{}' AND NOT (utm @> '{"utm_source":"qa","utm_campaign":"analytics"}')
+  AND ($4 = '' OR EXISTS (SELECT 1 FROM jsonb_each_text(utm) WHERE strpos(lower(value),lower($4)) > 0))
+  GROUP BY utm ORDER BY openings DESC, checks DESC, utm`,
+    [from, to, filter.selected ?? false, filter.search ?? ''],
+  );
   return {
+    utm: utm.rows,
+    utmFilter: filter,
     demand: totals.rows[0],
     events: events.rows[0],
     aviasales: { ...events.rows[0], ...links.rows[0] },

@@ -46,6 +46,16 @@ export const dailyEvents = pgTable(
   (table) => [primaryKey({ columns: [table.day, table.event] })],
 );
 
+export const dailyUtmOpenings = pgTable(
+  'daily_utm_openings',
+  {
+    day: date('day').notNull(),
+    utm: jsonb('utm').notNull(),
+    count: integer('count').notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.day, table.utm] })],
+);
+
 export const dailyChecks = pgTable(
   'daily_checks',
   {

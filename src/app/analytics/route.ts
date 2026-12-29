@@ -55,7 +55,10 @@ export async function GET(request: Request) {
     const pool = getPool();
     if (!pool) throw new Error('Database unavailable');
     const client = await pool.connect();
-    const data = await loadDashboard(client, from, to).finally(() => client.release());
+    const data = await loadDashboard(client, from, to, {
+      selected: params.get('utmPeriod') === 'selected',
+      search: (params.get('utmSearch') ?? '').trim().slice(0, 128),
+    }).finally(() => client.release());
     const [metrika, rsya, partner] = await Promise.all([
       metrikaReport(from, to),
       rsyaReport(from, to),

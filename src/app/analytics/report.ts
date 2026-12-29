@@ -1,3 +1,4 @@
+import { fields } from '@/lib/attribution';
 import { periods, rangeFor } from './periods';
 import type { loadDashboard } from '@/lib/dashboard';
 import type { metrikaReport } from '@/lib/metrika-report';
@@ -12,6 +13,33 @@ function metric(label: string, value: number | null | undefined, unit = '') {
 }
 const escape = (value: string) =>
   value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+function utmReport(data: Awaited<ReturnType<typeof loadDashboard>>, from: string, to: string) {
+  const { search, selected } = data.utmFilter;
+  const rows = data.utm.map(({ utm, openings, checks, lastOpening }) => {
+    const tags = fields
+      .filter((field) => utm[field])
+      .map((field) => `<div>${field} · ${escape(utm[field])}</div>`)
+      .join('');
+    return `<tr><th scope="row">${tags}</th><td>${number(openings)}</td><td>${number(checks)}</td><td>${lastOpening?.split('-').reverse().join('.') ?? '—'}</td></tr>`;
+  });
+  const group = (title: string, internal: boolean) => {
+    const matches = rows.filter(
+      (_, index) => (data.utm[index].utm.utm_medium === 'internal') === internal,
+    );
+    if (!matches.length) return '';
+    return `<h4>${title}</h4><div class="utm-table"><table><thead><tr><th>Метки</th><th>Открытия</th><th>Проверки цены</th><th>Последнее открытие</th></tr></thead><tbody>${matches.join('')}</tbody></table></div>`;
+  };
+  return `<h3 id="utm">Переходы по UTM</h3>
+  <form action="#utm">
+  <input type="hidden" name="from" value="${from}"><input type="hidden" name="to" value="${to}">
+  <label>Поиск по меткам <input type="search" name="utmSearch" maxlength="128" value="${escape(search ?? '').replaceAll('"', '&quot;')}"></label>
+  <label><input type="checkbox" name="utmPeriod" value="selected" ${selected ? 'checked' : ''}> Только за выбранные даты</label>
+  <button>Найти</button></form>
+  <p>${selected ? from + ' — ' + to : 'За всё время'} · Комбинаций меток — ${rows.length}</p>
+  <p>Открытия считаем с запуска отчёта, включая повторы и обновления страницы. Проверки цены включают доступную историю с согласия на аналитику.</p>
+  ${group('Входящие переходы', false)}${group('Внутренние ссылки', true)}
+  ${rows.length ? '' : '<p>По этим условиям меток нет.</p>'}`;
+}
 export function dashboardHtml(
   data: Awaited<ReturnType<typeof loadDashboard>>,
   metrika: Awaited<ReturnType<typeof metrikaReport>>,
@@ -49,7 +77,7 @@ export function dashboardHtml(
     .join('');
   return `<!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Аналитика · Чекбилет</title><link rel="stylesheet" href="/analytics.css?v=2"></head>
+<title>Аналитика · Чекбилет</title><link rel="stylesheet" href="/analytics.css?v=3"></head>
 <body><main><header><h1>Аналитика Чекбилета</h1>
 <form><div class="periods">
 ${periods
@@ -73,6 +101,7 @@ ${metrika ? '' : '<p role="status">Данные Метрики временно 
 <h3>Доля визитов с достижением цели</h3>
 <dl>${metric('Отправка формы', metrika?.submitConversion, ' %')}${metric('Результат проверки', metrika?.resultConversion, ' %')}${metric('Клик на Авиасейлз', metrika?.clickConversion, ' %')}</dl>
 <p>Метрика учитывает действия посетителей, разрешивших аналитику. Один посетитель может выполнить действие несколько раз.</p>
+${utmReport(data, from, to)}
 <h3>Все проверки на сервере</h3>
 <dl>${metric('Проверки цены', demand.checks)}${metric('С советом', demand.advice)}${metric('Без совета', demand.noAdvice)}${metric('Недоступно', demand.unavailable)}${metric('Дневной лимит', demand.limited)}${metric('Из кеша', demand.cached)}</dl>
 <h3>Популярные направления</h3>${routeRows ? '<table><tbody>' + routeRows + '</tbody></table>' : '<p>За этот период проверок нет.</p>'}

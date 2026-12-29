@@ -1,6 +1,6 @@
 import type { PriceCheckResult } from './price-check';
 
-const fields = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'];
+export const fields = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'];
 export function campaign(input: unknown) {
   const result: Record<string, string> = {};
   if (input && typeof input === 'object') {
@@ -56,9 +56,11 @@ export function analyticsLocation(path: string, referrer: string) {
 export const counter = 115542691;
 
 export function countEvent(event: 'open' | 'purchase_direct' | 'purchase_partner') {
+  const tags =
+    event === 'open' ? campaign(Object.fromEntries(new URLSearchParams(location.search))) : {};
   void fetch('/api/statistics', {
     method: 'POST',
-    body: event,
+    body: Object.keys(tags).length ? JSON.stringify(tags) : event,
     credentials: 'omit',
     referrerPolicy: 'no-referrer',
     keepalive: true,
