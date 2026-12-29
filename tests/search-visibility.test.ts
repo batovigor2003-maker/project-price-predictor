@@ -5,9 +5,13 @@ import sitemap from '../src/app/sitemap';
 import { FORECASTS } from '../price-predictor-landing/src/data/forecast';
 import config from '../next.config.mjs';
 
-test('only the public application home is listed and canonical for reset links', () => {
+test('only the public application home and both guides are listed', () => {
   const home = 'https://app.checkbilet.ru/';
-  expect(sitemap()).toEqual([{ url: home }]);
+  expect(sitemap()).toEqual([
+    { url: home },
+    { url: home + 'guides/when-to-buy' },
+    { url: home + 'guides/summer' },
+  ]);
   expect(robots()).toEqual({
     rules: { userAgent: '*', allow: '/' },
     sitemap: home + 'sitemap.xml',
