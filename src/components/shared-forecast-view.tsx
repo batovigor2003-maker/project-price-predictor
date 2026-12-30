@@ -134,6 +134,7 @@ export function SharedForecastView({
           <PriceCheckResults
             {...details}
             animateEntry={animateEntry}
+            ownCheck={false}
             result={current.result}
             sharePath={`/forecast/${id}`}
             onEdit={() => openForm(false)}

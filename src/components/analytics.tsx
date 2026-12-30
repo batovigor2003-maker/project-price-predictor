@@ -1,6 +1,6 @@
 'use client';
 import { createContext, useContext, useEffect, useState, useRef, type ReactNode } from 'react';
-import { usePathname } from 'next/navigation';
+import { usePathname, useSelectedLayoutSegments } from 'next/navigation';
 import { consentVersion, settingsVersion, mayLoadAnalytics, type Choice } from '@/lib/consent';
 import { Button } from './ui/button';
 import {
@@ -51,6 +51,8 @@ function clearAnalyticsStorage() {
 
 export function Analytics({ children }: { children: ReactNode }) {
   const path = usePathname();
+  // Replacing the address with a share link does not change the rendered page.
+  const route = useSelectedLayoutSegments().join('/');
   const [decision, setDecision] = useState<Decision>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
@@ -64,9 +66,9 @@ export function Analytics({ children }: { children: ReactNode }) {
 
   const lastOpening = useRef<string | undefined>(undefined);
   useEffect(() => {
-    if (showBanner && lastOpening.current !== path) countEvent('open');
-    lastOpening.current = path;
-  }, [path, showBanner]);
+    if (showBanner && lastOpening.current !== route) countEvent('open');
+    lastOpening.current = showBanner ? route : undefined;
+  }, [route, showBanner]);
 
   async function load() {
     const sequence = ++request.current;

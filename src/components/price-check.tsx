@@ -410,6 +410,7 @@ export function PriceCheck({
               result={result}
               sharePath={result?.sharePath}
               animateEntry={showShareHint}
+              ownCheck={showShareHint}
               showShareHint={showShareHint}
               prepareShare={prepareShare}
               headingRef={resultHeading}
