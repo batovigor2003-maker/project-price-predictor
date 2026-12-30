@@ -88,27 +88,27 @@ export function journeyFunnel(events: Dashboard['events']) {
     journeyBuy,
     journeyShare,
   } = events;
-  const full = opens > 0 && journeyOpens === opens;
   const valid =
-    journeyStarted <= opens &&
+    journeyOpens <= opens &&
+    journeyStarted <= journeyOpens &&
     journeySubmitted <= journeyStarted &&
     journeyAdvice <= journeySubmitted &&
     journeyBuy <= journeyAdvice &&
     journeyShare <= journeyAdvice;
   const stages: [string, number][] = [
-    ['Открыли приложение', opens],
+    ['Открыли приложение', journeyOpens],
     ['Начали заполнять форму', journeyStarted],
     ['Отправили форму', journeySubmitted],
     ['Увидели совет', journeyAdvice],
   ];
-  const measured = full && valid;
+  const measured = journeyOpens > 0 && valid;
   const rows = stages.map(([label, count], index) => {
-    const value = index === 0 || measured ? count : null;
-    const rate = opens && value != null ? (value / opens) * 100 : null;
+    const value = measured ? count : null;
+    const rate = measured ? (count / journeyOpens) * 100 : null;
     const previous = stages[index - 1]?.[1];
     const loss = previous - count;
     const gap =
-      measured && previous
+      measured && previous && loss > 0
         ? `<div class="journey-loss" aria-label="Потери от предыдущего этапа">−${number(loss)} · ${number((loss / previous) * 100, ' %')}</div>`
         : '';
     const band = rate
@@ -122,17 +122,21 @@ export function journeyFunnel(events: Dashboard['events']) {
     const value = measured ? count : null;
     const rate = measured && journeyAdvice ? (count / journeyAdvice) * 100 : null;
     return `<div class="journey-action"><span>${label}</span><div><b>${number(value)}</b> ${number(rate, ' %')}</div>
-    ${measured ? `<small>${number((count / opens) * 100, ' %')} от всех открытий</small>` : ''}</div>`;
+    ${measured ? `<small>${number((count / journeyOpens) * 100, ' %')} от открытий в воронке</small>` : ''}</div>`;
   }
   const note = !opens
     ? 'Нет открытий за выбранный период.'
-    : !full
-      ? `Сбор полной воронки ${journeyStart ? 'начался ' + journeyStart.split('-').reverse().join('.') : 'ещё не начался'}. Для расчёта нужен период с полным учётом.`
-      : !valid
-        ? 'Показатели этапов расходятся. Обновите отчёт позже.'
+    : !valid
+      ? 'Показатели этапов расходятся. Обновите отчёт позже.'
+      : !journeyOpens
+        ? journeyStart
+          ? 'За этот период нет открытий с полным учётом. Сбор начался ' +
+            journeyStart.split('-').reverse().join('.') +
+            '.'
+          : 'Сбор полной воронки ещё не начался.'
         : '';
   return `<article class="journey"><h3>Воронка приложения · Чекбилет</h3>
-  <p>Конверсия от всех открытий. Повторные действия в одном открытии считаются один раз.</p>
+  <p>В расчёте ${number(journeyOpens)} из ${number(opens)} открытий. Повторные действия в одном открытии считаются один раз.</p>
   <div class="journey-step journey-head"><span>Открытия</span><span>Конверсия</span></div>
   ${rows.join('')}
   <h4>Действия после совета</h4>

@@ -584,6 +584,9 @@ section > article + article {
   align-items: center;
   gap: var(--space-md);
 }
+.journey-step:not(.journey-head) + .journey-step {
+  margin-top: var(--space-md);
+}
 .journey-head {
   color: var(--muted);
   font-size: var(--label-size);

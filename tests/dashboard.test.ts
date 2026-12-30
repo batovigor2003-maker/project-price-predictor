@@ -55,6 +55,28 @@ test('groups both sources by channel, counts tagged and untagged traffic once an
   expect(html.match(/<table/g)).toHaveLength(1);
 });
 
+test('uses only tracked openings for a period spanning the funnel launch', () => {
+  const events = {
+    opens: 263,
+    journeyOpens: 2,
+    journeyStart: '2026-12-30',
+    journeyStarted: 2,
+    journeySubmitted: 1,
+    journeyAdvice: 1,
+    journeyBuy: 1,
+    journeyShare: 0,
+  } as Awaited<ReturnType<typeof loadDashboard>>['events'];
+  const html = journeyFunnel(events);
+  expect(html).toContain('В расчёте 2 из 263 открытий');
+  expect(html).toContain('−1 · 50 %');
+  expect(html).not.toContain('−0');
+  expect(html).toContain('50 % от открытий в воронке');
+  expect(html).toContain('100 %');
+  expect(html).not.toContain('нужен период');
+  expect(journeyFunnel({ ...events, journeyOpens: 0 })).not.toContain('100 %');
+  expect(journeyFunnel({ ...events, journeyStarted: 3 })).toContain('Показатели этапов расходятся');
+});
+
 test('names the calendar month of the API quota', () => {
   expect(monthLabel('2026-12-30')).toBe('Декабрь 2026');
   expect(monthLabel('2027-01-01')).toBe('Январь 2027');
@@ -145,7 +167,7 @@ test.runIf(process.env.DATABASE_URL?.endsWith('/checkbilet_test'))(
       expect(funnel).toContain('42,86 %');
       expect(funnel).toContain('−2 · 28,57 %');
       expect(funnel).toContain('66,67 %');
-      expect(funnel).toContain('28,57 % от всех открытий');
+      expect(funnel).toContain('28,57 % от открытий в воронке');
       expect(funnel).not.toContain('Потеряно на этапе');
       expect(funnel).not.toContain('Красным показаны');
       expect(funnel).not.toContain('Оба действия могут произойти');
