@@ -171,7 +171,14 @@ export function countEvent(event: 'open' | 'purchase_direct' | 'purchase_partner
   }
   const source = openingSource(document.referrer, location.pathname);
   const opening = sendStatistic(
-    JSON.stringify({ ...tags, source, funnel: true, journey: true, revised: true }),
+    JSON.stringify({
+      ...tags,
+      source,
+      funnel: true,
+      journey: true,
+      revised: true,
+      sourceCoverage: true,
+    }),
   );
   let pending = Promise.resolve();
   const reached = new Set<JourneyStage>();
@@ -210,6 +217,7 @@ export function countEvent(event: 'open' | 'purchase_direct' | 'purchase_partner
               event: stage,
               day,
               journey: true,
+              sourceCoverage: true,
               ...(!started ? { prefilled: true } : {}),
             }
           : { event: stage, day };

@@ -127,6 +127,7 @@ export async function recordDailyEvent(event: string, tags?: unknown) {
     source?: unknown;
     day?: unknown;
     funnel?: boolean;
+    sourceCoverage?: boolean;
     journey?: boolean;
     prefilled?: boolean;
     revised?: boolean;
@@ -143,13 +144,14 @@ export async function recordDailyEvent(event: string, tags?: unknown) {
     `);
     return true;
   }
+  const sourceKey = Object.keys(utm).length
+    ? 'utm:' + JSON.stringify(utm)
+    : 'source:' + openingCategory(data?.source);
   if (event === 'submit') {
     const date = data?.day;
     if (!isCalendarDate(date)) return false;
     const tagged = Object.keys(utm).length > 0;
-    const key = tagged
-      ? 'submit_utm:' + JSON.stringify(utm)
-      : 'submit_source:' + openingCategory(data?.source);
+    const key = 'submit_' + sourceKey;
     const count = tagged
       ? sql`SELECT count FROM daily_utm_openings WHERE day=${date}::date AND utm=${JSON.stringify(utm)}::jsonb`
       : sql`SELECT count FROM daily_events WHERE day=${date}::date AND event=${'open_source:' + openingCategory(data?.source)}`;
@@ -164,7 +166,8 @@ export async function recordDailyEvent(event: string, tags?: unknown) {
       )
       INSERT INTO daily_events(day,event,count)
       SELECT day,stage,1 FROM submitted
-      CROSS JOIN (VALUES ('journey_submit',true),('journey_prefilled',${data?.prefilled === true})) AS stages(stage,enabled)
+      CROSS JOIN (VALUES ('journey_submit',true),('journey_prefilled',${data?.prefilled === true}),
+        (${'covered_' + key},${data?.sourceCoverage === true})) AS stages(stage,enabled)
       WHERE ${data?.journey === true} AND enabled
       ON CONFLICT(day,event) DO UPDATE SET count=daily_events.count+1
     `);
@@ -183,6 +186,7 @@ export async function recordDailyEvent(event: string, tags?: unknown) {
         INSERT INTO ${dailyEvents} (day,event,count) VALUES
           (${day},'open',1),(${day},${'open_source:' + source},1)
           ${data?.funnel === true ? sql`,(${day},'funnel_open',1)` : sql``}
+          ${data?.funnel === true && data.sourceCoverage === true ? sql`,(${day},${'covered_open_' + sourceKey},1)` : sql``}
           ${data?.journey === true ? sql`,(${day},'journey_open',1)` : sql``}
           ${data?.journey === true && data.revised === true ? sql`,(${day},'journey_revised',1)` : sql``}
         ON CONFLICT (day,event) DO UPDATE SET count = ${dailyEvents.count} + 1

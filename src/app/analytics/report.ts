@@ -196,6 +196,8 @@ type TrafficRow = {
   submitted?: number;
   openings?: number;
   sent?: number | null;
+  covered?: number;
+  coveredSent?: number;
 };
 type Channel = TrafficRow & { platforms: Map<string, TrafficRow> };
 
@@ -219,6 +221,8 @@ export function sources(
         target.openings = (target.openings ?? 0) + values.openings;
         target.sent =
           target.sent === null || values.sent == null ? null : (target.sent ?? 0) + values.sent;
+        target.covered = (target.covered ?? 0) + (values.covered ?? 0);
+        target.coveredSent = (target.coveredSent ?? 0) + (values.coveredSent ?? 0);
       }
     }
     group.platforms.set(platform, row);
@@ -261,14 +265,26 @@ export function sources(
   }
   function cells(row: TrafficRow) {
     const rate = row.visits && row.submitted != null ? (row.submitted / row.visits) * 100 : null;
-    const conversion = row.openings && row.sent != null ? (row.sent / row.openings) * 100 : null;
+    const conversion =
+      row.covered &&
+      row.coveredSent != null &&
+      row.coveredSent <= row.covered &&
+      row.covered <= (row.openings ?? 0)
+        ? number((row.coveredSent / row.covered) * 100, ' %') +
+          ' · ' +
+          number(row.covered) +
+          ' из ' +
+          number(row.openings)
+        : '—';
     const share = number(total && row.openings != null ? (row.openings / total) * 100 : null, ' %');
-    return `<td data-label="Визиты">${number(row.visits)}</td><td data-label="С отправкой">${number(row.submitted)}</td><td data-label="Конверсия">${number(rate, ' %')}</td><td data-label="Открытия">${number(row.openings)}</td><td data-label="С отправкой">${number(row.sent)}</td><td data-label="Конверсия">${number(conversion, ' %')}</td><td data-label="Доля">${share}</td>`;
+    return `<td data-label="Визиты">${number(row.visits)}</td><td data-label="С отправкой">${number(row.submitted)}</td><td data-label="Конверсия">${number(rate, ' %')}</td><td data-label="Открытия">${number(row.openings)}</td><td data-label="С отправкой">${number(row.sent)}</td><td data-label="Конверсия">${conversion}</td><td data-label="Доля">${share}</td>`;
   }
   const totals: TrafficRow = {
     visits,
     submitted: channels?.reduce((sum, row) => sum + row.submitted, 0),
     openings: total,
+    covered: openings.reduce((sum, row) => sum + (row.covered ?? 0), 0),
+    coveredSent: openings.reduce((sum, row) => sum + (row.coveredSent ?? 0), 0),
   };
   if (openings.length && openings.every((row) => row.sent != null))
     totals.sent = openings.reduce((sum, row) => sum + (row.sent ?? 0), 0);
@@ -283,7 +299,7 @@ export function sources(
       .join(' · ');
     const rows = campaigns.get(key) ?? [];
     rows.push(
-      `<tr class="subrow campaign" ${search ? '' : 'hidden'}><th scope="row"><div>${label}</div></th>${cells({ openings: row.openings, sent: row.sent })}</tr>`,
+      `<tr class="subrow campaign" ${search ? '' : 'hidden'}><th scope="row"><div>${label}</div></th>${cells(row)}</tr>`,
     );
     campaigns.set(key, rows);
   }
@@ -342,13 +358,9 @@ function utmReport(data: Dashboard, from: string, to: string, channels: Breakdow
   <label>Поиск по меткам <input type="search" name="utmSearch" maxlength="128" value="${escape(search ?? '').replaceAll('"', '&quot;')}"></label>
 
   <button>Найти</button></form>`;
-  const { tracked, opens, funnelStart } = data.events;
-  const coverage =
-    tracked < opens
-      ? `<p>Отправки Чекбилета ${funnelStart ? 'учитываются с ' + funnelStart.split('-').reverse().join('.') : 'пока не учитываются'}. Для расчёта выберите период с полным учётом открытий.</p>`
-      : '';
   return `<p>Чекбилет считает все открытия, включая повторы. Метрика — визиты с согласием. Конверсия — доля открытий или визитов с хотя бы одной отправкой формы. Прочерк — нет данных.</p>
-  <p>Поиск по меткам меняет только детализацию. Итоги включают все источники. В старых данных возможны тестовые переходы.</p>${coverage}
+  <p>Поиск по меткам меняет только детализацию. Итоги включают все источники. В старых данных возможны тестовые переходы.</p>
+  <p>Чекбилет показывает все зарегистрированные отправки. Для конверсии учитываются только открытия с полным учётом. Рядом с процентом указано, сколько открытий вошло в расчёт из общего числа.</p>
   ${sources(channels, data.utm, data.openings, search, searchForm)}`;
 }
 export function dashboardHtml(

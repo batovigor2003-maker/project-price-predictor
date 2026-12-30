@@ -37,7 +37,14 @@ test('groups both sources by channel, counts tagged and untagged traffic once an
     [{ name: 'Поиск', detail: 'Google', visits: 4, submitted: 1 }],
     [{ utm: { utm_source: 'pikabu' }, openings: 4, checks: 0, lastOpening: '2026-12-29' }],
     [
-      { source: 'google', openings: 4, lastOpening: '2026-12-29', sent: 2 },
+      {
+        source: 'google',
+        openings: 4,
+        lastOpening: '2026-12-29',
+        sent: 2,
+        covered: 4,
+        coveredSent: 2,
+      },
       { source: 'pikabu', openings: 6, lastOpening: '2026-12-29' },
       { source: 'telegram', medium: 'paid', openings: 2, lastOpening: '2026-12-29' },
       { source: 'telegram', openings: 3, lastOpening: '2026-12-29' },
@@ -45,7 +52,7 @@ test('groups both sources by channel, counts tagged and untagged traffic once an
     ],
   );
   expect(html.replaceAll(/ data-label="[^"]+"/g, '')).toContain(
-    'Google</th><td>4</td><td>1</td><td>25 %</td><td>4</td><td>2</td><td>50 %</td>',
+    'Google</th><td>4</td><td>1</td><td>25 %</td><td>4</td><td>2</td><td>50 % · 4 из 4</td>',
   );
   expect(html).toContain('Контент-маркетинг</summary>');
   expect(html).toContain('Платные размещения</summary>');
@@ -58,6 +65,36 @@ test('groups both sources by channel, counts tagged and untagged traffic once an
   expect(html).toContain('Итого');
   expect(html).toContain('25 %');
   expect(html.match(/<table/g)).toHaveLength(1);
+});
+
+test('reports recorded submissions and uses only covered openings for conversion', () => {
+  const html = sources(
+    null,
+    [],
+    [
+      {
+        source: 'yandex',
+        medium: 'cpc',
+        openings: 15,
+        sent: 4,
+        covered: 10,
+        coveredSent: 3,
+        lastOpening: '2026-12-30',
+      },
+      {
+        source: 'unknown',
+        openings: 2,
+        sent: 1,
+        covered: 0,
+        coveredSent: 0,
+        lastOpening: '2026-12-30',
+      },
+    ],
+  );
+  expect(html).toContain('30 % · 10 из 15');
+  expect(html).toContain('30 % · 10 из 17');
+  expect(html).toContain('data-label="С отправкой">5</td>');
+  expect(html).toContain('data-label="С отправкой">1</td><td data-label="Конверсия">—');
 });
 
 test('shows only tagged checks with consent in the campaign breakdown', () => {
@@ -190,10 +227,29 @@ test.runIf(process.env.DATABASE_URL?.endsWith('/checkbilet_test'))(
         `UPDATE price_checks SET utm='{"utm_source":"dashboard-test"}' WHERE created_at='2098-01-01 21:00:00+00'`,
       );
       const data = await loadDashboard(client, '2098-01-02', '2098-01-02');
-      expect(data.openings[0].sent).toBeNull();
+      expect(data.openings[0].sent).toBe(0);
       await client.query(`INSERT INTO daily_events(day,event,count) VALUES
         ('2098-01-02','funnel_open',7),('2098-01-02','submit_source:google',2),
         ('2098-01-02','submit_utm:{"utm_source":"dashboard-test"}',1)`);
+      await client.query(`INSERT INTO daily_events(day,event,count) VALUES
+        ('2098-01-03','open',4),('2098-01-03','open_source:unknown',1),
+        ('2098-01-03','funnel_open',2),
+        ('2098-01-03','covered_open_utm:{"utm_source":"dashboard-test"}',2),
+        ('2098-01-03','submit_utm:{"utm_source":"dashboard-test"}',2),
+        ('2098-01-03','covered_submit_utm:{"utm_source":"dashboard-test"}',1)`);
+      const partial = await loadDashboard(client, '2098-01-02', '2098-01-03', { selected: true });
+      expect(partial.utm[0]).toMatchObject({ openings: 5, sent: 3, covered: 4, coveredSent: 2 });
+      expect(partial.openings.find((row) => row.source === 'dashboard-test')).toMatchObject({
+        openings: 5,
+        sent: 3,
+        covered: 4,
+        coveredSent: 2,
+      });
+      expect(partial.openings.find((row) => row.source === 'unknown')).toMatchObject({
+        openings: 3,
+        covered: 2,
+        coveredSent: 0,
+      });
       const tracked = await loadDashboard(client, '2098-01-02', '2098-01-02', { selected: true });
       expect(journeyFunnel(tracked.events)).not.toContain('0 · 0 %');
       await client.query(`INSERT INTO daily_events(day,event,count) VALUES
@@ -212,12 +268,30 @@ test.runIf(process.env.DATABASE_URL?.endsWith('/checkbilet_test'))(
       expect(tracked.openings.map((r) => r.sent)).toEqual([2, 0, 1]);
       expect(tracked.utm[0].sent).toBe(1);
       expect(data.openings).toEqual([
-        { source: 'google', medium: null, sent: null, openings: 3, lastOpening: '2098-01-02' },
-        { source: 'unknown', medium: null, sent: null, openings: 2, lastOpening: '2098-01-02' },
+        {
+          source: 'google',
+          medium: null,
+          sent: 0,
+          covered: 0,
+          coveredSent: 0,
+          openings: 3,
+          lastOpening: '2098-01-02',
+        },
+        {
+          source: 'unknown',
+          medium: null,
+          sent: 0,
+          covered: 0,
+          coveredSent: 0,
+          openings: 2,
+          lastOpening: '2098-01-02',
+        },
         {
           source: 'dashboard-test',
           medium: null,
-          sent: null,
+          sent: 0,
+          covered: 0,
+          coveredSent: 0,
           openings: 2,
           lastOpening: '2098-01-02',
         },
@@ -235,7 +309,9 @@ test.runIf(process.env.DATABASE_URL?.endsWith('/checkbilet_test'))(
         {
           utm: { utm_source: 'dashboard-test' },
           openings: 5,
-          sent: null,
+          sent: 0,
+          covered: 0,
+          coveredSent: 0,
           checks: 0,
           lastOpening: '2098-01-03',
         },
