@@ -89,6 +89,8 @@ const sourceHosts: Record<string, string> = {
   'bing.com': 'bing',
   'habr.com': 'habr',
   'max.ru': 'max',
+  'instagram.com': 'instagram',
+  'gemini.google.com': 'gemini',
   'youtube.com': 'youtube',
   'youtu.be': 'youtube',
   'vkvideo.ru': 'vkvideo',

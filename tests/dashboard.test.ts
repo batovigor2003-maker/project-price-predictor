@@ -10,31 +10,69 @@ import { visitFunnel, sources, monthLabel, journeyFunnel } from '../src/app/anal
 import { classify } from '../src/app/analytics/traffic';
 
 test.each([
-  ['bing', '', 'Органический поиск (SEO)'],
-  ['yandex', 'cpc', 'Платный поиск'],
-  ['google', 'cpc', 'Платный поиск'],
-  ['yandex', 'rsya', 'Платные размещения'],
-  ['vk', 'paid_social', 'Платные размещения'],
-  ['search-engine', 'organic', 'Органический поиск (SEO)'],
+  ['bing', '', 'Органический поиск'],
+  ['instagram', '', 'Социальные сети'],
+  ['youtube', '', 'Социальные сети'],
+  ['gemini', '', 'ИИ-ассистенты'],
+  ['blogger', '', 'Партнерский трафик'],
+  ['telegram', 'newsletter', 'CRM-коммуникации'],
+  ['yandex', 'cpc', 'Платная реклама'],
+  ['google', 'cpc', 'Платная реклама'],
+  ['yandex', 'rsya', 'Платная реклама'],
+  ['vk', 'paid_social', 'Платная реклама'],
+  ['search-engine', 'organic', 'Органический поиск'],
   ['vc.ru', '', 'Контент-маркетинг'],
   ['max.ru', '', 'Социальные сети'],
-  ['vkvideo', '', 'Видеоплатформы'],
-  ['telegram', 'seeding', 'Платные размещения'],
+  ['vkvideo', '', 'Социальные сети'],
+  ['telegram', 'seeding', 'Платная реклама'],
   ['agency', 'partner', 'Партнерский трафик'],
   ['external', '', 'Реферальный трафик'],
-  ['perplexity.ai', '', 'ИИ-ассистенты (GEO)'],
-  ['unknown', '', 'Источник неизвестен'],
+  ['perplexity.ai', '', 'ИИ-ассистенты'],
+  ['unknown', '', 'Прямые заходы'],
   ['direct_visit', '', 'Прямые заходы'],
   ['newsletter', 'email', 'CRM-коммуникации'],
-  ['telegram', 'share', 'Продуктовый трафик'],
+  ['telegram', 'share', 'Прочее'],
   ['unclassified', '', 'Прочее'],
 ])('classifies %s with medium %s', (source, medium, channel) => {
   expect(classify(source, medium).channel).toBe(channel);
 });
 
-test('groups both sources by channel, counts tagged and untagged traffic once and separates paid placements', () => {
+test('orders channels and platforms independently of traffic and groups advertising aliases', () => {
+  const entries = ['unknown', 'telegram', 'vk', 'bing', 'google', 'yandex', 'legacy'].map(
+    (source, index) => ({
+      source,
+      openings: index + 1,
+      lastOpening: '2026-12-30',
+    }),
+  );
   const html = sources(
-    [{ name: 'Поиск', detail: 'Google', visits: 4, submitted: 1 }],
+    [],
+    [
+      ...entries,
+      ...['telegram', 'vk', 'ya', 'yandex'].map((source) => ({
+        source,
+        medium: 'cpc',
+        openings: 1,
+        lastOpening: '2026-12-30',
+      })),
+    ],
+  );
+  const table = html.slice(html.indexOf('<table'));
+  expect([...table.matchAll(/<summary>(.*?)<\/summary>/g)].map((match) => match[1])).toEqual([
+    'Органический поиск',
+    'Платная реклама',
+    'Социальные сети',
+    'Прямые заходы',
+    'Прочее',
+  ]);
+  expect(table).toMatch(
+    /Яндекс<.*Google<.*Bing<.*Яндекс Директ<.*VK Ads<.*Telegram Ads<.*VK<.*Telegram</,
+  );
+  expect(table.match(/Яндекс Директ/g)).toHaveLength(1);
+});
+
+test('counts tagged and untagged openings once using only Checkbilet data', () => {
+  const html = sources(
     [{ utm: { utm_source: 'pikabu' }, openings: 4, checks: 0, lastOpening: '2026-12-29' }],
     [
       {
@@ -52,24 +90,23 @@ test('groups both sources by channel, counts tagged and untagged traffic once an
     ],
   );
   expect(html.replaceAll(/ data-label="[^"]+"/g, '')).toContain(
-    'Google</th><td>4</td><td>1</td><td>25 %</td><td>4</td><td>2</td><td>50 % · 4 из 4</td>',
+    'Google</th><td>4</td><td>2</td><td>50 % · 4 из 4</td>',
   );
   expect(html).toContain('Контент-маркетинг</summary>');
-  expect(html).toContain('Платные размещения</summary>');
+  expect(html).toContain('Платная реклама</summary>');
   expect(html).toContain('Социальные сети</summary>');
-  expect(html).toContain('Источник не записан');
+  expect(html).toContain('Неклассифицированные источники');
   expect(html).toContain('6 · 30 %');
   expect(html).not.toContain('Проверки по UTM');
   expect(html).not.toContain('Последнее открытие');
   expect(html).toContain('<tfoot>');
   expect(html).toContain('Итого');
-  expect(html).toContain('25 %');
+  expect(html).not.toMatch(/Метрика|Визиты/);
   expect(html.match(/<table/g)).toHaveLength(1);
 });
 
 test('reports recorded submissions and uses only covered openings for conversion', () => {
   const html = sources(
-    null,
     [],
     [
       {
@@ -99,7 +136,6 @@ test('reports recorded submissions and uses only covered openings for conversion
 
 test('shows only tagged checks with consent in the campaign breakdown', () => {
   const html = sources(
-    null,
     [
       {
         utm: { utm_source: 'vk', utm_campaign: 'spring' },

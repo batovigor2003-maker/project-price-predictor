@@ -95,17 +95,13 @@ export function parseBreakdown(report: { data?: unknown; total_rows?: number; sa
   return rows;
 }
 
-export async function metrikaBreakdown(
-  from: string,
-  to: string,
-  dimension: 'date' | 'lastTrafficSource',
-) {
+export async function metrikaBreakdown(from: string, to: string) {
   const token = process.env.METRIKA_READ_TOKEN;
   if (!token) return null;
   const query = new URLSearchParams({
     ids: '115542691',
     metrics: 'ym:s:visits,ym:s:goal744525100visits',
-    dimensions: dimension === 'date' ? 'ym:s:date' : 'ym:s:lastTrafficSource,ym:s:lastSourceEngine',
+    dimensions: 'ym:s:date',
     lang: 'ru',
     date1: from,
     date2: to,
