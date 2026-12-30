@@ -499,6 +499,13 @@ test('shows a single forecast card and keeps the second action below the first s
       },
       { id, result },
     );
+    const openings: string[] = [];
+    page.on('request', (request) => {
+      if (!request.url().endsWith('/api/statistics')) return;
+      const body = request.postData();
+      if (body?.startsWith('{') && JSON.parse(body).journey && !JSON.parse(body).event)
+        openings.push(JSON.parse(body).source);
+    });
     await page.reload();
     const searchPath = '/forecast/' + id;
     await expect(page).toHaveURL(searchPath);
@@ -507,9 +514,13 @@ test('shows a single forecast card and keeps the second action below the first s
     const route = (await header.locator('h1').boundingBox())!;
     await page.touchscreen.tap(route.x + 10, route.y + 10);
     await expect(page).toHaveURL('/');
+    await expect(page.getByLabel('Цена билета')).toBeVisible();
+    expect(openings).toEqual(['unknown']);
     await page.goto('/search/SVO-LED-2099-12-24-SU-86000/' + id);
     await expect(page).toHaveURL(searchPath);
     await page.reload();
+    await expect.poll(() => openings.length).toBe(3);
+    expect(openings.slice(1)).toEqual(['shared_forecast', 'shared_forecast']);
     await page.getByRole('button', { name: 'Настройки cookie', exact: true }).click();
     await expect(page.getByRole('dialog', { name: 'Настройки cookie' })).toBeVisible();
     await page.keyboard.press('Escape');

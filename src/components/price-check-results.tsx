@@ -42,6 +42,7 @@ export function PriceCheckResults({
   sharePath,
   prepareShare,
   showShareHint,
+  ownCheck,
   animateEntry,
 }: {
   origin: AirportOption;
@@ -53,6 +54,7 @@ export function PriceCheckResults({
   headingRef?: Ref<HTMLHeadingElement>;
   sharePath?: string;
   showShareHint?: boolean;
+  ownCheck: boolean;
   animateEntry: boolean;
   prepareShare?: () => Promise<{ sharePath?: string; notice?: string } | undefined>;
   onEdit: () => void;
@@ -71,7 +73,7 @@ export function PriceCheckResults({
   const { decision } = useConsent();
   const advice = useRef<HTMLHeadingElement>(null);
   const recorded = useRef(false);
-  const ownAdvice = animateEntry && Boolean(result?.forecast);
+  const ownAdvice = ownCheck && Boolean(result?.forecast);
   const allowed = Boolean(decision?.analyticsUntil);
   useEffect(() => {
     const heading = advice.current;
