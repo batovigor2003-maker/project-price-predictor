@@ -226,10 +226,11 @@ export function sources(
     add(channel, platform, entry);
   }
   const total = openings.reduce((sum, row) => sum + row.openings, 0);
-  const ranked = [...groups].sort(([a], [b]) => channelOrder.get(a)! - channelOrder.get(b)!);
+  const ordered = [...groups].sort(([a], [b]) => channelOrder.get(a)! - channelOrder.get(b)!);
   function chart() {
     if (!total) return '<p>Нет данных за выбранный период.</p>';
-    return ranked
+    return ordered
+      .toSorted(([, a], [, b]) => (b.openings ?? 0) - (a.openings ?? 0))
       .map(([name, row]) => {
         const value = row.openings!;
         const label = number(value) + ' · ' + number((value / total) * 100, ' %');
@@ -274,7 +275,7 @@ export function sources(
     );
     campaigns.set(key, rows);
   }
-  const tableRows = ranked.map(([name, group]) => {
+  const tableRows = ordered.map(([name, group]) => {
     let matches = false;
     const details = [...group.platforms]
       .sort(
