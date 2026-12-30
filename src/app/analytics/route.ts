@@ -61,12 +61,11 @@ export async function GET(request: Request) {
       search: (params.get('utmSearch') ?? '').trim().slice(0, 128),
     }).finally(() => client.release());
     const prior = previousPeriod(from, to, today);
-    const [metrika, rsya, partner, channels, activity, visible, previous] = await Promise.all([
+    const [metrika, rsya, partner, activity, visible, previous] = await Promise.all([
       metrikaReport(from, to),
       rsyaReport(from, to),
       travelpayoutsReport(from, to),
-      metrikaBreakdown(from, to, 'lastTrafficSource'),
-      metrikaBreakdown(from, to, 'date'),
+      metrikaBreakdown(from, to),
       visibleVisits(from, to),
       prior
         ? pool
@@ -87,7 +86,6 @@ export async function GET(request: Request) {
     return new Response(
       dashboardHtml(data, metrika, from, to, today, rsya, partner, {
         economics,
-        channels,
         activity,
         visible,
         previous,

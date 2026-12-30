@@ -1,4 +1,4 @@
-import { classify } from './traffic';
+import { classify, channelOrder, platformOrder } from './traffic';
 import { funnelReport } from './funnel';
 import { fields } from '@/lib/attribution';
 import { periods, rangeFor } from './periods';
@@ -192,8 +192,6 @@ export function monthLabel(date: string) {
   return month[0].toUpperCase() + month.slice(1) + ' ' + date.slice(0, 4);
 }
 type TrafficRow = {
-  visits?: number;
-  submitted?: number;
   openings?: number;
   sent?: number | null;
   covered?: number;
@@ -202,7 +200,6 @@ type TrafficRow = {
 type Channel = TrafficRow & { platforms: Map<string, TrafficRow> };
 
 export function sources(
-  channels: Breakdown,
   tags: Dashboard['utm'],
   openings: Dashboard['openings'],
   search = '',
@@ -213,10 +210,6 @@ export function sources(
     const group: Channel = groups.get(channel) ?? { platforms: new Map() };
     const row = group.platforms.get(platform) ?? {};
     for (const target of [group, row]) {
-      if (values.visits != null) {
-        target.visits = (target.visits ?? 0) + values.visits;
-        target.submitted = (target.submitted ?? 0) + (values.submitted ?? 0);
-      }
       if (values.openings != null) {
         target.openings = (target.openings ?? 0) + values.openings;
         target.sent =
@@ -228,43 +221,23 @@ export function sources(
     group.platforms.set(platform, row);
     groups.set(channel, group);
   }
-  for (const entry of channels ?? []) {
-    const { channel, platform } = classify(entry.detail ?? '', '', entry.name);
-    add(channel, platform, entry);
-  }
   for (const entry of openings) {
     const { channel, platform } = classify(entry.source, entry.medium);
     add(channel, platform, entry);
   }
   const total = openings.reduce((sum, row) => sum + row.openings, 0);
-  const visits = channels?.reduce((sum, row) => sum + row.visits, 0);
-  const ranked = [...groups].sort((a, b) => (b[1].openings ?? 0) - (a[1].openings ?? 0));
-  function chart(key: 'openings' | 'visits', sum: number | undefined) {
-    if (!sum) return '<p>Нет данных за выбранный период.</p>';
-    const rows = ranked.filter(([, row]) => row[key]).sort((a, b) => b[1][key]! - a[1][key]!);
-    const paid = rows
-      .filter(([name]) => name === 'Платные размещения' || name === 'Платный поиск')
-      .reduce((sum, [, row]) => sum + row[key]!, 0);
-    const organic = groups.get('Органический поиск (SEO)')?.[key];
-    const summary =
-      '<p>Органический поиск · ' +
-      number(((organic ?? 0) / sum) * 100, ' %') +
-      '　Платное продвижение · ' +
-      number((paid / sum) * 100, ' %') +
-      '</p>';
-    return (
-      summary +
-      rows
-        .map(([name, row]) => {
-          const value = row[key]!;
-          const label = number(value) + ' · ' + number((value / sum) * 100, ' %');
-          return `<div class="bar"><span>${name}</span><span>${label}</span></div><meter aria-label="${name}" max="${sum}" value="${value}"></meter>`;
-        })
-        .join('')
-    );
+  const ranked = [...groups].sort(([a], [b]) => channelOrder.get(a)! - channelOrder.get(b)!);
+  function chart() {
+    if (!total) return '<p>Нет данных за выбранный период.</p>';
+    return ranked
+      .map(([name, row]) => {
+        const value = row.openings!;
+        const label = number(value) + ' · ' + number((value / total) * 100, ' %');
+        return `<div class="bar"><span>${name}</span><span>${label}</span></div><meter aria-label="${name}" max="${total}" value="${value}"></meter>`;
+      })
+      .join('');
   }
   function cells(row: TrafficRow) {
-    const rate = row.visits && row.submitted != null ? (row.submitted / row.visits) * 100 : null;
     const conversion =
       row.covered &&
       row.coveredSent != null &&
@@ -277,11 +250,9 @@ export function sources(
           number(row.openings)
         : '—';
     const share = number(total && row.openings != null ? (row.openings / total) * 100 : null, ' %');
-    return `<td data-label="Визиты">${number(row.visits)}</td><td data-label="С отправкой">${number(row.submitted)}</td><td data-label="Конверсия">${number(rate, ' %')}</td><td data-label="Открытия">${number(row.openings)}</td><td data-label="С отправкой">${number(row.sent)}</td><td data-label="Конверсия">${conversion}</td><td data-label="Доля">${share}</td>`;
+    return `<td data-label="Открытия">${number(row.openings)}</td><td data-label="С отправкой">${number(row.sent)}</td><td data-label="Конверсия">${conversion}</td><td data-label="Доля">${share}</td>`;
   }
   const totals: TrafficRow = {
-    visits,
-    submitted: channels?.reduce((sum, row) => sum + row.submitted, 0),
     openings: total,
     covered: openings.reduce((sum, row) => sum + (row.covered ?? 0), 0),
     coveredSent: openings.reduce((sum, row) => sum + (row.coveredSent ?? 0), 0),
@@ -306,6 +277,11 @@ export function sources(
   const tableRows = ranked.map(([name, group]) => {
     let matches = false;
     const details = [...group.platforms]
+      .sort(
+        ([a], [b]) =>
+          (platformOrder.get(a) ?? Infinity) - (platformOrder.get(b) ?? Infinity) ||
+          a.localeCompare(b, 'ru'),
+      )
       .map(([platform, row]) => {
         const tags = campaigns.get(name + ':' + platform);
         const label = escape(platform);
@@ -316,7 +292,7 @@ export function sources(
         return `<tr class="subrow"><th scope="row">${title}</th>${cells(row)}</tr>${tags?.join('') ?? ''}`;
       })
       .join('');
-    return `<tbody><tr><th scope="row"><details ${(search && matches) || name === 'Органический поиск (SEO)' ? 'open' : ''}><summary>${name}</summary></details></th>${cells(group)}</tr>${details}</tbody>`;
+    return `<tbody><tr><th scope="row"><details ${(search && matches) || name === 'Органический поиск' ? 'open' : ''}><summary>${name}</summary></details></th>${cells(group)}</tr>${details}</tbody>`;
   });
   const taggedChecks = tags.filter((row) => row.checks > 0);
   const checks = taggedChecks.length
@@ -332,14 +308,10 @@ export function sources(
       })
       .join('')}</details>`
     : '';
-  return `<div class="traffic-chart">
-  <label><input type="radio" name="traffic" checked value="openings"> Чекбилет · открытий ${number(total)}</label>
-  <label class="metrika"><input type="radio" name="traffic" value="visits"> Метрика · визитов ${number(visits)}</label>
-  <div class="local-traffic">${chart('openings', total)}</div><div class="metrika">${chart('visits', visits)}</div></div>
+  return `<div class="traffic-chart">${chart()}</div>
   ${searchForm}<div class="utm-table"><table class="sources"><thead>
-  <tr><th rowspan="2">Канал и площадка</th><th colspan="3" class="metrika-heading">Яндекс Метрика</th><th colspan="4" class="local-heading">Чекбилет</th></tr>
-  <tr><th>Визиты</th><th>С отправкой</th><th>Конверсия</th><th>Открытия</th><th>С отправкой</th><th>Конверсия</th><th>Доля</th></tr>
-  </thead>${tableRows.join('')}<tfoot><tr><th scope="row">Итого</th>${cells(totals)}</tr></tfoot></table></div>
+  <tr><th>Канал и площадка</th><th>Открытия</th><th>С отправкой</th><th>Конверсия</th><th>Доля</th></tr>
+</thead>${tableRows.join('')}<tfoot><tr><th scope="row">Итого</th>${cells(totals)}</tr></tfoot></table></div>
   ${search && !campaigns.size ? '<p>Нет открытий с такими метками.</p>' : ''}${checks}`;
 }
 function change(value: number, previous: number | undefined) {
@@ -351,17 +323,17 @@ function change(value: number, previous: number | undefined) {
     (previous ? ' (' + number((delta * 100) / previous, ' %') + ')' : '')
   );
 }
-function utmReport(data: Dashboard, from: string, to: string, channels: Breakdown) {
+function utmReport(data: Dashboard, from: string, to: string) {
   const { search } = data.utmFilter;
   const searchForm = `<form id="utm" action="#utm">
   <input type="hidden" name="from" value="${from}"><input type="hidden" name="to" value="${to}">
   <label>Поиск по меткам <input type="search" name="utmSearch" maxlength="128" value="${escape(search ?? '').replaceAll('"', '&quot;')}"></label>
 
   <button>Найти</button></form>`;
-  return `<p>Чекбилет считает все открытия, включая повторы. Метрика — визиты с согласием. Конверсия — доля открытий или визитов с хотя бы одной отправкой формы. Прочерк — нет данных.</p>
+  return `<p>Учитываем все открытия Чекбилета, включая повторные. Колонка «С отправкой» показывает число открытий, при которых форму отправили хотя бы один раз.</p>
   <p>Поиск по меткам меняет только детализацию. Итоги включают все источники. В старых данных возможны тестовые переходы.</p>
-  <p>Чекбилет показывает все зарегистрированные отправки. Для конверсии учитываются только открытия с полным учётом. Рядом с процентом указано, сколько открытий вошло в расчёт из общего числа.</p>
-  ${sources(channels, data.utm, data.openings, search, searchForm)}`;
+  <p>Конверсию считаем по открытиям с полным учётом. Рядом с процентом указано, сколько открытий вошло в расчёт. Прочерк означает, что данных для расчёта нет.</p>
+  ${sources(data.utm, data.openings, search, searchForm)}`;
 }
 export function dashboardHtml(
   data: Awaited<ReturnType<typeof loadDashboard>>,
@@ -373,14 +345,13 @@ export function dashboardHtml(
   partner: Awaited<ReturnType<typeof travelpayoutsReport>>,
   extra: {
     economics: Awaited<ReturnType<typeof readEconomics>>;
-    channels: Breakdown;
     visible: number | null;
     activity: Breakdown;
     previous: Dashboard | null;
     prior: { from: string; to: string } | null;
   },
 ) {
-  const { channels, activity, previous, prior, visible, economics } = extra;
+  const { activity, previous, prior, visible, economics } = extra;
   const { demand, technical, providers, routes, aviasales } = data;
   const classified = aviasales.direct + aviasales.partner;
   const tracked = aviasales.started !== null && to >= aviasales.started;
@@ -458,7 +429,7 @@ export function dashboardHtml(
     .join('');
   return `<!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Аналитика · Чекбилет</title><link rel="stylesheet" href="/analytics.css?v=12"><link rel="stylesheet" href="/calendar.css"><script type="module" src="/analytics-calendar.js"></script><script type="module" src="/analytics-sources.js"></script></head>
+<title>Аналитика · Чекбилет</title><link rel="stylesheet" href="/analytics.css?v=13"><link rel="stylesheet" href="/calendar.css"><script type="module" src="/analytics-calendar.js"></script><script type="module" src="/analytics-sources.js"></script></head>
 <body><div class="hero"><strong>ЧЕКБИЛЕТ</strong><h1>Аналитика</h1></div><main><header>
 <nav aria-label="Разделы аналитики"><a id="overview" href="#overview">Обзор</a><a id="product" href="#product">Продукт</a><a id="business" href="#business">Бизнес</a><a id="service" href="#service">Сервис</a></nav>
 <details class="period"><summary>${from.split('-').reverse().join('.')} – ${to.split('-').reverse().join('.')}</summary>
@@ -500,7 +471,7 @@ ${outcomes}
 <section aria-labelledby="product"><h2>Продукт</h2>
 ${journeyFunnel(data.events)}
 ${process.env.ENABLE_FUNNEL === '1' ? funnelReport(data.funnel, data.funnel[0]?.start) : ''}
-${activityChart}<article><h3>Источники трафика</h3>${utmReport(data, from, to, channels)}</article>
+${activityChart}<article><h3>Источники трафика</h3>${utmReport(data, from, to)}</article>
 <details class="diagnostics"><summary>Проверки Чекбилета и визиты Метрики</summary>${outcomes}</details>
 ${demandChart}
 <div class="grid equal"><article><h3>Рекомендации и тип билета</h3>

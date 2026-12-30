@@ -119,15 +119,6 @@ meter {
 meter::-webkit-meter-optimum-value {
   background: var(--brand);
 }
-.metrika meter {
-  accent-color: var(--check-yellow);
-}
-.metrika meter::-webkit-meter-optimum-value {
-  background: var(--check-yellow);
-}
-.metrika meter::-moz-meter-bar {
-  background: var(--check-yellow);
-}
 @media (max-width: 35rem) {
   th,
   td {
@@ -198,16 +189,6 @@ form[action='#utm'] input[type='search'] {
 .traffic-chart > div {
   width: 100%;
 }
-.traffic-chart input {
-  accent-color: var(--brand);
-}
-.traffic-chart .metrika input {
-  accent-color: var(--check-yellow);
-}
-.traffic-chart:has([value='openings']:checked) > div.metrika,
-.traffic-chart:has([value='visits']:checked) > .local-traffic {
-  display: none;
-}
 .traffic-chart meter {
   display: block;
   margin-bottom: var(--space-md);
@@ -258,20 +239,7 @@ form[action='#utm'] input[type='search'] {
   }
 }
 .utm-table .sources th:first-child {
-  width: 23%;
-}
-.sources .metrika-heading,
-.sources .local-heading {
-  text-align: center;
-  border-bottom: 3px solid var(--check-yellow);
-}
-.sources .local-heading {
-  border-bottom-color: var(--brand);
-}
-.sources thead tr:nth-child(2) th:first-child {
-  min-width: 0;
-  width: auto;
-  text-align: right;
+  width: 32%;
 }
 .sources tbody th {
   overflow-wrap: anywhere;
@@ -364,20 +332,6 @@ form[action='#utm'] input[type='search'] {
     color: var(--muted);
     white-space: normal;
     font-size: 0.8rem;
-  }
-  .sources td:nth-child(2),
-  .sources td:nth-child(5) {
-    grid-column: 1 / -1;
-    border-left: 3px solid var(--check-yellow);
-  }
-  .sources td:nth-child(5) {
-    border-color: var(--brand);
-  }
-  .sources td:nth-child(2)::before {
-    content: 'Метрика · визиты';
-  }
-  .sources td:nth-child(5)::before {
-    content: 'Чекбилет · открытия';
   }
 }
 @font-face {

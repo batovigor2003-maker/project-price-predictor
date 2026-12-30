@@ -215,15 +215,21 @@ test('reports repeated tagged openings after refusing analytics', async ({ page 
   await expect(campaign).toBeVisible();
   await details.click();
   await expect(campaign).toBeHidden();
-  await page.getByRole('radio', { name: /Метрика/ }).check();
-  await expect(page.locator('.local-traffic')).toBeHidden();
-  await page.getByRole('radio', { name: /Чекбилет/ }).check();
-  await expect(page.locator('.local-traffic')).toBeVisible();
+  const traffic = page.locator('article').filter({ hasText: 'Источники трафика' });
+  await expect(traffic.getByRole('radio')).toHaveCount(0);
+  await expect(traffic).not.toContainText('Метрика');
+  await expect(table.getByRole('columnheader')).toHaveText([
+    'Канал и площадка',
+    'Открытия',
+    'С отправкой',
+    'Конверсия',
+    'Доля',
+  ]);
   await page.getByRole('searchbox').fill(tag);
   await page.getByRole('button', { name: 'Найти' }).click();
   const row = page.getByRole('row').filter({ hasText: tag });
   await expect(
     page.locator('article').filter({ hasText: 'Источники трафика' }).locator('table'),
   ).toHaveCount(1);
-  await expect(row.getByRole('cell')).toHaveText(['—', '—', '—', '2', '0', '0 % · 2 из 2', /%/]);
+  await expect(row.getByRole('cell')).toHaveText(['2', '0', '0 % · 2 из 2', /%/]);
 });
