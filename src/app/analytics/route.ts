@@ -58,7 +58,6 @@ export async function GET(request: Request) {
     const client = await pool.connect();
     const data = await loadDashboard(client, from, to, {
       selected: true,
-      search: (params.get('utmSearch') ?? '').trim().slice(0, 128),
     }).finally(() => client.release());
     const prior = previousPeriod(from, to, today);
     const [metrika, rsya, partner, activity, visible, previous] = await Promise.all([
