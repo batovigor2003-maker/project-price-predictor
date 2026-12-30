@@ -8,18 +8,20 @@ export async function POST(request: Request) {
   if (body.length > 4096) return new Response(null, { status: 400 });
   let event = body;
   let tags: unknown;
+  const stages = ['start', 'submit', 'advice', 'buy', 'share'];
   if (body.startsWith('{')) {
     try {
       tags = JSON.parse(body);
-      event = (tags as { event?: unknown })?.event === 'submit' ? 'submit' : 'open';
+      const data = tags as { event?: string; day?: unknown };
+      event = data?.event ?? 'open';
+      if (event !== 'open' && (!stages.includes(event) || !isCalendarDate(data?.day)))
+        return new Response(null, { status: 400 });
     } catch {
       return new Response(null, { status: 400 });
     }
+  } else if (!['open', 'purchase', 'purchase_direct', 'purchase_partner'].includes(event)) {
+    return new Response(null, { status: 400 });
   }
-  if (event === 'submit' && !isCalendarDate((tags as { day?: unknown })?.day))
-    return new Response(null, { status: 400 });
-  if (!['open', 'submit', 'purchase', 'purchase_direct', 'purchase_partner'].includes(event))
-    return new Response(null, { status: 400 });
   const saved = await recordDailyEvent(event, tags);
   return new Response(null, {
     status: saved ? 204 : 503,

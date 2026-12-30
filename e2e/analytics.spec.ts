@@ -14,6 +14,8 @@ test('switches reports and keeps the selected report when changing dates', async
   ).toBeVisible();
   await page.getByRole('link', { name: 'Продукт', exact: true }).click();
   await expect(page.locator('section[aria-labelledby=product]')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Воронка приложения · Чекбилет' })).toBeVisible();
+  await expect(page.locator('section:visible .sources tfoot')).toBeVisible();
   await page.getByRole('link', { name: 'Бизнес' }).click();
   await expect(page.locator('section[aria-labelledby=business]')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Travelpayouts · Авиасейлс' })).toBeVisible();
@@ -136,7 +138,11 @@ test('reports repeated tagged openings after refusing analytics', async ({ page 
   await page.goto('/', { referer: 'https://www.google.com/search?q=private' });
   const response = await opening;
   expect(response.status()).toBe(204);
-  expect(response.request().postDataJSON()).toEqual({ source: 'google', funnel: true });
+  expect(response.request().postDataJSON()).toEqual({
+    source: 'google',
+    funnel: true,
+    journey: true,
+  });
   for (let count = 0; count < 2; count++) {
     const saved = page.waitForResponse((response) => response.url().endsWith('/api/statistics'));
     await page.goto('/?utm_source=vk&utm_content=' + tag);
@@ -146,6 +152,15 @@ test('reports repeated tagged openings after refusing analytics', async ({ page 
   await page.goto('/analytics');
   await page.getByRole('link', { name: 'Продукт', exact: true }).click();
   await expect(page.getByRole('row').filter({ hasText: 'Google' })).toBeVisible();
+  const table = page.locator('section:visible .sources');
+  await table.getByText('Социальные сети', { exact: true }).click();
+  const details = table.getByText('VK', { exact: true });
+  const campaign = table.getByRole('row', { includeHidden: true }).filter({ hasText: tag });
+  await expect(campaign).toBeHidden();
+  await details.click();
+  await expect(campaign).toBeVisible();
+  await details.click();
+  await expect(campaign).toBeHidden();
   await page.getByRole('radio', { name: /Метрика/ }).check();
   await expect(page.locator('.local-traffic')).toBeHidden();
   await page.getByRole('radio', { name: /Чекбилет/ }).check();
@@ -165,6 +180,5 @@ test('reports repeated tagged openings after refusing analytics', async ({ page 
     partial ? '—' : '0',
     partial ? '—' : '0 %',
     /%/,
-    /\d{2}\.\d{2}\.\d{4}/,
   ]);
 });

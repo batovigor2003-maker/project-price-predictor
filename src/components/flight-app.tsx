@@ -18,7 +18,7 @@ import type { StoryRoute } from '@/lib/home-stories';
 import type { Flight } from '@/lib/search-contract';
 import { TicketResults } from './ticket-results';
 import { StateActions, StateScreen } from './search-states';
-import { countSubmission } from '@/lib/attribution';
+import { countJourneyStage, countSubmission } from '@/lib/attribution';
 import { useFlightSearch } from './use-flight-search';
 
 const classNames: Record<string, string> = {
@@ -241,6 +241,7 @@ export function FlightApp({
                 </h1>
               </div>
               <form
+                onInputCapture={() => countJourneyStage('start')}
                 onSubmit={(event) => {
                   event.preventDefault();
                   countSubmission();

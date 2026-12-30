@@ -119,8 +119,24 @@ export async function recordDailyEvent(event: string, tags?: unknown) {
   const db = getUsageDb();
   if (!db) return false;
   const utm = campaign(tags);
-  const data = tags as { source?: unknown; day?: unknown; funnel?: boolean } | null;
+  const data = tags as {
+    source?: unknown;
+    day?: unknown;
+    funnel?: boolean;
+    journey?: boolean;
+  } | null;
   const day = sql`(now() AT TIME ZONE 'Europe/Moscow')::date`;
+  if (['start', 'advice', 'buy', 'share'].includes(event)) {
+    const date = data?.day;
+    if (!isCalendarDate(date)) return false;
+    await db.execute(sql`
+      INSERT INTO daily_events(day,event,count)
+      SELECT day,${'journey_' + event},1 FROM daily_events
+      WHERE day=${date}::date AND event='journey_open' AND day<=${day}
+      ON CONFLICT(day,event) DO UPDATE SET count=daily_events.count+1
+    `);
+    return true;
+  }
   if (event === 'submit') {
     const date = data?.day;
     if (!isCalendarDate(date)) return false;
@@ -133,10 +149,16 @@ export async function recordDailyEvent(event: string, tags?: unknown) {
       : sql`SELECT count FROM daily_events WHERE day=${date}::date AND event=${'open_source:' + openingCategory(data?.source)}`;
     await db.execute(sql`
       WITH limit_for_source AS (${count})
+      ,submitted AS (
       INSERT INTO daily_events(day,event,count)
       SELECT ${date}::date,${key},1 FROM limit_for_source WHERE count>0 AND ${date}::date<=${day}
       ON CONFLICT(day,event) DO UPDATE SET count=daily_events.count+1
       WHERE daily_events.count < (SELECT count FROM limit_for_source)
+      RETURNING day
+      )
+      INSERT INTO daily_events(day,event,count)
+      SELECT day,'journey_submit',1 FROM submitted WHERE ${data?.journey === true}
+      ON CONFLICT(day,event) DO UPDATE SET count=daily_events.count+1
     `);
     return true;
   }
@@ -150,7 +172,7 @@ export async function recordDailyEvent(event: string, tags?: unknown) {
       : sql`SELECT day::text FROM opening WHERE event='open'`;
     const result = await db.execute<{ day: string }>(sql`
       WITH opening AS (
-        INSERT INTO ${dailyEvents} (day,event,count) VALUES (${day},'open',1),(${day},${'open_source:' + source},1)${data?.funnel === true ? sql`,(${day},'funnel_open',1)` : sql``}
+        INSERT INTO ${dailyEvents} (day,event,count) VALUES (${day},'open',1),(${day},${'open_source:' + source},1)${data?.funnel === true ? sql`,(${day},'funnel_open',1)` : sql``}${data?.journey === true ? sql`,(${day},'journey_open',1)` : sql``}
         ON CONFLICT (day,event) DO UPDATE SET count = ${dailyEvents.count} + 1
         RETURNING day,event
       )
