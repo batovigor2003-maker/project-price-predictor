@@ -34,7 +34,10 @@ test('a concurrent delivery retry is counted once in PostgreSQL and on the dashb
       [tag],
     );
     expect(rows).toEqual([{ count: 1 }]);
-    await page.goto('/analytics?utmSearch=' + tag + '#product');
+    await page.goto('/analytics#product');
+    const table = page.locator('section:visible .sources');
+    await table.getByText('Социальные сети', { exact: true }).click();
+    await table.getByText('VK', { exact: true }).click();
     await expect(page.getByRole('row').filter({ hasText: tag })).toContainText('1');
   } finally {
     await pool.end();
@@ -225,8 +228,9 @@ test('reports repeated tagged openings after refusing analytics', async ({ page 
     'Конверсия',
     'Доля',
   ]);
-  await page.getByRole('searchbox').fill(tag);
-  await page.getByRole('button', { name: 'Найти' }).click();
+  await expect(traffic.getByRole('searchbox')).toHaveCount(0);
+  await expect(traffic).not.toContainText('Поиск по меткам');
+  await details.click();
   const row = page.getByRole('row').filter({ hasText: tag });
   await expect(
     page.locator('article').filter({ hasText: 'Источники трафика' }).locator('table'),

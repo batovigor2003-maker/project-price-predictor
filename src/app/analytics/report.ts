@@ -199,12 +199,7 @@ type TrafficRow = {
 };
 type Channel = TrafficRow & { platforms: Map<string, TrafficRow> };
 
-export function sources(
-  tags: Dashboard['utm'],
-  openings: Dashboard['openings'],
-  search = '',
-  searchForm = '',
-) {
+export function sources(tags: Dashboard['utm'], openings: Dashboard['openings']) {
   const groups = new Map<string, Channel>();
   function add(channel: string, platform: string, values: TrafficRow) {
     const group: Channel = groups.get(channel) ?? { platforms: new Map() };
@@ -271,12 +266,11 @@ export function sources(
       .join(' · ');
     const rows = campaigns.get(key) ?? [];
     rows.push(
-      `<tr class="subrow campaign" ${search ? '' : 'hidden'}><th scope="row"><div>${label}</div></th>${cells(row)}</tr>`,
+      `<tr class="subrow campaign" hidden><th scope="row"><div>${label}</div></th>${cells(row)}</tr>`,
     );
     campaigns.set(key, rows);
   }
   const tableRows = ordered.map(([name, group]) => {
-    let matches = false;
     const details = [...group.platforms]
       .sort(
         ([a], [b]) =>
@@ -286,19 +280,18 @@ export function sources(
       .map(([platform, row]) => {
         const tags = campaigns.get(name + ':' + platform);
         const label = escape(platform);
-        if (tags) matches = true;
         const title = tags
-          ? `<details class="platform" ${search ? 'open' : ''}><summary>${label}</summary></details>`
+          ? `<details class="platform"><summary>${label}</summary></details>`
           : label;
         return `<tr class="subrow"><th scope="row">${title}</th>${cells(row)}</tr>${tags?.join('') ?? ''}`;
       })
       .join('');
-    return `<tbody><tr><th scope="row"><details ${(search && matches) || name === 'Органический поиск' ? 'open' : ''}><summary>${name}</summary></details></th>${cells(group)}</tr>${details}</tbody>`;
+    return `<tbody><tr><th scope="row"><details ${name === 'Органический поиск' ? 'open' : ''}><summary>${name}</summary></details></th>${cells(group)}</tr>${details}</tbody>`;
   });
   const taggedChecks = tags.filter((row) => row.checks > 0);
   const checks = taggedChecks.length
     ? `<details><summary>Проверки с метками</summary>
-    <p>Только подробная история с согласием. Поиск по меткам меняет детализацию, общие итоги сохраняются.</p>
+    <p>Только подробная история с согласием.</p>
     ${taggedChecks
       .map(({ utm, checks }) => {
         const label = fields
@@ -310,10 +303,10 @@ export function sources(
       .join('')}</details>`
     : '';
   return `<div class="traffic-chart">${chart()}</div>
-  ${searchForm}<div class="utm-table"><table class="sources"><thead>
+  <div class="utm-table"><table class="sources"><thead>
   <tr><th>Канал и площадка</th><th>Открытия</th><th>С отправкой</th><th>Конверсия</th><th>Доля</th></tr>
 </thead>${tableRows.join('')}<tfoot><tr><th scope="row">Итого</th>${cells(totals)}</tr></tfoot></table></div>
-  ${search && !campaigns.size ? '<p>Нет открытий с такими метками.</p>' : ''}${checks}`;
+  ${checks}`;
 }
 function change(value: number, previous: number | undefined) {
   if (previous == null) return 'Нет сравнения';
@@ -324,17 +317,11 @@ function change(value: number, previous: number | undefined) {
     (previous ? ' (' + number((delta * 100) / previous, ' %') + ')' : '')
   );
 }
-function utmReport(data: Dashboard, from: string, to: string) {
-  const { search } = data.utmFilter;
-  const searchForm = `<form id="utm" action="#utm">
-  <input type="hidden" name="from" value="${from}"><input type="hidden" name="to" value="${to}">
-  <label>Поиск по меткам <input type="search" name="utmSearch" maxlength="128" value="${escape(search ?? '').replaceAll('"', '&quot;')}"></label>
-
-  <button>Найти</button></form>`;
+function utmReport(data: Dashboard) {
   return `<p>Учитываем все открытия Чекбилета, включая повторные. Колонка «С отправкой» показывает число открытий, при которых форму отправили хотя бы один раз.</p>
-  <p>Поиск по меткам меняет только детализацию. Итоги включают все источники. В старых данных возможны тестовые переходы.</p>
+  <p>В старых данных возможны тестовые переходы.</p>
   <p>Конверсию считаем по открытиям с полным учётом. Рядом с процентом указано, сколько открытий вошло в расчёт. Прочерк означает, что данных для расчёта нет.</p>
-  ${sources(data.utm, data.openings, search, searchForm)}`;
+  ${sources(data.utm, data.openings)}`;
 }
 export function dashboardHtml(
   data: Awaited<ReturnType<typeof loadDashboard>>,
@@ -430,7 +417,7 @@ export function dashboardHtml(
     .join('');
   return `<!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Аналитика · Чекбилет</title><link rel="stylesheet" href="/analytics.css?v=13"><link rel="stylesheet" href="/calendar.css"><script type="module" src="/analytics-calendar.js"></script><script type="module" src="/analytics-sources.js"></script></head>
+<title>Аналитика · Чекбилет</title><link rel="stylesheet" href="/analytics.css?v=14"><link rel="stylesheet" href="/calendar.css"><script type="module" src="/analytics-calendar.js"></script><script type="module" src="/analytics-sources.js"></script></head>
 <body><div class="hero"><strong>ЧЕКБИЛЕТ</strong><h1>Аналитика</h1></div><main><header>
 <nav aria-label="Разделы аналитики"><a id="overview" href="#overview">Обзор</a><a id="product" href="#product">Продукт</a><a id="business" href="#business">Бизнес</a><a id="service" href="#service">Сервис</a></nav>
 <details class="period"><summary>${from.split('-').reverse().join('.')} – ${to.split('-').reverse().join('.')}</summary>
@@ -472,7 +459,7 @@ ${outcomes}
 <section aria-labelledby="product"><h2>Продукт</h2>
 ${journeyFunnel(data.events)}
 ${process.env.ENABLE_FUNNEL === '1' ? funnelReport(data.funnel, data.funnel[0]?.start) : ''}
-${activityChart}<article><h3>Источники трафика</h3>${utmReport(data, from, to)}</article>
+${activityChart}<article><h3>Источники трафика</h3>${utmReport(data)}</article>
 <details class="diagnostics"><summary>Проверки Чекбилета и визиты Метрики</summary>${outcomes}</details>
 ${demandChart}
 <div class="grid equal"><article><h3>Рекомендации и тип билета</h3>

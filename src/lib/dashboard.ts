@@ -56,7 +56,7 @@ export async function loadDashboard(
   client: PoolClient,
   from: string,
   to: string,
-  filter: { selected?: boolean; search?: string } = {},
+  filter: { selected?: boolean } = {},
 ) {
   const period = [from, to];
   const events = await client.query<{
@@ -312,9 +312,8 @@ FROM samples,traffic,bounds`,
     sum(sent)::int AS sent,sum(covered)::int AS covered,sum(covered_sent)::int AS "coveredSent"
   FROM tags
   WHERE utm <> '{}' AND NOT (utm @> '{"utm_source":"qa","utm_campaign":"analytics"}')
-  AND ($4 = '' OR EXISTS (SELECT 1 FROM jsonb_each_text(utm) WHERE strpos(lower(value),lower($4)) > 0))
   GROUP BY utm ORDER BY openings DESC, checks DESC, utm`,
-    [from, to, filter.selected ?? false, filter.search ?? ''],
+    [from, to, filter.selected ?? false],
   );
   const funnel = await client.query<{
     mode: string;
@@ -336,7 +335,6 @@ FROM samples,traffic,bounds`,
     daily: daily.rows,
     forecast: forecast.rows,
     utm: utm.rows,
-    utmFilter: filter,
     demand: totals.rows[0],
     events: events.rows[0],
     aviasales: { ...events.rows[0], ...links.rows[0] },

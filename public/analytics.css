@@ -148,7 +148,6 @@ nav a,
   text-decoration: none;
 }
 nav a:target,
-main:has(#utm:target) nav a#product,
 main:not(:has(:target)) nav a:first-child,
 .periods button[aria-pressed='true'] {
   background: var(--brand);
@@ -162,7 +161,6 @@ section {
   display: none;
 }
 main:not(:has(:target)) section[aria-labelledby='overview'],
-main:has(#utm:target) section[aria-labelledby='product'],
 main:has(#overview:target) section[aria-labelledby='overview'],
 main:has(#product:target) section[aria-labelledby='product'],
 main:has(#business:target) section[aria-labelledby='business'],
@@ -177,9 +175,6 @@ main:has(#service:target) section[aria-labelledby='service'] {
   }
 }
 
-form[action='#utm'] input[type='search'] {
-  min-width: 0;
-}
 .traffic-chart {
   display: flex;
   flex-wrap: wrap;

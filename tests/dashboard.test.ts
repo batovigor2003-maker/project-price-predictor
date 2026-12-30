@@ -359,11 +359,10 @@ test.runIf(process.env.DATABASE_URL?.endsWith('/checkbilet_test'))(
           lastOpening: '2098-01-03',
         },
       ]);
-      const filtered = await loadDashboard(client, '2098-01-02', '2098-01-02', {
+      const selected = await loadDashboard(client, '2098-01-02', '2098-01-02', {
         selected: true,
-        search: 'DASHBOARD-TEST',
       });
-      expect(filtered.utm[0].openings).toBe(2);
+      expect(selected.utm[0].openings).toBe(2);
       expect(data.demand).toMatchObject({ checks: 1, cached: 1 });
       expect(data.routes).toEqual([{ route: 'SVO → AER', checks: 1 }]);
       expect(data.providers).toEqual([{ provider: 'airhint', calls: 1, errors: 0, limited: 0 }]);
