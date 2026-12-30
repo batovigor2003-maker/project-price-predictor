@@ -192,6 +192,7 @@ test('reports repeated tagged openings after refusing analytics', async ({ page 
   expect(response.status()).toBe(204);
   expect(response.request().postDataJSON()).toEqual({
     source: 'google',
+    sourceCoverage: true,
     funnel: true,
     journey: true,
     revised: true,
@@ -224,14 +225,5 @@ test('reports repeated tagged openings after refusing analytics', async ({ page 
   await expect(
     page.locator('article').filter({ hasText: 'Источники трафика' }).locator('table'),
   ).toHaveCount(1);
-  const partial = await page.getByText('Для расчёта выберите период', { exact: false }).isVisible();
-  await expect(row.getByRole('cell')).toHaveText([
-    '—',
-    '—',
-    '—',
-    '2',
-    partial ? '—' : '0',
-    partial ? '—' : '0 %',
-    /%/,
-  ]);
+  await expect(row.getByRole('cell')).toHaveText(['—', '—', '—', '2', '0', '0 % · 2 из 2', /%/]);
 });

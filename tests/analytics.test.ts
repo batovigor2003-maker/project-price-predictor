@@ -350,7 +350,9 @@ test('only the first form submission uses the original opening and its Moscow da
     countSubmission();
     countSubmission();
     await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(2));
+    expect(JSON.parse(send.mock.calls[0][1].body)).toMatchObject({ sourceCoverage: true });
     expect(JSON.parse(send.mock.calls[1][1].body)).toEqual({
+      sourceCoverage: true,
       event: 'submit',
       day: '2026-12-29',
       utm_source: 'vk',

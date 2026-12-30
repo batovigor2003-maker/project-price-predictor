@@ -18,6 +18,40 @@ const demand = `${bounds}, demand AS (
  WHERE day BETWEEN $1::date AND $2::date AND source IN ('check','cache')
 )`;
 
+// Before per-source coverage was recorded, only fully tracked days have a known denominator.
+const traffic = `${bounds}, counts AS (
+  SELECT day,event,count FROM daily_events WHERE day BETWEEN $1::date AND $2::date
+), coverage AS (
+  SELECT day, sum(count) FILTER (WHERE event='open') = sum(count) FILTER (WHERE event='funnel_open')
+    AND NOT bool_or(starts_with(event,'covered_open_')) AS legacy_complete
+  FROM counts GROUP BY day
+), activity AS (
+  SELECT day, 'utm:' || utm::text AS key, count AS openings, 0 AS sent, 0 AS covered, 0 AS covered_sent
+  FROM daily_utm_openings WHERE day BETWEEN $1::date AND $2::date
+  UNION ALL
+  SELECT day, substring(event from 6), count, 0, 0, 0 FROM counts
+  WHERE starts_with(event,'open_source:') AND event<>'open_source:tagged'
+  UNION ALL
+  SELECT day, CASE WHEN starts_with(key,'utm:') THEN 'utm:' || substring(key from 5)::jsonb::text ELSE key END,
+    0, CASE WHEN kind='submit' THEN count ELSE 0 END,
+    CASE WHEN kind='covered_open' THEN count ELSE 0 END,
+    CASE WHEN kind='covered_submit' THEN count ELSE 0 END
+  FROM counts
+  CROSS JOIN LATERAL (VALUES ('submit'), ('covered_open'), ('covered_submit')) AS types(kind)
+  CROSS JOIN LATERAL (SELECT substring(event from length(kind)+2) AS key) AS parsed
+  WHERE starts_with(event,kind || '_utm:') OR starts_with(event,kind || '_source:')
+), daily AS (
+  SELECT day,key,sum(openings) AS openings,sum(sent) AS sent,
+    CASE WHEN legacy_complete THEN sum(openings) ELSE sum(covered) END AS covered,
+    CASE WHEN legacy_complete THEN sum(sent) ELSE sum(covered_sent) END AS covered_sent
+  FROM activity LEFT JOIN coverage USING(day) GROUP BY day,key,legacy_complete
+), traffic AS (
+  SELECT day, CASE WHEN starts_with(key,'utm:') THEN substring(key from 5)::jsonb END AS utm,
+    CASE WHEN starts_with(key,'source:') THEN substring(key from 8) END AS source,
+    openings,sent,covered,covered_sent
+  FROM daily
+)`;
+
 export async function loadDashboard(
   client: PoolClient,
   from: string,
@@ -27,8 +61,6 @@ export async function loadDashboard(
   const period = [from, to];
   const events = await client.query<{
     opens: number;
-    tracked: number;
-    funnelStart: string | null;
     journeyStart: string | null;
     revisedStart: string | null;
     journeyOpens: number;
@@ -46,7 +78,6 @@ export async function loadDashboard(
     started: string | null;
   }>(
     `SELECT coalesce(sum(count) FILTER (WHERE event='open'), 0)::int AS opens,
-    coalesce(sum(count) FILTER (WHERE event='funnel_open'),0)::int AS tracked,
     (SELECT min(day)::text FROM daily_events WHERE event='journey_open') AS "journeyStart",
     (SELECT min(day)::text FROM daily_events WHERE event='journey_revised') AS "revisedStart",
     coalesce(sum(count) FILTER (WHERE event='journey_open'),0)::int AS "journeyOpens",
@@ -56,7 +87,6 @@ export async function loadDashboard(
     coalesce(sum(count) FILTER (WHERE event='journey_advice'),0)::int AS "journeyAdvice",
     coalesce(sum(count) FILTER (WHERE event='journey_buy'),0)::int AS "journeyBuy",
     coalesce(sum(count) FILTER (WHERE event='journey_share'),0)::int AS "journeyShare",
-    (SELECT min(day)::text FROM daily_events WHERE event='funnel_open') AS "funnelStart",
     coalesce(sum(count) FILTER (WHERE event IN ('purchase','purchase_direct','purchase_partner')), 0)::int AS purchases,
     coalesce(sum(count) FILTER (WHERE event='purchase_direct'),0)::int AS direct,
     coalesce(sum(count) FILTER (WHERE event='purchase_partner'),0)::int AS partner,
@@ -66,43 +96,30 @@ export async function loadDashboard(
     FROM daily_events WHERE day BETWEEN $1::date AND $2::date`,
     period,
   );
-  const complete = events.rows[0].opens === events.rows[0].tracked;
   const openings = await client.query<{
     source: string;
     medium?: string | null;
     sent?: number | null;
+    covered?: number;
+    coveredSent?: number;
     openings: number;
     lastOpening: string;
   }>(
-    `
-    WITH counts AS (
-      SELECT day,event,count FROM daily_events
-      WHERE day BETWEEN $1::date AND $2::date AND (event='open' OR event LIKE 'open_source:%')
-    ), submissions AS (
-      SELECT day,substring(event from 12)::jsonb AS utm,count FROM daily_events
-      WHERE day BETWEEN $1::date AND $2::date AND starts_with(event,'submit_utm:')
-    ), tagged AS (
-      SELECT day, o.count, coalesce(s.count,0) AS sent, CASE WHEN utm->>'utm_medium'='internal' THEN 'landing'
-        ELSE coalesce(nullif(lower(utm->>'utm_source'),''),'tagged') END AS source,
-        lower(utm->>'utm_medium') AS medium
-      FROM daily_utm_openings o LEFT JOIN submissions s USING (day,utm) WHERE day BETWEEN $1::date AND $2::date
-    ), sources AS (
-      SELECT c.day,substring(c.event from 13) AS source,c.count,NULL AS medium,coalesce(s.count,0) AS sent
-      FROM counts c LEFT JOIN daily_events s ON s.day=c.day AND s.event='submit_source:'||substring(c.event from 13)
-      WHERE c.event NOT IN ('open','open_source:tagged')
+    `${traffic}, sources AS (
+      SELECT day, coalesce(source,CASE WHEN utm->>'utm_medium'='internal' THEN 'landing'
+        ELSE coalesce(nullif(lower(utm->>'utm_source'),''),'tagged') END) AS source,
+        lower(utm->>'utm_medium') AS medium, openings,sent,covered,covered_sent
+      FROM traffic
       UNION ALL
-      SELECT day,source,count,medium,sent FROM tagged
-      UNION ALL
-      SELECT day,'legacy',sum(weight),NULL,NULL FROM (
-        SELECT day,CASE WHEN event='open' THEN count ELSE -count END AS weight
-        FROM counts WHERE event<>'open_source:tagged'
-        UNION ALL SELECT day,-count FROM tagged
+      SELECT day,'legacy',NULL,sum(weight),0,0,0 FROM (
+        SELECT day,count AS weight FROM counts WHERE event='open'
+        UNION ALL SELECT day,-openings FROM traffic
       ) AS remainder GROUP BY day HAVING sum(weight)>0
     )
-    SELECT source,medium,sum(count)::int AS openings,max(day)::text AS "lastOpening",
-      CASE WHEN $3 AND sum(sent)<=sum(count) THEN sum(sent)::int END AS sent
+    SELECT source,medium,sum(openings)::int AS openings,max(day)::text AS "lastOpening",
+      sum(sent)::int AS sent,sum(covered)::int AS covered,sum(covered_sent)::int AS "coveredSent"
     FROM sources GROUP BY source,medium ORDER BY openings DESC, source DESC`,
-    [...period, complete],
+    period,
   );
   const totals = await client.query<{
     checks: number;
@@ -271,18 +288,19 @@ FROM samples,traffic,bounds`,
   const utm = await client.query<{
     utm: Record<string, string>;
     sent?: number | null;
+    covered?: number;
+    coveredSent?: number;
     openings: number;
     checks: number;
     lastOpening: string | null;
   }>(
-    `${bounds}, activity AS (
-    SELECT utm, count AS openings, 0 AS checks, day, 0 AS sent FROM daily_utm_openings
-    WHERE NOT $3::boolean OR day BETWEEN $1::date AND $2::date
+    `${traffic}, tags AS (
+    SELECT utm,openings,0 AS checks,day,sent,covered,covered_sent FROM traffic
+    WHERE $3::boolean AND utm IS NOT NULL
     UNION ALL
-    SELECT substring(event from 12)::jsonb,0,0,NULL::date,count FROM daily_events
-    WHERE starts_with(event,'submit_utm:') AND (NOT $3::boolean OR day BETWEEN $1::date AND $2::date)
+    SELECT utm,count,0,day,0,0,0 FROM daily_utm_openings WHERE NOT $3::boolean
     UNION ALL
-    SELECT utm, 0, 1, NULL::date,0 FROM price_checks, bounds
+    SELECT utm, 0, 1, NULL::date,0,0,0 FROM price_checks, bounds
     WHERE (NOT $3::boolean OR (created_at >= start_at AND created_at < end_at))
     AND source IN ('check','cache')
     AND EXISTS (
@@ -291,12 +309,12 @@ FROM samples,traffic,bounds`,
     )
   )
   SELECT utm, sum(openings)::int AS openings, sum(checks)::int AS checks, max(day)::text AS "lastOpening",
-    CASE WHEN $3 AND $5 AND sum(sent)<=sum(openings) THEN sum(sent)::int END AS sent
-  FROM activity
+    sum(sent)::int AS sent,sum(covered)::int AS covered,sum(covered_sent)::int AS "coveredSent"
+  FROM tags
   WHERE utm <> '{}' AND NOT (utm @> '{"utm_source":"qa","utm_campaign":"analytics"}')
   AND ($4 = '' OR EXISTS (SELECT 1 FROM jsonb_each_text(utm) WHERE strpos(lower(value),lower($4)) > 0))
   GROUP BY utm ORDER BY openings DESC, checks DESC, utm`,
-    [from, to, filter.selected ?? false, filter.search ?? '', complete],
+    [from, to, filter.selected ?? false, filter.search ?? ''],
   );
   const funnel = await client.query<{
     mode: string;
