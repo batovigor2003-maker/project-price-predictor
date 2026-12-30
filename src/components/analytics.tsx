@@ -62,8 +62,10 @@ export function Analytics({ children }: { children: ReactNode }) {
   const expires = expiration ? Date.parse(expiration) : 0;
   const showBanner = path === '/' || path.startsWith('/forecast/') || path.startsWith('/search/');
 
+  const lastOpening = useRef<string | undefined>(undefined);
   useEffect(() => {
-    if (showBanner) countEvent('open');
+    if (showBanner && lastOpening.current !== path) countEvent('open');
+    lastOpening.current = path;
   }, [path, showBanner]);
 
   async function load() {

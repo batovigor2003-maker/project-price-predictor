@@ -1,7 +1,7 @@
 'use client';
 import { ArrowDownUp } from 'lucide-react';
 import { useRefreshStatus } from '@/components/pull-to-refresh';
-import { trackGoal, trackPriceResult, trackStep } from '@/lib/attribution';
+import { countSubmission, trackGoal, trackPriceResult, trackStep } from '@/lib/attribution';
 
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import {
@@ -322,6 +322,7 @@ export function PriceCheck({
     const started = performance.now();
     setPending(true);
     try {
+      countSubmission();
       trackGoal('price_submit');
       const outcome = await checkPrice(input, controller.signal);
       if (controller.signal.aborted) return;

@@ -14,7 +14,9 @@ test('a full daily allowance blocks a new price check', async ({ page }) => {
       [client],
     );
     await page.setExtraHTTPHeaders({ x_checkbilet_forecast_client: address });
-    await page.goto('/');
+    const tag = 'limit-' + Date.now().toString(36);
+    await page.goto('/?utm_source=vk&utm_content=' + tag);
+    await page.getByRole('button', { name: 'Только основные' }).click();
     for (const code of ['SVO', 'AER']) {
       const field = page.getByPlaceholder('Город или аэропорт').nth(code === 'SVO' ? 0 : 1);
       await field.fill(code);
@@ -42,10 +44,22 @@ test('a full daily allowance blocks a new price check', async ({ page }) => {
       });
       observer.observe(document.body, { childList: true, subtree: true });
     });
+    const sent = page.waitForResponse(
+      (response) =>
+        response.url().endsWith('/api/statistics') &&
+        response.request().postData()?.includes('"event":"submit"') === true,
+    );
     await page.locator('form button[type=submit]').click();
+    expect((await sent).status()).toBe(204);
     await expect(page.getByText('Прогноз временно недоступен', { exact: true })).toBeVisible();
     await expect(page.locator('meta[name=loader-seen]')).toHaveCount(1);
     await expect(page.getByLabel('Цена билета')).toHaveValue('9 500 ₽');
+    await page.locator('form button[type=submit]').click();
+    await expect(page.getByText('Прогноз временно недоступен', { exact: true })).toBeVisible();
+    const { rows } = await db.query('SELECT count FROM daily_events WHERE event=$1', [
+      'submit_utm:' + JSON.stringify({ utm_source: 'vk', utm_content: tag }),
+    ]);
+    expect(rows).toEqual([{ count: 1 }]);
   } finally {
     await db.end();
   }

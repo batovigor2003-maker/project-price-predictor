@@ -1,4 +1,5 @@
 import { recordDailyEvent } from '@/lib/analytics';
+import { isCalendarDate } from '@/lib/price-check';
 
 export async function POST(request: Request) {
   if (request.headers.get('sec-fetch-site') !== 'same-origin')
@@ -10,12 +11,18 @@ export async function POST(request: Request) {
   if (body.startsWith('{')) {
     try {
       tags = JSON.parse(body);
-      event = 'open';
+      event = (tags as { event?: unknown })?.event === 'submit' ? 'submit' : 'open';
     } catch {
       return new Response(null, { status: 400 });
     }
   }
-  if (!['open', 'purchase', 'purchase_direct', 'purchase_partner'].includes(event))
+  if (event === 'submit' && !isCalendarDate((tags as { day?: unknown })?.day))
     return new Response(null, { status: 400 });
-  return new Response(null, { status: (await recordDailyEvent(event, tags)) ? 204 : 503 });
+  if (!['open', 'submit', 'purchase', 'purchase_direct', 'purchase_partner'].includes(event))
+    return new Response(null, { status: 400 });
+  const saved = await recordDailyEvent(event, tags);
+  return new Response(null, {
+    status: saved ? 204 : 503,
+    headers: typeof saved === 'string' ? { 'x-opening-day': saved } : {},
+  });
 }
