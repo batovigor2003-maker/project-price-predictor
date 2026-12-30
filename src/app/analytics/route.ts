@@ -7,6 +7,7 @@ import { travelpayoutsReport } from '@/lib/travelpayouts-report';
 import { rsyaReport } from '@/lib/rsya-report';
 import { isCalendarDate, moscowDate } from '@/lib/price-check';
 import { dashboardHtml } from './report';
+import { readEconomics } from '@/lib/economics';
 
 export const dynamic = 'force-dynamic';
 const headers = {
@@ -77,8 +78,15 @@ export async function GET(request: Request) {
             )
         : null,
     ]);
+    const economics = await readEconomics({
+      from,
+      to,
+      advice: data.demand.advice,
+      adIncome: rsya?.income ?? null,
+    });
     return new Response(
       dashboardHtml(data, metrika, from, to, today, rsya, partner, {
+        economics,
         channels,
         activity,
         visible,

@@ -1,5 +1,6 @@
 .env
 .env.*
+deploy/finance/
 !.env.example
 !**/.env.example
 .claude/settings.local.json

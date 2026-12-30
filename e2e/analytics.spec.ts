@@ -1,5 +1,57 @@
 import { expect, test } from '@playwright/test';
+import { Pool } from 'pg';
+import { randomUUID } from 'node:crypto';
 test.use({ httpCredentials: { username: 'test', password: 'test-only-password' } });
+test('a concurrent delivery retry is counted once in PostgreSQL and on the dashboard', async ({
+  page,
+}) => {
+  if (!process.env.DATABASE_URL?.endsWith('/checkbilet_test'))
+    throw new Error('Test database required');
+  const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+  const tag = 'retry-' + randomUUID().slice(0, 6);
+  try {
+    await page.goto('/');
+    const responses = await page.evaluate(
+      async ({ key, tag }) => {
+        const post = () =>
+          fetch('/api/statistics', {
+            method: 'POST',
+            headers: { 'x-delivery-key': key },
+            body: JSON.stringify({
+              utm_source: 'vk',
+              utm_content: tag,
+              journey: true,
+              funnel: true,
+            }),
+          });
+        return (await Promise.all([post(), post()])).map((r) => r.status);
+      },
+      { key: randomUUID(), tag },
+    );
+    expect(responses).toEqual([204, 204]);
+    const { rows } = await pool.query(
+      "SELECT count FROM daily_utm_openings WHERE utm->>'utm_content'=$1",
+      [tag],
+    );
+    expect(rows).toEqual([{ count: 1 }]);
+    await page.goto('/analytics?utmSearch=' + tag + '#product');
+    await expect(page.getByRole('row').filter({ hasText: tag })).toContainText('1');
+  } finally {
+    await pool.end();
+  }
+});
+test('internal QA visits do not enter product statistics', async ({ page }) => {
+  const sent: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().endsWith('/api/statistics')) sent.push(request.postData() ?? '');
+  });
+  await page.goto('/?utm_source=qa&utm_campaign=analytics');
+  await page.getByRole('button', { name: 'Только основные' }).click();
+  await page.getByLabel('Цена билета').fill('9500');
+  await expect(page.getByLabel('Цена билета')).toHaveValue('9 500 ₽');
+  expect(sent).toEqual([]);
+});
+
 test('switches reports and keeps the selected report when changing dates', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/analytics');
@@ -142,6 +194,7 @@ test('reports repeated tagged openings after refusing analytics', async ({ page 
     source: 'google',
     funnel: true,
     journey: true,
+    revised: true,
   });
   for (let count = 0; count < 2; count++) {
     const saved = page.waitForResponse((response) => response.url().endsWith('/api/statistics'));

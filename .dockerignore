@@ -11,6 +11,9 @@
 !.dockerignore
 !src/
 !src/**
+!price-predictor-landing/
+!price-predictor-landing/src/
+!price-predictor-landing/src/funnel-segment.ts
 !public/
 !public/**
 !drizzle/

@@ -64,6 +64,21 @@ test('waits after 429 and sends a new token only on a manual retry', async () =>
   expect(verify).toHaveBeenCalledTimes(1);
 });
 
+test('a refusal stays distinct from a failed verification', async () => {
+  const check = createPriceCheckRequester(vi.fn(), async () => false);
+  const request = vi
+    .spyOn(globalThis, 'fetch')
+    .mockResolvedValueOnce(
+      Response.json({ code: 'captcha_required', captchaSiteKey: 'site' }, { status: 403 }),
+    );
+  await check(fare, signal);
+  expect(await check(fare, signal)).toEqual({
+    notice: 'Проверку можно повторить позже.',
+    declined: true,
+  });
+  expect(request).toHaveBeenCalledOnce();
+});
+
 test('a rejected or unavailable verification keeps the fare for a new attempt', async () => {
   const verify = vi.fn().mockRejectedValueOnce(new Error('Unavailable')).mockResolvedValue('token');
   const check = createPriceCheckRequester(verify, async () => 'receipt');

@@ -1,5 +1,5 @@
 import { captchaConsentVersion } from './captcha-consent';
-import { currentCampaign, trackStep } from './attribution';
+import { currentCampaign, isTestOpening, trackStep } from './attribution';
 import type { PriceCheckRequest, PriceCheckResponse } from './price-check';
 import { forecastRateLimitNotice, isForecastRateLimited } from './forecast-rate-limit';
 
@@ -83,7 +83,7 @@ async function requestCaptchaToken(sitekey: string, signal: AbortSignal) {
 
 const captchaNotice = 'Не удалось подтвердить проверку. Попробуйте ещё раз.';
 const unavailableNotice = 'Не удалось получить прогноз. Попробуйте ещё раз.';
-type PriceCheckOutcome = { result: PriceCheckResponse } | { notice: string };
+type PriceCheckOutcome = { result: PriceCheckResponse } | { notice: string; declined?: boolean };
 
 export async function waitForForecastDisplay(start: number, signal: AbortSignal) {
   const remaining = 2000 - (performance.now() - start);
@@ -117,7 +117,7 @@ export async function registerConsent(signal: AbortSignal) {
 
 export function createPriceCheckRequester(
   verify = requestCaptchaToken,
-  ask: (signal: AbortSignal) => Promise<string | null> = async () => null,
+  ask: (signal: AbortSignal) => Promise<string | null | false> = async () => null,
 ) {
   let requirement: { siteKey: string; retryAt: number; expiresAt: number } | undefined;
 
@@ -133,6 +133,10 @@ export function createPriceCheckRequester(
     if (requirement) {
       try {
         const receipt = await ask(signal);
+        if (receipt === false && !signal.aborted) {
+          trackStep('captcha', 'declined');
+          return { notice: 'Проверку можно повторить позже.', declined: true };
+        }
         if (!receipt || signal.aborted) return { notice: 'Проверку можно повторить позже.' };
         if (Date.now() >= requirement.expiresAt) {
           requirement = undefined;
@@ -152,7 +156,11 @@ export function createPriceCheckRequester(
       trackStep('captcha', 'token_received');
     }
 
-    const utm = typeof window !== 'undefined' && window.ym ? currentCampaign() : {};
+    const utm = isTestOpening()
+      ? { utm_source: 'qa', utm_campaign: 'analytics' }
+      : typeof window !== 'undefined' && window.ym
+        ? currentCampaign()
+        : {};
     const response = await fetch('/api/price-check', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

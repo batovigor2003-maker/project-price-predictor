@@ -74,6 +74,11 @@ test('landing links identify direct visits and preserve valid campaign tags', ()
   const app = 'https://app.checkbilet.ru/';
   const direct = 'utm_source=checkbilet&utm_medium=internal&utm_campaign=landing';
   expect(landingLink(app)).toBe(app + '?' + direct);
+  expect(landingLink(app, '', 'https://www.google.com/search?q=private')).toBe(
+    app + '?utm_source=google&utm_medium=organic&utm_campaign=landing',
+  );
+  expect(landingLink(app, '', 'https://private.example/path')).toBe(app + '?' + direct);
+  expect(landingLink(app, '?utm_source=vk', 'https://google.com/')).toBe(app + '?utm_source=vk');
   expect(landingLink(app, '?utm_source=12345678&token=private')).toBe(app + '?' + direct);
   expect(landingLink(app, '?utm_source=vk&utm_campaign=summer&token=private')).toBe(
     app + '?utm_source=vk&utm_campaign=summer',

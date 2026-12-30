@@ -1,4 +1,5 @@
 import type { PriceCheckResult } from './price-check';
+import { segment, type Stage } from './funnel';
 
 export const fields = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'];
 export function campaign(input: unknown) {
@@ -26,15 +27,30 @@ export function attribution(search: string, storage: Pick<Storage, 'getItem' | '
   if (Object.keys(first).length) storage.setItem(key, JSON.stringify(first));
   return first;
 }
+let openingTags: Record<string, string> | undefined;
+
 export function currentCampaign() {
+  const tags =
+    openingTags ?? campaign(Object.fromEntries(new URLSearchParams(window.location.search)));
   try {
-    return attribution(window.location.search, window.sessionStorage);
+    attribution(new URLSearchParams(tags).toString(), window.sessionStorage);
   } catch {
-    return {};
+    // The current opening is still available when storage is disabled.
   }
+  return tags;
 }
-export function analyticsLocation(path: string, referrer: string) {
-  const url =
+
+export function isTestCampaign(tags: Record<string, string>) {
+  return (
+    tags.utm_source?.toLowerCase() === 'qa' && tags.utm_campaign?.toLowerCase() === 'analytics'
+  );
+}
+
+export function isTestOpening() {
+  return isTestCampaign(openingTags ?? {});
+}
+export function analyticsLocation(path: string, referrer: string, tags?: unknown) {
+  const base =
     path.startsWith('/forecast/') || path.startsWith('/search/')
       ? 'https://app.checkbilet.ru/forecast'
       : 'https://app.checkbilet.ru/';
@@ -50,7 +66,8 @@ export function analyticsLocation(path: string, referrer: string) {
   ];
   const referer =
     publicOrigins.find((origin) => referrer.startsWith(origin)) ?? 'https://app.checkbilet.ru/';
-  return { url, referer };
+  const query = new URLSearchParams(campaign(tags)).toString();
+  return { url: query ? base + '?' + query : base, referer };
 }
 
 export const counter = 115542691;
@@ -103,43 +120,110 @@ export function openingCategory(source: unknown) {
     : 'unknown';
 }
 
-function sendStatistic(body: string) {
-  return fetch('/api/statistics', {
+async function sendStatistic(body: string) {
+  const key = globalThis.crypto?.randomUUID?.();
+  const options = {
     method: 'POST',
     body,
+    headers: key ? { 'x-delivery-key': key } : undefined,
     credentials: 'omit',
     referrerPolicy: 'no-referrer',
     keepalive: true,
-  }).catch(() => null);
+  } satisfies RequestInit;
+  for (let attempt = 0; attempt < (key ? 2 : 1); attempt++) {
+    const response = await fetch('/api/statistics', options).catch(() => null);
+    if (response && response.status < 500) return response;
+  }
+  return null;
 }
 
 type JourneyStage = 'start' | 'submit' | 'advice' | 'buy' | 'share';
 let journey: ((stage: JourneyStage) => void) | undefined;
+let funnelConsent = false;
+let linkOpening: (() => void) | undefined;
+
+export function setFunnelConsent(allowed: boolean) {
+  funnelConsent = allowed;
+  if (allowed) linkOpening?.();
+}
+
+async function postFunnel(event: Stage, category: string, linked: boolean) {
+  return fetch('/api/funnel', {
+    method: 'POST',
+    body: JSON.stringify({ event: linked ? 'linked_' + event : event, segment: category }),
+    credentials: linked ? 'include' : 'omit',
+    keepalive: true,
+    referrerPolicy: 'no-referrer',
+  }).catch(() => null);
+}
 
 export function countEvent(event: 'open' | 'purchase_direct' | 'purchase_partner') {
   if (event !== 'open') {
-    void sendStatistic(event);
+    if (!isTestOpening()) void sendStatistic(event);
     return;
   }
   const tags = campaign(Object.fromEntries(new URLSearchParams(location.search)));
+  openingTags = tags;
+  linkOpening = undefined;
+  if (isTestCampaign(tags)) {
+    journey = undefined;
+    return;
+  }
   const source = openingSource(document.referrer, location.pathname);
-  const opening = sendStatistic(JSON.stringify({ ...tags, source, funnel: true, journey: true }));
+  const opening = sendStatistic(
+    JSON.stringify({ ...tags, source, funnel: true, journey: true, revised: true }),
+  );
+  let pending = Promise.resolve();
   const reached = new Set<JourneyStage>();
+  const category = segment(tags);
+  let linked = false;
+  if (category && source === 'landing') {
+    const enabled = opening.then((response) => response?.headers.get('x-funnel-enabled') === '1');
+    pending = pending.then(async () => {
+      if (await enabled) await postFunnel('open', category, false);
+    });
+    linkOpening = () => {
+      if (reached.size || linked) return;
+      pending = pending.then(async () => {
+        if (funnelConsent && !linked && (await enabled))
+          linked = Boolean((await postFunnel('open', category, true))?.ok);
+      });
+    };
+    if (funnelConsent) linkOpening();
+  }
   journey = (stage) => {
     if (reached.has(stage)) return;
-    if (stage === 'advice' && (!reached.has('submit') || !reached.has('start'))) return;
+    if (stage === 'advice' && !reached.has('submit')) return;
     if (stage === 'start' && reached.has('submit')) return;
     if ((stage === 'buy' || stage === 'share') && !reached.has('advice')) return;
     const started = reached.has('start');
     reached.add(stage);
-    void opening.then((response) => {
+    pending = pending.then(async () => {
+      const response = await opening;
       const day = response?.headers.get('x-opening-day');
       if (!response?.ok || !day) return;
       const body =
         stage === 'submit'
-          ? { ...tags, source, event: stage, day, ...(started ? { journey: true } : {}) }
+          ? {
+              ...tags,
+              source,
+              event: stage,
+              day,
+              journey: true,
+              ...(!started ? { prefilled: true } : {}),
+            }
           : { event: stage, day };
-      return sendStatistic(JSON.stringify(body));
+      await sendStatistic(JSON.stringify(body));
+      if (
+        category &&
+        source === 'landing' &&
+        stage !== 'start' &&
+        stage !== 'share' &&
+        response.headers.get('x-funnel-enabled') === '1'
+      ) {
+        await postFunnel(stage, category, false);
+        if (linked && funnelConsent) await postFunnel(stage, category, true);
+      }
     });
   };
 }
@@ -169,6 +253,7 @@ export function setAnalyticsCheck(check: (() => Promise<boolean>) | undefined) {
 }
 
 function sendAnalytics(method: string, params: unknown) {
+  if (isTestOpening()) return;
   const send = window.ym;
   if (!send) return;
   const check = analyticsCheck;
@@ -178,7 +263,8 @@ function sendAnalytics(method: string, params: unknown) {
   }
   void check()
     .then((allowed) => {
-      if (allowed && analyticsCheck === check && window.ym === send) send(counter, method, params);
+      if (allowed && !isTestOpening() && analyticsCheck === check && window.ym === send)
+        send(counter, method, params);
     })
     .catch(() => undefined);
 }

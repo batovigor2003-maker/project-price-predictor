@@ -1,4 +1,5 @@
 import { classify } from './traffic';
+import { funnelReport } from './funnel';
 import { fields } from '@/lib/attribution';
 import { periods, rangeFor } from './periods';
 import type { loadDashboard } from '@/lib/dashboard';
@@ -6,6 +7,7 @@ import type { metrikaReport, metrikaBreakdown } from '@/lib/metrika-report';
 import { adviceTrackingStart } from '@/lib/metrika-report';
 import type { travelpayoutsReport } from '@/lib/travelpayouts-report';
 import type { rsyaReport } from '@/lib/rsya-report';
+import type { readEconomics } from '@/lib/economics';
 
 const format = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
 const number = (value: number | null | undefined, unit = '') =>
@@ -81,9 +83,11 @@ export function journeyFunnel(events: Dashboard['events']) {
   const {
     opens,
     journeyStart,
+    revisedStart,
     journeyOpens,
     journeyStarted,
     journeySubmitted,
+    journeyPrefilled = 0,
     journeyAdvice,
     journeyBuy,
     journeyShare,
@@ -91,13 +95,18 @@ export function journeyFunnel(events: Dashboard['events']) {
   const valid =
     journeyOpens <= opens &&
     journeyStarted <= journeyOpens &&
-    journeySubmitted <= journeyStarted &&
+    journeyPrefilled <= journeySubmitted &&
+    journeySubmitted - journeyPrefilled <= journeyStarted &&
+    journeyStarted + journeyPrefilled <= journeyOpens &&
     journeyAdvice <= journeySubmitted &&
     journeyBuy <= journeyAdvice &&
     journeyShare <= journeyAdvice;
   const stages: [string, number][] = [
     ['Открыли приложение', journeyOpens],
-    ['Начали заполнять форму', journeyStarted],
+    [
+      journeyPrefilled ? 'Начали заполнять или отправили без изменений' : 'Начали заполнять форму',
+      journeyStarted + journeyPrefilled,
+    ],
     ['Отправили форму', journeySubmitted],
     ['Увидели совет', journeyAdvice],
   ];
@@ -137,6 +146,8 @@ export function journeyFunnel(events: Dashboard['events']) {
         : '';
   return `<article class="journey"><h3>Воронка приложения · Чекбилет</h3>
   <p>В расчёте ${number(journeyOpens)} из ${number(opens)} открытий. Повторные действия в одном открытии считаются один раз.</p>
+  ${revisedStart ? `<p>Отправки без изменений учитываются с ${revisedStart.split('-').reverse().join('.')}. В более ранних данных они могли отсутствовать.</p>` : ''}
+  ${measured && journeyPrefilled ? `<p>Начали заполнять · ${number(journeyStarted)}. Отправили без изменений · ${number(journeyPrefilled)}.</p>` : ''}
   <div class="journey-step journey-head"><span>Открытия</span><span>Конверсия</span></div>
   ${rows.join('')}
   <h4>Действия после совета</h4>
@@ -150,6 +161,7 @@ export function visitFunnel(
   visits: number | undefined,
   activity: Breakdown,
   visible: number | null,
+  users?: number,
 ) {
   const submitted = activity?.reduce((sum, row) => sum + row.submitted, 0);
   const total = activity?.reduce((sum, row) => sum + row.visits, 0);
@@ -170,6 +182,7 @@ export function visitFunnel(
         ? bars([['Увидели совет', visible]], visits)
         : '<p>Увидели совет: ' + number(visible) + '</p>';
   return `<article class="metrika"><h3>Визиты · Метрика</h3>${stages}${shown}
+ <p>Уникальные посетители · ${number(users)} за выбранный период.</p>
  <p>Только визиты с согласием на аналитику. Один визит учитывается один раз на каждом этапе.</p></article>`;
 }
 export function monthLabel(date: string) {
@@ -289,6 +302,20 @@ export function sources(
       .join('');
     return `<tbody><tr><th scope="row"><details ${(search && matches) || name === 'Органический поиск (SEO)' ? 'open' : ''}><summary>${name}</summary></details></th>${cells(group)}</tr>${details}</tbody>`;
   });
+  const taggedChecks = tags.filter((row) => row.checks > 0);
+  const checks = taggedChecks.length
+    ? `<details><summary>Проверки с метками</summary>
+    <p>Только подробная история с согласием. Поиск по меткам меняет детализацию, общие итоги сохраняются.</p>
+    ${taggedChecks
+      .map(({ utm, checks }) => {
+        const label = fields
+          .filter((field) => utm[field])
+          .map((field) => escape(utm[field]))
+          .join(' · ');
+        return `<p>${label} · Проверки ${number(checks)}</p>`;
+      })
+      .join('')}</details>`
+    : '';
   return `<div class="traffic-chart">
   <label><input type="radio" name="traffic" checked value="openings"> Чекбилет · открытий ${number(total)}</label>
   <label class="metrika"><input type="radio" name="traffic" value="visits"> Метрика · визитов ${number(visits)}</label>
@@ -297,7 +324,7 @@ export function sources(
   <tr><th rowspan="2">Канал и площадка</th><th colspan="3" class="metrika-heading">Яндекс Метрика</th><th colspan="4" class="local-heading">Чекбилет</th></tr>
   <tr><th>Визиты</th><th>С отправкой</th><th>Конверсия</th><th>Открытия</th><th>С отправкой</th><th>Конверсия</th><th>Доля</th></tr>
   </thead>${tableRows.join('')}<tfoot><tr><th scope="row">Итого</th>${cells(totals)}</tr></tfoot></table></div>
-  ${search && !campaigns.size ? '<p>Нет открытий с такими метками.</p>' : ''}`;
+  ${search && !campaigns.size ? '<p>Нет открытий с такими метками.</p>' : ''}${checks}`;
 }
 function change(value: number, previous: number | undefined) {
   if (previous == null) return 'Нет сравнения';
@@ -320,7 +347,8 @@ function utmReport(data: Dashboard, from: string, to: string, channels: Breakdow
     tracked < opens
       ? `<p>Отправки Чекбилета ${funnelStart ? 'учитываются с ' + funnelStart.split('-').reverse().join('.') : 'пока не учитываются'}. Для расчёта выберите период с полным учётом открытий.</p>`
       : '';
-  return `<p>Чекбилет считает все открытия, включая повторы. Метрика — визиты с согласием. Конверсия — доля открытий или визитов с хотя бы одной отправкой формы. Прочерк — нет данных.</p>${coverage}
+  return `<p>Чекбилет считает все открытия, включая повторы. Метрика — визиты с согласием. Конверсия — доля открытий или визитов с хотя бы одной отправкой формы. Прочерк — нет данных.</p>
+  <p>Поиск по меткам меняет только детализацию. Итоги включают все источники. В старых данных возможны тестовые переходы.</p>${coverage}
   ${sources(channels, data.utm, data.openings, search, searchForm)}`;
 }
 export function dashboardHtml(
@@ -332,6 +360,7 @@ export function dashboardHtml(
   rsya: Awaited<ReturnType<typeof rsyaReport>>,
   partner: Awaited<ReturnType<typeof travelpayoutsReport>>,
   extra: {
+    economics: Awaited<ReturnType<typeof readEconomics>>;
     channels: Breakdown;
     visible: number | null;
     activity: Breakdown;
@@ -339,7 +368,7 @@ export function dashboardHtml(
     prior: { from: string; to: string } | null;
   },
 ) {
-  const { channels, activity, previous, prior, visible } = extra;
+  const { channels, activity, previous, prior, visible, economics } = extra;
   const { demand, technical, providers, routes, aviasales } = data;
   const classified = aviasales.direct + aviasales.partner;
   const tracked = aviasales.started !== null && to >= aviasales.started;
@@ -378,7 +407,7 @@ export function dashboardHtml(
     : null;
   const delta = (current: number | null, base: number | null) =>
     current == null || base == null ? 'Нет сравнения' : number(current - base, ' п.п.');
-  const funnel = visitFunnel(from, metrika?.visits, activity, visible);
+  const funnel = visitFunnel(from, metrika?.visits, activity, visible, metrika?.users);
   const checks = `<article><h3>Проверки · Чекбилет</h3>
   ${bars(
     [
@@ -387,10 +416,12 @@ export function dashboardHtml(
       ['Без совета', demand.noAdvice],
       ['Недоступно', demand.unavailable],
       ['Дневной лимит', demand.limited],
+      ...(demand.cancelled ? [['Прервано', demand.cancelled] as [string, number]] : []),
     ],
     demand.checks,
   )}
-  <p>Учитываем все проверки цены, включая повторы и кеш. Из них ${number(demand.dailyTotal)} в дневных итогах без подробной истории.</p></article>`;
+  <p>Учитываем все проверки цены, включая повторы и кеш. Из них ${number(demand.dailyTotal)} в дневных итогах без подробной истории.</p>
+  <p>Прерванные запросы учитываются отдельно только в новых данных. Ранее они могли попадать в «Недоступно».</p></article>`;
   const outcomes = `<div class="grid equal">${checks}${funnel}</div>`;
   const total = (key: 'buy' | 'wait' | 'oneWay' | 'roundTrip') =>
     data.forecast.reduce((sum, row) => sum + row[key], 0);
@@ -445,17 +476,18 @@ ${prior ? '<p class="period-note">Сравнение с ' + prior.from + ' – '
 <dl class="metrics">
 <div><dt>Визиты с советом после собственной проверки</dt><dd>${number(visible)}</dd><small>${to < adviceTrackingStart ? 'Сбор с 30 декабря 2026' : visible === null ? 'Нет данных Метрики' : from <= adviceTrackingStart ? 'Метрика · с 30 декабря 2026' : 'По данным Метрики'}</small></div>
 <div><dt>Проверки с советом</dt><dd>${number(coverage, ' %')}</dd><small>${demand.advice} из ${demand.checks} · ${delta(coverage, priorCoverage)}</small></div>
-<div><dt>Финансовый результат</dt><dd>—</dd><small>Нет данных о расходах</small></div>
+<div><dt>Финансовый результат</dt><dd>${number(economics?.profit, ' ₽')}</dd><small>${economics?.profit == null ? 'Нужны расходы и доходы за весь период' : 'Комиссия и РСЯ за вычетом расходов'}</small></div>
 <div><dt>Доступность /health</dt><dd>${number(availability, ' %')}</dd><small>${technical.samples} проб · ${complete && previous?.technical.samples === expectedSamples ? delta(availability, priorAvailability) : 'Неполный период'}</small></div></dl>
 ${outcomes}
 <div class="grid">${activityChart}<article><h3>Доходы и расходы</h3><a href="#business">Подробнее</a>
-<p>Доход РСЯ: ${number(rsya?.income, ' ₽')}</p><p>Комиссия Чекбилета и расходы: нет данных.</p></article></div>
+<p>Доход РСЯ: ${number(rsya?.income, ' ₽')}</p><p>Комиссия Чекбилета: ${number(economics?.commission, ' ₽')} · Расходы: ${number(economics?.expenses, ' ₽')}</p></article></div>
 <article><h3>Состояние сервиса</h3><a href="#service">Подробнее</a>
 <p>Запросы: ${number(technical.requests)} · ${change(technical.requests, previous?.technical.requests)}</p>
 <p>Ошибки 5xx: ${technical.errors} · P95: ${number(technical.p95, ' мс')}</p></article>
 <a href="#product">Подробнее о продукте</a></section>
 <section aria-labelledby="product"><h2>Продукт</h2>
 ${journeyFunnel(data.events)}
+${process.env.ENABLE_FUNNEL === '1' ? funnelReport(data.funnel, data.funnel[0]?.start) : ''}
 ${activityChart}<article><h3>Источники трафика</h3>${utmReport(data, from, to, channels)}</article>
 <details class="diagnostics"><summary>Проверки Чекбилета и визиты Метрики</summary>${outcomes}</details>
 ${demandChart}
@@ -482,7 +514,7 @@ ${
       )
     : ''
 }
-<p>Только история с согласием на аналитику.</p></article>
+<p>История с согласием на аналитику. Тип билета · ${number(fares)} из ${number(demand.checks)} проверок. Рекомендации · ${number(adviceTypes)} из ${number(demand.advice)} советов.</p></article>
 <article><h3>Дней до вылета</h3>${
     fares
       ? bars(
@@ -496,7 +528,9 @@ ${
 <h3>Популярные направления</h3>${routeRows ? '<table><tbody>' + routeRows + '</tbody></table>' : '<p>За этот период проверок нет.</p>'}
 <p>Учитываем дневные итоги и подробную историю. Исключаем обновления ссылок и проверки с метками qa / analytics.</p></article></section>
 <section aria-labelledby="business">
-<div class="grid equal"><article><h3>Экономика Чекбилета</h3><p>Доход РСЯ: ${number(rsya?.income, ' ₽')} · Расходы: —</p><p>Для расчёта результата и себестоимости нужны расходы по статьям и комиссия по проекту.</p><p>Для оценки каналов нужны затраты и доходы по кампаниям.</p></article>
+<div class="grid equal"><article><h3>Экономика Чекбилета</h3>
+<dl>${metric('API', economics?.api, ' ₽')}${metric('Инфраструктура', economics?.hosting, ' ₽')}${metric('Продвижение', economics?.promotion, ' ₽')}${metric('Прочие расходы', economics?.other, ' ₽')}${metric('Всего расходов', economics?.expenses, ' ₽')}${metric('Расходы на один совет', economics?.costPerAdvice, ' ₽')}${metric('Комиссия проекта', economics?.commission, ' ₽')}${metric('Доход от рекламы без НДС', rsya?.income, ' ₽')}${metric('Финансовый результат', economics?.profit, ' ₽')}</dl>
+<p>Расходы делим на ${number(demand.advice)} проверок с советом, включая кеш. Для расчёта нужны суммы за каждый день периода. Комиссия учитывается только по Чекбилету.</p></article>
 <article><h3>Переходы к покупке</h3><p>Клики по кнопке в Чекбилете: ${number(data.events.purchases)}</p>
 <p>Клики в Метрике: ${number(metrika?.clicks)} · Доля визитов: ${number(metrika?.clickConversion, ' %')}</p>
 <p>Тип ссылки учитываем с ${start}. Включены тестовые клики.</p>${
