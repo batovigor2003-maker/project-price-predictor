@@ -2,7 +2,7 @@ import { defaultPeriod, periods, rangeFor, previousPeriod } from './periods';
 import { getPool } from '@/db/client';
 import { authorized } from '@/lib/dashboard-auth';
 import { loadDashboard } from '@/lib/dashboard';
-import { metrikaReport, metrikaBreakdown } from '@/lib/metrika-report';
+import { metrikaReport, metrikaBreakdown, visibleVisits } from '@/lib/metrika-report';
 import { travelpayoutsReport } from '@/lib/travelpayouts-report';
 import { rsyaReport } from '@/lib/rsya-report';
 import { isCalendarDate, moscowDate } from '@/lib/price-check';
@@ -60,12 +60,13 @@ export async function GET(request: Request) {
       search: (params.get('utmSearch') ?? '').trim().slice(0, 128),
     }).finally(() => client.release());
     const prior = previousPeriod(from, to, today);
-    const [metrika, rsya, partner, channels, activity, previous] = await Promise.all([
+    const [metrika, rsya, partner, channels, activity, visible, previous] = await Promise.all([
       metrikaReport(from, to),
       rsyaReport(from, to),
       travelpayoutsReport(from, to),
       metrikaBreakdown(from, to, 'lastTrafficSource'),
       metrikaBreakdown(from, to, 'date'),
+      visibleVisits(from, to),
       prior
         ? pool
             .connect()
@@ -80,6 +81,7 @@ export async function GET(request: Request) {
       dashboardHtml(data, metrika, from, to, today, rsya, partner, {
         channels,
         activity,
+        visible,
         previous,
         prior,
       }),

@@ -1,6 +1,7 @@
-import { countEvent, trackGoal } from '@/lib/attribution';
+import { countEvent, trackGoal, trackVisibleAdvice, observeVisibleAdvice } from '@/lib/attribution';
+import { useConsent } from './analytics';
 import { ArrowRight, ArrowRightLeft, Check, Clock } from 'lucide-react';
-import { useEffect, useState, type CSSProperties, type Ref } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type Ref } from 'react';
 import type { AirportOption } from '@/lib/airport-options';
 import { flightDateLabel } from '@/lib/flight-date-label';
 import {
@@ -61,6 +62,19 @@ export function PriceCheckResults({
   }).toString();
   const [partner, setPartner] = useState<{ search: string; url: string }>();
   const ready = Boolean(result);
+  const { decision } = useConsent();
+  const advice = useRef<HTMLHeadingElement>(null);
+  const recorded = useRef(false);
+  const ownAdvice = animateEntry && Boolean(result?.forecast);
+  const allowed = Boolean(decision?.analyticsUntil);
+  useEffect(() => {
+    const heading = advice.current;
+    if (!heading || !ownAdvice || !allowed || recorded.current || !window.ym) return;
+    return observeVisibleAdvice(heading, () => {
+      recorded.current = true;
+      trackVisibleAdvice();
+    });
+  }, [ownAdvice, allowed]);
   useEffect(() => {
     if (!ready) return;
     const controller = new AbortController();
@@ -114,7 +128,7 @@ export function PriceCheckResults({
         {result ? (
           <>
             <div className="grid gap-2">
-              <ForecastCard amount={amount} result={result} />
+              <ForecastCard amount={amount} result={result} adviceRef={advice} />
               {result.forecast && (
                 <p className="text-center text-xs text-[var(--check-dim)]">
                   Прогноз носит рекомендательный характер, не гарантирует изменения цены.
@@ -229,13 +243,21 @@ export function PriceHistoryTrack({ percent }: { percent: number }) {
   );
 }
 
-function ForecastCard({ amount, result }: { amount: number; result: PriceCheckResult }) {
+function ForecastCard({
+  amount,
+  result,
+  adviceRef,
+}: {
+  amount: number;
+  result: PriceCheckResult;
+  adviceRef: Ref<HTMLHeadingElement>;
+}) {
   const { forecast, historicalRange } = result;
 
   return (
     <section className="result-card price-forecast-card" aria-label="Цена и вероятность снижения">
       {forecast ? (
-        <ForecastAdvice shouldWait={forecast.suggestion === 'Wait'} />
+        <ForecastAdvice shouldWait={forecast.suggestion === 'Wait'} adviceRef={adviceRef} />
       ) : (
         <p className="text-center text-base font-semibold">Для этого билета пока нет прогноза.</p>
       )}
@@ -277,7 +299,13 @@ export function PurchaseLabel() {
   );
 }
 
-export function ForecastAdvice({ shouldWait }: { shouldWait: boolean }) {
+export function ForecastAdvice({
+  shouldWait,
+  adviceRef,
+}: {
+  shouldWait: boolean;
+  adviceRef?: Ref<HTMLHeadingElement>;
+}) {
   return (
     <div className="px-3 py-2 text-center">
       {shouldWait ? (
@@ -300,7 +328,7 @@ export function ForecastAdvice({ shouldWait }: { shouldWait: boolean }) {
           ))}
         </span>
       )}
-      <h2 className="text-xl font-semibold leading-snug">
+      <h2 ref={adviceRef} className="text-xl font-semibold leading-snug">
         {shouldWait ? 'Можно подождать' : 'Лучше купить сейчас'}
       </h2>
       <p className="mt-0.5 text-sm leading-5 text-[var(--muted)]">

@@ -130,6 +130,7 @@ FROM samples,traffic,bounds`,
   );
   const daily = await client.query<{
     day: string;
+    opens: number | null;
     checks: number | null;
     advice: number | null;
     requests: number | null;
@@ -150,10 +151,11 @@ FROM samples,traffic,bounds`,
       100.0 * count(*) FILTER(WHERE healthy) / nullif(count(healthy),0) AS uptime
     FROM monitor_samples,bounds WHERE minute>=start_at AND minute<end_at GROUP BY day
   )
-  SELECT d::date::text AS day,checks,advice,requests,errors,p95,uptime::float8
+  SELECT d::date::text AS day,checks,advice,requests,errors,p95,uptime::float8,opens.count AS opens
   FROM generate_series($1::date::timestamp,$2::date::timestamp,interval '1 day') AS d
   LEFT JOIN checks ON checks.day=d::date LEFT JOIN traffic ON traffic.day=d::date
-  LEFT JOIN health ON health.day=d::date ORDER BY d`,
+  LEFT JOIN health ON health.day=d::date
+  LEFT JOIN daily_events opens ON opens.day=d::date AND opens.event='open' ORDER BY d`,
     period,
   );
   const forecast = await client.query<{

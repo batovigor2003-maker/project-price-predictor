@@ -20,7 +20,7 @@ test('switches reports and keeps the selected report when changing dates', async
   await expect(page.getByText('Статистика РСЯ недоступна.')).toBeVisible();
   await expect(page.getByText('Показ баннера отключён.')).toBeVisible();
   await expect(page.getByText('Доход РСЯ', { exact: true })).toBeVisible();
-  await expect(page.getByText('Запросы к API', { exact: true })).toBeVisible();
+  await expect(page.getByText('Запросы к API', { exact: true })).toBeHidden();
   expect(await page.evaluate(() => document.body.scrollWidth)).toBe(390);
   await expect(page.locator('section[aria-labelledby=product]')).toBeHidden();
   await page.locator('header summary').click();
@@ -31,6 +31,7 @@ test('switches reports and keeps the selected report when changing dates', async
   await expect(from).toHaveValue(await to.inputValue());
   await page.getByRole('link', { name: 'Сервис' }).click();
   await expect(page.locator('section[aria-labelledby=service]')).toBeVisible();
+  await expect(page.getByText('Запросы к API', { exact: false })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Генерация ссылок Travelpayouts' })).toBeVisible();
   await page.locator('header summary').click();
   await page.getByRole('button', { name: 'Неделя' }).click();

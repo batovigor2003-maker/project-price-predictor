@@ -1,10 +1,31 @@
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { Pool } from 'pg';
 import { parseReport } from '../src/lib/metrika-report';
 import { authorized } from '../src/lib/dashboard-auth';
 import { loadDashboard } from '../src/lib/dashboard';
 import { previousPeriod } from '../src/app/analytics/periods';
 import { parseBreakdown } from '../src/lib/metrika-report';
+import { parseVisibleVisits, visibleVisits } from '../src/lib/metrika-report';
+
+test('does not request visible advice before tracking started', async () => {
+  const request = vi.fn();
+  vi.stubGlobal('fetch', request);
+  vi.stubEnv('METRIKA_READ_TOKEN', 'test');
+  try {
+    expect(await visibleVisits('2026-12-01', '2026-12-29')).toBeNull();
+    expect(request).not.toHaveBeenCalled();
+  } finally {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  }
+});
+
+test('uses unique visits with a visible recommendation and rejects incomplete reports', () => {
+  expect(parseVisibleVisits({ totals: [4], sampled: false })).toBe(4);
+  expect(parseVisibleVisits({ totals: [0], sampled: false })).toBe(0);
+  expect(parseVisibleVisits({ totals: [4], sampled: true })).toBeNull();
+  expect(parseVisibleVisits({ totals: [3.5] })).toBeNull();
+});
 
 test('compares complete Moscow periods and skips the unfinished day', () => {
   expect(previousPeriod('2026-12-01', '2026-12-07', '2026-12-08')).toEqual({
@@ -84,7 +105,7 @@ test.runIf(process.env.DATABASE_URL?.endsWith('/checkbilet_test'))(
       expect(combined.demand).toMatchObject({ checks: 5, cached: 1, advice: 5 });
       expect(combined.routes).toEqual([{ route: 'SVO → AER', checks: 5 }]);
       expect(combined.daily).toEqual([
-        expect.objectContaining({ day: '2098-01-02', checks: 5, advice: 5 }),
+        expect.objectContaining({ day: '2098-01-02', checks: 5, advice: 5, opens: null }),
       ]);
     } finally {
       await client.query('ROLLBACK');
