@@ -101,30 +101,33 @@ export function journeyFunnel(events: Dashboard['events']) {
     journeyAdvice <= journeySubmitted &&
     journeyBuy <= journeyAdvice &&
     journeyShare <= journeyAdvice;
-  const stages: [string, number][] = [
-    ['Открыли приложение', journeyOpens],
+  const stages: [string, string, number][] = [
+    ['Открытия', 'Открыли приложение', journeyOpens],
     [
+      'Начало заполнения',
       journeyPrefilled ? 'Начали заполнять или отправили без изменений' : 'Начали заполнять форму',
       journeyStarted + journeyPrefilled,
     ],
-    ['Отправили форму', journeySubmitted],
-    ['Увидели совет', journeyAdvice],
+    ['Отправки', 'Отправили форму', journeySubmitted],
+    ['Советы', 'Увидели совет', journeyAdvice],
   ];
   const measured = journeyOpens > 0 && valid;
-  const rows = stages.map(([label, count], index) => {
+  const rows = stages.map(([title, label, count], index) => {
     const value = measured ? count : null;
     const rate = measured ? (count / journeyOpens) * 100 : null;
-    const previous = stages[index - 1]?.[1];
+    const previous = stages[index - 1]?.[2];
     const loss = previous - count;
     const gap =
       measured && previous && loss > 0
         ? `<div class="journey-loss" aria-label="Потери от предыдущего этапа">−${number(loss)} · ${number((loss / previous) * 100, ' %')}</div>`
         : '';
     const band = rate
-      ? `<svg aria-hidden="true"><rect x="${(100 - rate) / 2}%" width="${rate}%" height="100%" rx="6"/></svg>`
+      ? `<svg aria-hidden="true" width="${rate}%"><rect width="100%" height="100%" rx="6"/></svg>`
       : '';
     return `${gap}<div class="journey-step"><span>${label}</span>
-    <div class="journey-band${rate && rate >= 20 ? ' filled' : ''}">${band}<b>${number(value)}</b></div>
+    <span class="journey-label">${title}</span>
+    ${index === 0 ? '<span class="journey-head">Конверсия</span>' : ''}
+    <div class="journey-band">${band}<b>${number(value)}</b></div>
     <b class="journey-rate">${number(rate, ' %')}</b></div>`;
   });
   function action(label: string, count: number) {
@@ -148,7 +151,6 @@ export function journeyFunnel(events: Dashboard['events']) {
   <p>В расчёте ${number(journeyOpens)} из ${number(opens)} открытий. Повторные действия в одном открытии считаются один раз.</p>
   ${revisedStart ? `<p>Отправки без изменений учитываются с ${revisedStart.split('-').reverse().join('.')}. В более ранних данных они могли отсутствовать.</p>` : ''}
   ${measured && journeyPrefilled ? `<p>Начали заполнять · ${number(journeyStarted)}. Отправили без изменений · ${number(journeyPrefilled)}.</p>` : ''}
-  <div class="journey-step journey-head"><span>Открытия</span><span>Конверсия</span></div>
   ${rows.join('')}
   <h4>Действия после совета</h4>
   ${measured ? `<p>Открытия с советом · ${number(journeyAdvice)}</p>` : ''}
@@ -417,7 +419,7 @@ export function dashboardHtml(
     .join('');
   return `<!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Аналитика · Чекбилет</title><link rel="stylesheet" href="/analytics.css?v=14"><link rel="stylesheet" href="/calendar.css"><script type="module" src="/analytics-calendar.js"></script><script type="module" src="/analytics-sources.js"></script></head>
+<title>Аналитика · Чекбилет</title><link rel="stylesheet" href="/analytics.css?v=15"><link rel="stylesheet" href="/calendar.css"><script type="module" src="/analytics-calendar.js"></script><script type="module" src="/analytics-sources.js"></script></head>
 <body><div class="hero"><strong>ЧЕКБИЛЕТ</strong><h1>Аналитика</h1></div><main><header>
 <nav aria-label="Разделы аналитики"><a id="overview" href="#overview">Обзор</a><a id="product" href="#product">Продукт</a><a id="business" href="#business">Бизнес</a><a id="service" href="#service">Сервис</a></nav>
 <details class="period"><summary>${from.split('-').reverse().join('.')} – ${to.split('-').reverse().join('.')}</summary>

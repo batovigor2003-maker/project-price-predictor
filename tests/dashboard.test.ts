@@ -186,6 +186,13 @@ test('uses only tracked openings for a period spanning the funnel launch', () =>
     'Отправили без изменений · 1',
   );
   expect(html).toContain('В расчёте 2 из 263 открытий');
+  expect([...html.matchAll(/class="journey-label">([^<]+)/g)].map((match) => match[1])).toEqual([
+    'Открытия',
+    'Начало заполнения',
+    'Отправки',
+    'Советы',
+  ]);
+  expect(html).not.toContain('journey-band filled');
   expect(html).toContain('−1 · 50 %');
   expect(html).not.toContain('−0');
   expect(html).toContain('50 % от открытий в воронке');
