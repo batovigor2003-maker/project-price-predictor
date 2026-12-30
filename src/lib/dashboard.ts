@@ -30,9 +30,11 @@ export async function loadDashboard(
     tracked: number;
     funnelStart: string | null;
     journeyStart: string | null;
+    revisedStart: string | null;
     journeyOpens: number;
     journeyStarted: number;
     journeySubmitted: number;
+    journeyPrefilled: number;
     journeyAdvice: number;
     journeyBuy: number;
     journeyShare: number;
@@ -46,9 +48,11 @@ export async function loadDashboard(
     `SELECT coalesce(sum(count) FILTER (WHERE event='open'), 0)::int AS opens,
     coalesce(sum(count) FILTER (WHERE event='funnel_open'),0)::int AS tracked,
     (SELECT min(day)::text FROM daily_events WHERE event='journey_open') AS "journeyStart",
+    (SELECT min(day)::text FROM daily_events WHERE event='journey_revised') AS "revisedStart",
     coalesce(sum(count) FILTER (WHERE event='journey_open'),0)::int AS "journeyOpens",
     coalesce(sum(count) FILTER (WHERE event='journey_start'),0)::int AS "journeyStarted",
     coalesce(sum(count) FILTER (WHERE event='journey_submit'),0)::int AS "journeySubmitted",
+    coalesce(sum(count) FILTER (WHERE event='journey_prefilled'),0)::int AS "journeyPrefilled",
     coalesce(sum(count) FILTER (WHERE event='journey_advice'),0)::int AS "journeyAdvice",
     coalesce(sum(count) FILTER (WHERE event='journey_buy'),0)::int AS "journeyBuy",
     coalesce(sum(count) FILTER (WHERE event='journey_share'),0)::int AS "journeyShare",
@@ -107,6 +111,7 @@ export async function loadDashboard(
     unavailable: number;
     limited: number;
     noAdvice: number;
+    cancelled: number;
     dailyTotal: number;
   }>(
     `${demand}
@@ -116,7 +121,8 @@ SELECT coalesce(sum(weight),0)::int AS checks,
  coalesce(sum(weight) FILTER (WHERE outcome='advice'),0)::int AS advice,
  coalesce(sum(weight) FILTER (WHERE outcome='unavailable'),0)::int AS unavailable,
  coalesce(sum(weight) FILTER (WHERE outcome='daily_limit'),0)::int AS limited,
- coalesce(sum(weight) FILTER (WHERE outcome='no_advice'),0)::int AS "noAdvice"
+ coalesce(sum(weight) FILTER (WHERE outcome='no_advice'),0)::int AS "noAdvice",
+ coalesce(sum(weight) FILTER (WHERE outcome='cancelled'),0)::int AS cancelled
 FROM demand`,
     period,
   );
@@ -279,10 +285,10 @@ FROM samples,traffic,bounds`,
     SELECT utm, 0, 1, NULL::date,0 FROM price_checks, bounds
     WHERE (NOT $3::boolean OR (created_at >= start_at AND created_at < end_at))
     AND source IN ('check','cache')
-    AND (history_key IS NULL OR EXISTS (
+    AND EXISTS (
       SELECT 1 FROM analytics_consents AS grant_record
       WHERE grant_record.history_key = price_checks.history_key AND grant_record.revoked_at IS NULL
-    ))
+    )
   )
   SELECT utm, sum(openings)::int AS openings, sum(checks)::int AS checks, max(day)::text AS "lastOpening",
     CASE WHEN $3 AND $5 AND sum(sent)<=sum(openings) THEN sum(sent)::int END AS sent
@@ -292,7 +298,22 @@ FROM samples,traffic,bounds`,
   GROUP BY utm ORDER BY openings DESC, checks DESC, utm`,
     [from, to, filter.selected ?? false, filter.search ?? '', complete],
   );
+  const funnel = await client.query<{
+    mode: string;
+    segment: string;
+    stage: string;
+    count: number;
+    start: string;
+  }>(
+    `SELECT split_part(event,':',2) AS mode, split_part(event,':',3) AS segment,
+      split_part(event,':',4) AS stage, sum(count)::int AS count,
+      (SELECT min(day)::text FROM daily_events WHERE starts_with(event,'funnel:')) AS start
+      FROM daily_events WHERE day BETWEEN $1::date AND $2::date AND starts_with(event,'funnel:')
+      GROUP BY 1,2,3 ORDER BY 1,2,3`,
+    period,
+  );
   return {
+    funnel: funnel.rows,
     openings: openings.rows,
     daily: daily.rows,
     forecast: forecast.rows,

@@ -12,6 +12,7 @@ services:
       DATABASE_URL: postgres://checkbilet:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@postgres:5432/checkbilet
       MONITOR_URL: http://monitor:3101
       METRIKA_READ_TOKEN: ${METRIKA_READ_TOKEN:-}
+      ANALYTICS_EXPENSES_FILE: /var/lib/checkbilet/finance/expenses.csv
       YAN_STATISTICS_TOKEN: ${YAN_STATISTICS_TOKEN:-}
       TRAVELPAYOUTS_API_TOKEN: ${TRAVELPAYOUTS_API_TOKEN:-}
       DASHBOARD_USER: ${DASHBOARD_USER:-}
@@ -22,10 +23,12 @@ services:
       AIRHINT_LIMIT_KEY_DIR: /var/lib/checkbilet/airhint
       AIRHINT_API_KEY: ${AIRHINT_API_KEY:-}
       ENABLE_FLIGHT_SEARCH: ${ENABLE_FLIGHT_SEARCH:-0}
+      ENABLE_FUNNEL: ${ENABLE_FUNNEL:-0}
       ENABLE_FORECAST_ADS: ${ENABLE_FORECAST_ADS:-0}
       ENABLE_TRAVELPAYOUTS_DRIVE: ${ENABLE_TRAVELPAYOUTS_DRIVE:-0}
     volumes:
       - checkbilet_airhint_key:/var/lib/checkbilet/airhint
+      - ./finance:/var/lib/checkbilet/finance:ro
     ports:
       - '127.0.0.1:3100:3000'
     logging: *logging

@@ -9,10 +9,29 @@ const { header = false } = Astro.props;
 
 <script>
   import { APP_URL } from "../config";
-  import { landingLink } from "../landing-link";
+  import { landingLink, landingSegment } from "../landing-link";
 
-  const href = landingLink(APP_URL, location.search);
+  const href = landingLink(APP_URL, location.search, document.referrer);
+  const segment = landingSegment(href);
+  const enabled = import.meta.env.PUBLIC_ENABLE_FUNNEL === "1" && segment;
+  const post = (event: "view" | "click" | "link") => fetch(new URL("/api/funnel", APP_URL), {
+    method: "POST",
+    body: JSON.stringify({ event, segment }),
+    credentials: event === "link" ? "include" : "omit",
+    referrerPolicy: "no-referrer",
+    keepalive: true,
+  }).catch(() => null);
+  if (enabled) void post("view");
   for (const link of document.querySelectorAll<HTMLAnchorElement>("[data-checkbilet-cta]")) {
     link.href = href;
+    if (!enabled) continue;
+    link.addEventListener("click", async (event) => {
+      void post("click");
+      const optIn = document.querySelector<HTMLInputElement>("#link-funnel");
+      if (!optIn?.checked || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      await Promise.race([post("link"), new Promise(resolve => setTimeout(resolve, 700))]);
+      location.assign(href);
+    });
   }
 </script>

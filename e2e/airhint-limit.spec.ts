@@ -60,6 +60,28 @@ test('a full daily allowance blocks a new price check', async ({ page }) => {
       'submit_utm:' + JSON.stringify({ utm_source: 'vk', utm_content: tag }),
     ]);
     expect(rows).toEqual([{ count: 1 }]);
+    const restoredTag = 'restored-' + Date.now().toString(36);
+    await page.goto('/?utm_source=google&utm_medium=cpc&utm_content=' + restoredTag);
+    await expect(page.getByLabel('Цена билета')).toHaveValue('9 500 ₽');
+    const submitted = page.waitForResponse(
+      (response) =>
+        response.url().endsWith('/api/statistics') &&
+        response.request().postData()?.includes('"event":"submit"') === true,
+    );
+    await page.locator('form button[type=submit]').click();
+    const response = await submitted;
+    expect(response.status()).toBe(204);
+    expect(response.request().postDataJSON()).toMatchObject({
+      journey: true,
+      prefilled: true,
+      utm_source: 'google',
+      utm_medium: 'cpc',
+    });
+    const saved = await db.query('SELECT count FROM daily_events WHERE event=$1', [
+      'submit_utm:' +
+        JSON.stringify({ utm_source: 'google', utm_medium: 'cpc', utm_content: restoredTag }),
+    ]);
+    expect(saved.rows).toEqual([{ count: 1 }]);
   } finally {
     await db.end();
   }

@@ -2,6 +2,12 @@
 import { APP_URL } from "../config";
 ---
 <footer class="footer">
+  {import.meta.env.PUBLIC_ENABLE_FUNNEL === "1" && (
+    <label class="flex items-start gap-2 text-sm">
+      <input id="link-funnel" type="checkbox" />
+      <span>Разрешаю Чекбилету связать этот переход с проверкой цены и нажатием «Купить билет» в приложении на 30 минут. Связь действует только с согласия на аналитику в приложении. <a href={new URL("/consent", APP_URL).href}>Подробнее</a></span>
+    </label>
+  )}
   <nav class="flex flex-wrap gap-x-6 gap-y-4" aria-label="Документы">
     <a href={new URL("/privacy", APP_URL).href}>Политика конфиденциальности</a>
     <a href={new URL("/terms", APP_URL).href}>Пользовательское соглашение</a>

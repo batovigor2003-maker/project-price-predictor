@@ -24,7 +24,8 @@ const platforms = [
   ['CRM-коммуникации', 'Push-уведомления', 'push'],
   ['Продуктовый трафик', 'Шеринг прогнозов', 'share shared_forecast'],
   ['Продуктовый трафик', 'Реферальные механики', 'referral_program'],
-  ['Прямые заходы', 'Без данных о переходе', 'unknown'],
+  ['Источник неизвестен', 'Без данных о переходе', 'unknown'],
+  ['Прямые заходы', 'Прямой вход по данным Метрики', 'direct_visit'],
   ['Реферальный трафик', 'Другие сайты', 'external'],
   ['Внутренние переходы', 'Лендинг Чекбилета', 'landing checkbilet.ru'],
   ['Внутренние переходы', 'Внутри приложения', 'internal app.checkbilet.ru'],
@@ -57,16 +58,17 @@ export function classify(source: string, medium: string | null = '', group = '')
   if (/^(cpc|ppc|paid|paid_search|cpm|cpa)$/.test(medium) || /реклам|advertising|paid/.test(type)) {
     const search =
       medium === 'paid_search' ||
-      (medium !== 'cpm' && ['Яндекс', 'Яндекс Директ'].includes(platform));
+      (medium !== 'cpm' && ['Яндекс', 'Яндекс Директ', 'Google', 'Bing'].includes(platform));
     return {
       channel: search ? 'Платный поиск' : 'Платные размещения',
       platform: search && platform === 'Яндекс' ? 'Яндекс Директ' : platform,
     };
   }
-  if (/прям|direct traffic/.test(type)) return aliases.get('unknown')!;
+  if (/прям|direct traffic/.test(type)) return aliases.get('direct_visit')!;
   if (/внутрен|internal traffic/.test(type)) return { channel: 'Внутренние переходы', platform };
   if (known) return known;
-  if (/поиск|search engine/.test(type)) return { channel: 'Органический поиск (SEO)', platform };
+  if (/поиск|search engine/.test(type) || medium === 'organic')
+    return { channel: 'Органический поиск (SEO)', platform };
   if (/социал|мессендж|social|messenger/.test(type))
     return { channel: 'Социальные сети', platform };
   if (/ссылк|link traffic/.test(type) || medium === 'referral')

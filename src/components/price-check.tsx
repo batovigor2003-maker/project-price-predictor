@@ -105,7 +105,8 @@ export function PriceCheck({
           finish,
         });
       });
-      return accepted && !signal.aborted ? registerConsent(signal) : null;
+      if (signal.aborted) return null;
+      return accepted ? registerConsent(signal) : false;
     }),
   );
   const searchHeading = useRef<HTMLHeadingElement>(null);
@@ -333,7 +334,7 @@ export function PriceCheck({
       const outcome = await checkPrice(input, controller.signal);
       if (controller.signal.aborted) return;
       if ('notice' in outcome) {
-        trackGoal('price_error');
+        if (!outcome.declined) trackGoal('price_error');
         setNotice({ text: outcome.notice });
       } else {
         await waitForForecastDisplay(started, controller.signal);

@@ -9,7 +9,7 @@ import {
   dailyUtmOpenings,
   priceChecks,
 } from '@/db/schema';
-import { campaign, openingCategory } from './attribution';
+import { campaign, openingCategory, isTestCampaign } from './attribution';
 import type { CheckedFare } from './price-check-service';
 import { isCalendarDate, type PriceCheckResult } from './price-check';
 
@@ -32,19 +32,22 @@ export async function trackedFetch(
   }
 }
 
-function outcome(result: PriceCheckResult | null | 'daily_limit') {
-  if (result === 'daily_limit') return result;
+type CheckOutcome = PriceCheckResult | null | 'daily_limit' | 'cancelled';
+
+function outcome(result: CheckOutcome) {
+  if (typeof result === 'string') return result;
   if (!result) return 'unavailable';
   return result.forecast ? 'advice' : 'no_advice';
 }
 
 export async function recordDemand(
   fare: CheckedFare,
-  result: PriceCheckResult | null | 'daily_limit',
+  result: CheckOutcome,
   source: 'cache' | 'check' | 'refresh',
   utm: unknown,
   consent: string | null,
 ) {
+  if (isTestCampaign(campaign(utm))) return;
   try {
     const db = getUsageDb();
     if (!db) return;
@@ -91,7 +94,7 @@ export async function recordDemand(
 
 export function checkValues(
   fare: CheckedFare,
-  result: PriceCheckResult | null | 'daily_limit',
+  result: CheckOutcome,
   source: 'cache' | 'check' | 'refresh',
   utm: unknown,
   historyKey: string,
@@ -119,11 +122,14 @@ export async function recordDailyEvent(event: string, tags?: unknown) {
   const db = getUsageDb();
   if (!db) return false;
   const utm = campaign(tags);
+  if (isTestCampaign(utm)) return true;
   const data = tags as {
     source?: unknown;
     day?: unknown;
     funnel?: boolean;
     journey?: boolean;
+    prefilled?: boolean;
+    revised?: boolean;
   } | null;
   const day = sql`(now() AT TIME ZONE 'Europe/Moscow')::date`;
   if (['start', 'advice', 'buy', 'share'].includes(event)) {
@@ -157,7 +163,9 @@ export async function recordDailyEvent(event: string, tags?: unknown) {
       RETURNING day
       )
       INSERT INTO daily_events(day,event,count)
-      SELECT day,'journey_submit',1 FROM submitted WHERE ${data?.journey === true}
+      SELECT day,stage,1 FROM submitted
+      CROSS JOIN (VALUES ('journey_submit',true),('journey_prefilled',${data?.prefilled === true})) AS stages(stage,enabled)
+      WHERE ${data?.journey === true} AND enabled
       ON CONFLICT(day,event) DO UPDATE SET count=daily_events.count+1
     `);
     return true;
@@ -172,7 +180,11 @@ export async function recordDailyEvent(event: string, tags?: unknown) {
       : sql`SELECT day::text FROM opening WHERE event='open'`;
     const result = await db.execute<{ day: string }>(sql`
       WITH opening AS (
-        INSERT INTO ${dailyEvents} (day,event,count) VALUES (${day},'open',1),(${day},${'open_source:' + source},1)${data?.funnel === true ? sql`,(${day},'funnel_open',1)` : sql``}${data?.journey === true ? sql`,(${day},'journey_open',1)` : sql``}
+        INSERT INTO ${dailyEvents} (day,event,count) VALUES
+          (${day},'open',1),(${day},${'open_source:' + source},1)
+          ${data?.funnel === true ? sql`,(${day},'funnel_open',1)` : sql``}
+          ${data?.journey === true ? sql`,(${day},'journey_open',1)` : sql``}
+          ${data?.journey === true && data.revised === true ? sql`,(${day},'journey_revised',1)` : sql``}
         ON CONFLICT (day,event) DO UPDATE SET count = ${dailyEvents.count} + 1
         RETURNING day,event
       )

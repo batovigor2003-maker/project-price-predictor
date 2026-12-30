@@ -12,6 +12,10 @@ import { classify } from '../src/app/analytics/traffic';
 test.each([
   ['bing', '', 'Органический поиск (SEO)'],
   ['yandex', 'cpc', 'Платный поиск'],
+  ['google', 'cpc', 'Платный поиск'],
+  ['yandex', 'rsya', 'Платные размещения'],
+  ['vk', 'paid_social', 'Платные размещения'],
+  ['search-engine', 'organic', 'Органический поиск (SEO)'],
   ['vc.ru', '', 'Контент-маркетинг'],
   ['max.ru', '', 'Социальные сети'],
   ['vkvideo', '', 'Видеоплатформы'],
@@ -19,7 +23,8 @@ test.each([
   ['agency', 'partner', 'Партнерский трафик'],
   ['external', '', 'Реферальный трафик'],
   ['perplexity.ai', '', 'ИИ-ассистенты (GEO)'],
-  ['unknown', '', 'Прямые заходы'],
+  ['unknown', '', 'Источник неизвестен'],
+  ['direct_visit', '', 'Прямые заходы'],
   ['newsletter', 'email', 'CRM-коммуникации'],
   ['telegram', 'share', 'Продуктовый трафик'],
   ['unclassified', '', 'Прочее'],
@@ -55,6 +60,33 @@ test('groups both sources by channel, counts tagged and untagged traffic once an
   expect(html.match(/<table/g)).toHaveLength(1);
 });
 
+test('shows only tagged checks with consent in the campaign breakdown', () => {
+  const html = sources(
+    null,
+    [
+      {
+        utm: { utm_source: 'vk', utm_campaign: 'spring' },
+        checks: 3,
+        openings: 5,
+        lastOpening: '2026-12-30',
+      },
+      { utm: { utm_source: 'google' }, checks: 0, openings: 7, lastOpening: '2026-12-30' },
+    ],
+    [{ source: 'vk', openings: 5, lastOpening: '2026-12-30' }],
+  );
+  expect(html).toContain('Проверки с метками');
+  expect(html).toContain('vk · spring');
+  expect(html).toContain('Проверки 3');
+});
+
+test('shows unique visitors separately from visits and never substitutes missing counts', () => {
+  const rows = [{ name: '2026-12-30', visits: 8, submitted: 3 }];
+  const html = visitFunnel('2026-12-30', 8, rows, 2, 5);
+  expect(html).toContain('Уникальные посетители · 5');
+  expect(html).toContain('Все визиты');
+  expect(visitFunnel('2026-12-30', 8, rows, 2)).toContain('Уникальные посетители · —');
+});
+
 test('uses only tracked openings for a period spanning the funnel launch', () => {
   const events = {
     opens: 263,
@@ -67,6 +99,12 @@ test('uses only tracked openings for a period spanning the funnel launch', () =>
     journeyShare: 0,
   } as Awaited<ReturnType<typeof loadDashboard>>['events'];
   const html = journeyFunnel(events);
+  expect(journeyFunnel({ ...events, revisedStart: '2026-12-30' })).toContain(
+    'Отправки без изменений учитываются с 30.12.2026',
+  );
+  expect(journeyFunnel({ ...events, journeyStarted: 0, journeyPrefilled: 1 })).toContain(
+    'Отправили без изменений · 1',
+  );
   expect(html).toContain('В расчёте 2 из 263 открытий');
   expect(html).toContain('−1 · 50 %');
   expect(html).not.toContain('−0');
@@ -198,7 +236,7 @@ test.runIf(process.env.DATABASE_URL?.endsWith('/checkbilet_test'))(
           utm: { utm_source: 'dashboard-test' },
           openings: 5,
           sent: null,
-          checks: 1,
+          checks: 0,
           lastOpening: '2098-01-03',
         },
       ]);

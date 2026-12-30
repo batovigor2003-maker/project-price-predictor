@@ -8,8 +8,10 @@ import {
   counter,
   countEvent,
   currentCampaign,
+  isTestOpening,
   trackStep,
   setAnalyticsCheck,
+  setFunnelConsent,
 } from '@/lib/attribution';
 
 type Decision = {
@@ -168,8 +170,9 @@ export function Analytics({ children }: { children: ReactNode }) {
   }
 
   useEffect(() => {
+    setFunnelConsent(choice === 'accepted');
     if (choice !== 'accepted') clearAnalyticsStorage();
-    if (!mayLoadAnalytics(location.hostname, choice) || window.ym) return;
+    if (!mayLoadAnalytics(location.hostname, choice) || window.ym || isTestOpening()) return;
     const revision = decision?.revision;
     setAnalyticsCheck(async () => {
       try {
@@ -184,7 +187,7 @@ export function Analytics({ children }: { children: ReactNode }) {
       }
       return false;
     });
-    currentCampaign();
+    const tags = currentCampaign();
     const flags = window as unknown as Record<string, unknown>;
     flags['disableYaCounter' + counter] = false;
     const queue: unknown[][] = [];
@@ -198,7 +201,7 @@ export function Analytics({ children }: { children: ReactNode }) {
       trackLinks: false,
       defer: true,
     });
-    const { url, referer } = analyticsLocation(location.pathname, document.referrer);
+    const { url, referer } = analyticsLocation(location.pathname, document.referrer, tags);
     window.ym(counter, 'hit', url, { referer, title: 'Чекбилет' });
     if (document.referrer && new URL(document.referrer).hostname === 'checkbilet.ru')
       trackStep('entry', 'landing');

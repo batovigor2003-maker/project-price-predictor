@@ -59,7 +59,7 @@ export async function checkFareWithCache(
 ): Promise<PriceCheckResult | null | 'daily_limit'> {
   const key = getAirHintApiKey();
   if (!key || signal.aborted) {
-    await recordDemand(fare, null, 'check', utm, consent);
+    await recordDemand(fare, signal.aborted ? 'cancelled' : null, 'check', utm, consent);
     return null;
   }
 
@@ -80,7 +80,13 @@ export async function checkFareWithCache(
   forecastCache.delete(cacheKey);
 
   const result = await requestForecast(fare, key, signal, client);
-  await recordDemand(fare, result, 'check', utm, consent);
+  await recordDemand(
+    fare,
+    signal.aborted && result === null ? 'cancelled' : result,
+    'check',
+    utm,
+    consent,
+  );
   if (result === 'daily_limit') return result;
   if (result?.forecast && !signal.aborted) {
     forecastCache.delete(cacheKey);

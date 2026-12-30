@@ -2,6 +2,7 @@ import { LegalDocument } from '@/components/legal-document';
 import { CookieSettings } from '@/components/cookie-settings';
 
 export const metadata = { title: 'О данных и cookie' };
+export const dynamic = 'force-dynamic';
 
 export default function CookiesPage() {
   return (
@@ -26,6 +27,13 @@ export default function CookiesPage() {
         передать метки UTM, по которым мы узнаём источник перехода. При любом выборе cookie мы
         считаем открытия по этим меткам за день без идентификаторов посетителей.
       </p>
+      {process.env.ENABLE_FUNNEL === '1' && (
+        <p>
+          При отдельном выборе на лендинге cookie __Secure-checkbilet-funnel хранит случайный код
+          одного перехода до 30 минут. Он доступен только для запроса статистики перехода на
+          app.checkbilet.ru. Без согласия на аналитику в приложении этапы не связываются.
+        </p>
+      )}
       <p>
         На app.checkbilet.ru в памяти вкладки (sessionStorage) сохраняются параметры билета,
         результат проверки и, с согласия, метки перехода. Это помогает восстановить форму после
