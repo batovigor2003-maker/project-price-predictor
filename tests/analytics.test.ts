@@ -6,6 +6,8 @@ import {
   trackGoal,
   trackPriceResult,
   trackStep,
+  trackVisibleAdvice,
+  observeVisibleAdvice,
 } from '../src/lib/attribution';
 import { trackedFetch, checkValues, recordDemand } from '../src/lib/analytics';
 const values = vi.fn();
@@ -150,6 +152,62 @@ test('keeps only the public search engine origin for direct arrivals', () => {
   expect(analyticsLocation('/', 'https://yandex.ru.example.org/?q=private').referer).toBe(
     'https://app.checkbilet.ru/',
   );
+});
+
+test('waits for visibility and records the recommendation once', () => {
+  const report = vi.fn();
+  const events = new EventTarget();
+  const card = new EventTarget();
+  const observer = { observe: vi.fn(), disconnect: vi.fn() };
+  let notify: IntersectionObserverCallback = () => {};
+  let opacity = '0';
+  const doc = Object.assign(events, { hidden: true });
+  vi.stubGlobal('document', doc);
+  vi.stubGlobal('getComputedStyle', () => ({ opacity }));
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      constructor(callback: IntersectionObserverCallback) {
+        notify = callback;
+      }
+      observe = observer.observe;
+      disconnect = observer.disconnect;
+    },
+  );
+  try {
+    const heading = { closest: () => card } as unknown as HTMLHeadingElement;
+    const stop = observeVisibleAdvice(heading, report);
+    const enter = () =>
+      notify(
+        [{ isIntersecting: true, intersectionRatio: 1 } as IntersectionObserverEntry],
+        observer as unknown as IntersectionObserver,
+      );
+    enter();
+    expect(report).not.toHaveBeenCalled();
+    doc.hidden = false;
+    events.dispatchEvent(new Event('visibilitychange'));
+    expect(report).not.toHaveBeenCalled();
+    opacity = '1';
+    card.dispatchEvent(new Event('animationend'));
+    enter();
+    expect(report).toHaveBeenCalledOnce();
+    stop();
+    enter();
+    expect(report).toHaveBeenCalledOnce();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+test('records only a visit parameter for a visible recommendation', () => {
+  const ym = vi.fn();
+  vi.stubGlobal('window', { ym });
+  try {
+    trackVisibleAdvice();
+    expect(ym).toHaveBeenCalledExactlyOnceWith(115542691, 'params', { advice_visible: 'yes' });
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
 
 test('counts successful advice separately from responses without advice', () => {

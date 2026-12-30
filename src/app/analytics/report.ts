@@ -2,6 +2,7 @@ import { fields } from '@/lib/attribution';
 import { periods, rangeFor } from './periods';
 import type { loadDashboard } from '@/lib/dashboard';
 import type { metrikaReport, metrikaBreakdown } from '@/lib/metrika-report';
+import { adviceTrackingStart } from '@/lib/metrika-report';
 import type { travelpayoutsReport } from '@/lib/travelpayouts-report';
 import type { rsyaReport } from '@/lib/rsya-report';
 
@@ -15,29 +16,54 @@ const escape = (value: string) =>
   value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 type Dashboard = Awaited<ReturnType<typeof loadDashboard>>;
 type Breakdown = Awaited<ReturnType<typeof metrikaBreakdown>>;
-function trend(title: string, dates: string[], values: (number | null)[], unit = '') {
-  const known = values.filter((value): value is number => value !== null);
+function trend(
+  title: string,
+  dates: string[],
+  values: (number | null)[],
+  unit = '',
+  opens?: (number | null)[],
+) {
+  const known = [...values, ...(opens ?? [])].filter((value): value is number => value !== null);
   if (!known.length) return `<article><h3>${title}</h3><p>Нет данных за этот период.</p></article>`;
   const max = Math.max(1, ...known);
-  const points = values.map((v, i) =>
-    v === null ? '' : `${(i * 600) / Math.max(1, values.length - 1)},${140 - (v * 130) / max}`,
-  );
-  const segments = points
-    .map((point, i) =>
-      point && points[i - 1] ? `<polyline points="${points[i - 1]} ${point}"/>` : '',
-    )
-    .join('');
-  const dots = points
-    .map((point, i) => {
-      if (!point) return '';
-      const [x, y] = point.split(',');
-      return `<circle cx="${x}" cy="${y}" r="3"><title>${dates[i]} · ${number(values[i], unit)}</title></circle>`;
-    })
-    .join('');
-  return `<article><h3>${title}</h3><small>${number(max, unit)}</small>
-  <svg class="trend" viewBox="-5 0 610 150" role="img" aria-label="${title}">${segments}${dots}</svg>
+  function series(pointsData: (number | null)[], secondary = false) {
+    const points = pointsData.map((v, i) =>
+      v === null ? '' : `${(i * 600) / Math.max(1, values.length - 1)},${140 - (v * 130) / max}`,
+    );
+    const segments = points
+      .map((point, i) =>
+        point && points[i - 1] ? `<polyline points="${points[i - 1]} ${point}"/>` : '',
+      )
+      .join('');
+    const dots = points
+      .map((point, i) => {
+        if (!point) return '';
+        const [x, y] = point.split(',');
+        const above = secondary
+          ? values[i] != null && Number(pointsData[i]) > Number(values[i])
+          : opens?.[i] == null || Number(pointsData[i]) >= Number(opens[i]);
+        const label =
+          pointsData.length <= 10
+            ? '<text x="' +
+              x +
+              '" y="' +
+              (Number(y) + (above ? -9 : 16)) +
+              '">' +
+              number(pointsData[i], unit) +
+              '</text>'
+            : '';
+        return `<circle cx="${x}" cy="${y}" r="3"><title>${dates[i]} · ${number(pointsData[i], unit)}</title></circle>${label}`;
+      })
+      .join('');
+    return '<g class="' + (secondary ? 'secondary' : 'primary') + '">' + segments + dots + '</g>';
+  }
+  const legend = opens
+    ? '<div class="legend"><span>Визиты · Метрика</span><span>Открытия · Чекбилет</span></div>'
+    : '';
+  return `<article><h3>${title}</h3>${legend}
+  <svg class="trend" viewBox="-24 -12 648 174" role="img" aria-label="${title}">${series(values)}${opens ? series(opens, true) : ''}</svg>
   <div class="axis"><span>${dates[0]}</span><span>${dates.at(-1)}</span></div>
-  <details><summary>По дням</summary><table><tbody>${dates.map((day, i) => `<tr><th>${day}</th><td>${number(values[i], unit)}</td></tr>`).join('')}</tbody></table></details></article>`;
+  <details><summary>По дням</summary><table>${opens ? '<thead><tr><th>Дата</th><th>Визиты</th><th>Открытия</th></tr></thead>' : ''}<tbody>${dates.map((day, i) => `<tr><th>${day}</th><td>${number(values[i], unit)}</td>${opens ? '<td>' + number(opens[i]) + '</td>' : ''}</tr>`).join('')}</tbody></table></details></article>`;
 }
 function bars(rows: [string, number][], total: number) {
   return rows
@@ -53,12 +79,37 @@ function bars(rows: [string, number][], total: number) {
 function sources(channels: Breakdown) {
   if (!channels) return '<p>Разбивка Метрики по источникам недоступна.</p>';
   if (!channels.length) return '<p>За этот период визитов нет.</p>';
-  return `<div class="utm-table"><table><thead><tr><th>Источник</th><th>Визиты</th><th>С отправкой</th><th>Конверсия</th></tr></thead><tbody>${channels
-    .sort((a, b) => b.visits - a.visits)
-    .map(
-      (r) =>
-        `<tr><th>${escape(r.name)}</th><td>${number(r.visits)}</td><td>${number(r.submitted)}</td><td>${number(r.visits ? (r.submitted * 100) / r.visits : null, ' %')}</td></tr>`,
-    )
+  const groups = new Map<string, NonNullable<Breakdown>>();
+  for (const row of channels) {
+    const group = groups.get(row.name) ?? [];
+    group.push(row);
+    groups.set(row.name, group);
+  }
+  const totals = Array.from(groups, ([name, rows]) => ({
+    name,
+    rows,
+    visits: rows.reduce((sum, r) => sum + r.visits, 0),
+    submitted: rows.reduce((sum, r) => sum + r.submitted, 0),
+  })).sort((a, b) => b.visits - a.visits);
+  const cells = (visits: number, submitted: number) =>
+    `<td>${number(visits)}</td><td>${number(submitted)}</td><td>${number(visits ? (submitted * 100) / visits : null, ' %')}</td>`;
+  return `<p>Метрика определяет источник по последнему переходу. Конверсия показывает, в какой доле визитов отправили форму.</p>
+  <div class="utm-table"><table><thead><tr><th>Источник</th><th>Визиты</th><th>С отправкой</th><th>Конверсия</th></tr></thead><tbody>${totals
+    .map((group) => {
+      const details = group.rows.filter((row) => row.detail && row.detail !== group.name);
+      const label = escape(group.name);
+      const description =
+        group.name === 'Прямые заходы'
+          ? 'Переходы по введённому адресу, из закладок или без данных об источнике.'
+          : group.name === 'Внутренние переходы'
+            ? 'Метрика зафиксировала начало визита на странице самого сайта.'
+            : '';
+      const title =
+        details.length || description
+          ? `<details><summary>${label}</summary>${description ? '<p>' + description + '</p>' : ''}${details.length ? group.rows.map((row) => `<p>${escape(row.detail || 'Без уточнения')} · ${number(row.visits)}</p>`).join('') : ''}</details>`
+          : label;
+      return `<tr><th>${title}</th>${cells(group.visits, group.submitted)}</tr>`;
+    })
     .join('')}</tbody></table></div>`;
 }
 function change(value: number, previous: number | undefined) {
@@ -107,12 +158,13 @@ export function dashboardHtml(
   partner: Awaited<ReturnType<typeof travelpayoutsReport>>,
   extra: {
     channels: Breakdown;
+    visible: number | null;
     activity: Breakdown;
     previous: Dashboard | null;
     prior: { from: string; to: string } | null;
   },
 ) {
-  const { channels, activity, previous, prior } = extra;
+  const { channels, activity, previous, prior, visible } = extra;
   const { demand, technical, providers, routes, aviasales } = data;
   const classified = aviasales.direct + aviasales.partner;
   const tracked = aviasales.started !== null && to >= aviasales.started;
@@ -136,9 +188,11 @@ export function dashboardHtml(
       : '';
   const dates = data.daily.map((row) => row.day);
   const activityChart = trend(
-    'Визиты по дням',
+    'Визиты и открытия по дням',
     dates,
     dates.map((day) => activity?.find((row) => row.name === day)?.visits ?? null),
+    '',
+    data.daily.map((row) => row.opens),
   );
   const coverage = demand.checks ? (100 * demand.advice) / demand.checks : null;
   const priorCoverage = previous?.demand.checks
@@ -162,7 +216,8 @@ export function dashboardHtml(
         )
       : '<p>Нет данных о визитах.</p>';
   const funnel = `<article><h3>От визита до совета</h3>${stages}
-  <p>Визиты с советом после собственной проверки: —</p><p>Для этого показателя нужно событие показа совета. Отправки и результаты в Метрике могут повторяться.</p></article>`;
+  ${metrika?.visits && visible != null && visible <= metrika.visits ? bars([['Увидели совет', visible]], metrika.visits) : '<p>Увидели совет: ' + number(visible) + '</p>'}
+  <p>Метрика учитывает визиты с согласием на аналитику. Повторный показ в одном визите не увеличивает итог.</p></article>`;
   const total = (key: 'buy' | 'wait' | 'oneWay' | 'roundTrip') =>
     data.forecast.reduce((sum, row) => sum + row[key], 0);
   const adviceTypes = total('buy') + total('wait');
@@ -186,7 +241,7 @@ export function dashboardHtml(
     .join('');
   return `<!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Аналитика · Чекбилет</title><link rel="stylesheet" href="/analytics.css?v=4"></head>
+<title>Аналитика · Чекбилет</title><link rel="stylesheet" href="/analytics.css?v=6"></head>
 <body><div class="hero"><strong>ЧЕКБИЛЕТ</strong><h1>Аналитика</h1></div><main><header>
 <nav aria-label="Разделы аналитики"><a id="overview" href="#overview">Обзор</a><a id="product" href="#product">Продукт</a><a id="business" href="#business">Бизнес</a><a id="service" href="#service">Сервис</a></nav>
 <details class="period"><summary>${from.split('-').reverse().join('.')} – ${to.split('-').reverse().join('.')}</summary>
@@ -201,10 +256,10 @@ ${periods
   .join('')}</div>
 <label>С <input type="date" name="from" required value="${from}" max="${today}"></label>
 <label>По <input type="date" name="to" required value="${to}" max="${today}"></label><button>Показать</button></form></details></header>
-<p class="period-note">${prior ? 'Сравнение с ' + prior.from + ' – ' + prior.to : 'Сегодняшний день не завершён. Сравнение недоступно.'} · Москва</p>
+${prior ? '<p class="period-note">Сравнение с ' + prior.from + ' – ' + prior.to + '</p>' : ''}
 <section aria-labelledby="overview">
 <dl class="metrics">
-<div><dt>Визиты с советом после собственной проверки</dt><dd>—</dd><small>Нет события показа</small></div>
+<div><dt>Визиты с советом после собственной проверки</dt><dd>${number(visible)}</dd><small>${to < adviceTrackingStart ? 'Сбор с 30 декабря 2026' : visible === null ? 'Нет данных Метрики' : from <= adviceTrackingStart ? 'Метрика · с 30 декабря 2026' : 'По данным Метрики'}</small></div>
 <div><dt>Проверки с советом</dt><dd>${number(coverage, ' %')}</dd><small>${demand.advice} из ${demand.checks} · ${delta(coverage, priorCoverage)}</small></div>
 <div><dt>Финансовый результат</dt><dd>—</dd><small>Нет данных о расходах</small></div>
 <div><dt>Доступность /health</dt><dd>${number(availability, ' %')}</dd><small>${technical.samples} проб · ${complete && previous?.technical.samples === expectedSamples ? delta(availability, priorAvailability) : 'Неполный период'}</small></div></dl>
@@ -218,17 +273,15 @@ ${periods
 <section aria-labelledby="product"><h2>Продукт</h2>
 <div class="grid">${activityChart}${funnel}</div>
 <article><h3>Источники трафика</h3>${sources(channels)}</article>
-<h3>События на сайте</h3>
-<dl>${metric('Открытия страниц', data.events.opens)}${metric('Клики по кнопке покупки', data.events.purchases)}</dl>
-<p>Считаем события без идентификаторов. Повторные открытия и клики учитываются отдельно.</p>
-<h3>Яндекс Метрика</h3>
-${metrika ? '' : '<p role="status">Данные Метрики временно недоступны. Показатели посещаемости и целей отмечены прочерком.</p>'}
-<dl>${metric('Посетители', metrika?.users)}${metric('Визиты', metrika?.visits)}${metric('Отправки формы', metrika?.submitted)}${metric('Показы результата', metrika?.results)}${metric('Ошибки проверки', metrika?.errors)}${metric('Поделились прогнозом', metrika?.shared)}</dl>
-<h3>Доля визитов с достижением цели</h3>
-<dl>${metric('Отправка формы', metrika?.submitConversion, ' %')}${metric('Результат проверки', metrika?.resultConversion, ' %')}${metric('Клик на Авиасейлз', metrika?.clickConversion, ' %')}</dl>
-<p>Метрика учитывает действия посетителей, разрешивших аналитику. Один посетитель может выполнить действие несколько раз.</p>
-${utmReport(data, from, to)}
-<h3>Все проверки на сервере</h3>
+<div class="grid equal"><article><h3>Аудитория</h3>
+${metrika ? `<p>Посетители: ${number(metrika.users)} · Визиты: ${number(metrika.visits)}</p>` : '<p>Метрика недоступна.</p>'}
+<p>Открытия страниц в Чекбилете: ${number(data.events.opens)}. Повторные открытия тоже учитываются.</p>
+</article><article><h3>Действия в Метрике</h3>
+<p>Отправки формы: ${number(metrika?.submitted)} · Результаты: ${number(metrika?.results)}</p>
+<p>Ошибки: ${number(metrika?.errors)} · Поделились прогнозом: ${number(metrika?.shared)}</p>
+<p>Доля визитов с результатом: ${number(metrika?.resultConversion, ' %')}</p></article></div>
+<article>${utmReport(data, from, to)}
+</article>
 <div class="grid">${demandChart}<article><h3>Результаты проверок</h3>${bars(
     [
       ['С советом', demand.advice],
@@ -271,12 +324,14 @@ ${
       : '<p>Нет данных о датах вылета.</p>'
   }</article></div>
 <p>Для повторных визитов и возвратов после совета нужны когортные данные Метрики.</p>
-<dl>${metric('Проверки цены', demand.checks)}${metric('С советом', demand.advice)}${metric('Без совета', demand.noAdvice)}${metric('Недоступно', demand.unavailable)}${metric('Дневной лимит', demand.limited)}${metric('Из кеша', demand.cached)}</dl>
+<article><p>Проверки цены: ${number(demand.checks)} · Из кеша: ${number(demand.cached)}</p>
 <h3>Популярные направления</h3>${routeRows ? '<table><tbody>' + routeRows + '</tbody></table>' : '<p>За этот период проверок нет.</p>'}
-<p>Учитываем дневные итоги и подробную историю. Исключаем обновления ссылок и проверки с метками qa / analytics.</p></section>
-<section aria-labelledby="business"><h2>Бизнес</h2><dl>${metric('Клики на Авиасейлз · Метрика', metrika?.clicks)}${metric('Запросы к API', calls)}${metric('Комиссия Авиасейлс по аккаунту', partner?.confirmed, ' ₽')}${metric('Расходы', null)}</dl>
-<div class="grid equal"><article><h3>Экономика Чекбилета</h3><p>Для расчёта результата и себестоимости нужны расходы по статьям и комиссия по проекту.</p><p>Для оценки каналов нужны затраты и доходы по кампаниям.</p></article>
-<article><h3>Переходы к покупке</h3>${
+<p>Учитываем дневные итоги и подробную историю. Исключаем обновления ссылок и проверки с метками qa / analytics.</p></article></section>
+<section aria-labelledby="business">
+<div class="grid equal"><article><h3>Экономика Чекбилета</h3><p>Доход РСЯ: ${number(rsya?.income, ' ₽')} · Расходы: —</p><p>Для расчёта результата и себестоимости нужны расходы по статьям и комиссия по проекту.</p><p>Для оценки каналов нужны затраты и доходы по кампаниям.</p></article>
+<article><h3>Переходы к покупке</h3><p>Клики по кнопке в Чекбилете: ${number(data.events.purchases)}</p>
+<p>Клики в Метрике: ${number(metrika?.clicks)} · Доля визитов: ${number(metrika?.clickConversion, ' %')}</p>
+<p>Тип ссылки учитываем с ${start}. Включены тестовые клики.</p>${
     tracked && classified
       ? bars(
           [
@@ -287,19 +342,20 @@ ${
         )
       : '<p>Нет данных о типах кликов.</p>'
   }<p>Для конверсии в бронь нужны переходы и подтверждённые брони одной когорты Чекбилета.</p></article></div>
-<p>Учитываем подтверждённую комиссию по всему аккаунту. Для расчёта расходов нужны тарифы API. Запросы включают тестовый трафик.</p>
-<h3>Клики по кнопке покупки в Чекбилете</h3>
-<dl>${metric('Партнёрские клики', tracked ? aviasales.partner : null)}${metric('Обычные клики', tracked ? aviasales.direct : null)}${metric('Доля обычных кликов', classified ? (aviasales.direct * 100) / classified : null, ' %')}</dl>
-<p>Тип ссылки фиксируется при нажатии. Включены тестовые клики. Сбор с ${start} (мск). Доля рассчитана по кликам с известным типом ссылки.</p>
-<h3>Travelpayouts · Авиасейлс</h3><p>Все ссылки Авиасейлс по аккаунту, включая другие проекты и инструменты.</p>${partnerReport}
-<h3>РСЯ · Чекбилет</h3>
+<div class="grid equal"><article><h3>Travelpayouts · Авиасейлс</h3><p>Все ссылки Авиасейлс по аккаунту, включая другие проекты и инструменты.</p>${partnerReport}
+</article><article><h3>РСЯ · Чекбилет</h3>
 <p>Баннер в прогнозе. Доход без НДС.</p>
 ${process.env.ENABLE_FORECAST_ADS === '1' ? '' : '<p>Показ баннера отключён.</p>'}
 ${rsya ? '' : '<p role="status">Статистика РСЯ недоступна.</p>'}
 <dl>${metric('Запросы рекламы', rsya?.requests)}${metric('Показы', rsya?.shows)}${metric('Видимые показы', rsya?.visible)}${metric('Клики', rsya?.clicks)}${metric('CTR', rsya?.ctr, ' %')}${metric('Доход РСЯ', rsya?.income, ' ₽')}${metric('Доход за 1000 видимых показов', rsya?.cpmv, ' ₽')}</dl>
-<h3>Запросы по поставщикам</h3>
-${providerRows ? '<table><thead><tr><th>API</th><th>Запросы</th><th>Ошибки</th><th>Из них 429</th></tr></thead><tbody>' + providerRows + '</tbody></table>' : '<p>За этот период запросов к API нет.</p>'}</section>
-<section aria-labelledby="service"><h2>Сервис</h2><dl>${metric('Доступность', availability, ' %')}${metric('Проверки /health', technical.samples)}${metric('Сбоев /health', technical.failures)}${metric('Запросы к сервису', technical.requests)}${metric('Время ответа P95', technical.p95, ' мс')}${metric('Ошибки 5xx', technical.errors)}${metric('Блокировки 429', technical.blocked)}${metric('Достигли лимита AirHint, клиент-дни', from === today ? technical.limited : null)}${metric('Пик CPU', technical.cpu, ' %')}${metric('Пик памяти', technical.ram, ' %')}${metric('Свободно на диске', technical.disk, ' ГиБ')}</dl>
+</article></div></section>
+<section aria-labelledby="service">
+<div class="grid equal"><article><h3>Доступность</h3>
+<p>${number(availability, ' %')} · ${number(technical.failures)} сбоев из ${number(technical.samples)} проверок /health</p>
+<p>${to === today ? 'Данные за сегодня предварительные.' : 'Получено ' + number(technical.samples) + ' из ' + number(expectedSamples) + ' минутных проб.'}</p>
+</article><article><h3>Запросы к сервису</h3>
+<p>${number(technical.requests)} запросов · ${number(technical.errors)} ошибок 5xx · ${number(technical.blocked)} блокировок 429</p>
+<p>Время ответа P95: ${number(technical.p95, ' мс')}</p></article></div>
 <div class="grid equal">${trend(
     'Доступность по дням',
     dates,
@@ -327,12 +383,16 @@ ${providerRows ? '<table><thead><tr><th>API</th><th>Запросы</th><th>Ош�
       ([name, value]) =>
         `<p>${name} · ${number(value as number | null, ' %')}</p>${value == null ? '' : `<meter max="100" value="${value}"></meter>`}`,
     )
-    .join('')}</article>
-<article><h3>Лимиты и мониторинг</h3>${airhint}<p>AirHint: 20 попыток на IP в сутки. История лимитов удаляется при очистке.</p><p>Для контроля резервных копий, базы и сертификатов нужны данные мониторинга инфраструктуры.</p></article></div>
-<p>${to === today ? 'День ещё не завершён.' : 'Получено ' + number(technical.samples) + ' из ' + number(expectedSamples) + ' минутных проб.'} ${!complete ? 'Доступность рассчитана только по выполненным проверкам.' : ''}</p>
-<p>Доступность по выполненным проверкам. P95 — время, за которое завершились 95 % запросов на проверку цены и обновление прогноза. Время московское.</p><h3>Генерация ссылок Travelpayouts</h3>
+    .join(
+      '',
+    )}<p>Свободно на диске: ${number(technical.disk, ' ГиБ')}</p></article><article><h3>Лимиты и мониторинг</h3>${airhint}
+<p>Достигли дневного лимита AirHint: ${number(from === today ? technical.limited : null)}</p><p>AirHint: 20 попыток на IP в сутки. История лимитов удаляется при очистке.</p><p>Для контроля резервных копий, базы и сертификатов нужны данные мониторинга инфраструктуры.</p></article></div>
+<div class="grid equal"><article><h3>Запросы по поставщикам</h3>
+<p>Запросы к API: ${number(calls)}. Включены тесты.</p>
+${providerRows ? '<table><thead><tr><th>API</th><th>Запросы</th><th>Ошибки</th><th>Из них 429</th></tr></thead><tbody>' + providerRows + '</tbody></table>' : '<p>За этот период запросов к API нет.</p>'}</article>
+<article><h3>Генерация ссылок Travelpayouts</h3>
 <dl>${metric('Запросы', tracked ? (links?.calls ?? 0) : null)}${metric('Успешные генерации', tracked ? aviasales.success : null)}${metric('Ошибки генерации', tracked ? (links?.errors ?? 0) : null)}${metric('Ответы 429', tracked ? (links?.limited ?? 0) : null)}${metric('Таймауты', tracked ? aviasales.timeouts : null)}${metric('Пропуски по лимиту', tracked ? aviasales.skipped : null)}${metric('Пропуски без токена', tracked ? aviasales.missingToken : null)}${metric('Медиана', aviasales.median, ' мс')}${metric('P95', aviasales.p95, ' мс')}</dl>
-<p>Сбор с ${start} (мск). Пропуски не входят в число запросов. Ошибки включают ответы без пригодной ссылки.</p></section>
+<p>Сбор с ${start} (мск). Пропуски не входят в число запросов. Ошибки включают ответы без пригодной ссылки.</p></article></div></section>
 
 </main></body></html>`;
 }

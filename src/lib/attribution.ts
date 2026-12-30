@@ -114,6 +114,41 @@ export function trackGoal(
   }
 }
 
+export function observeVisibleAdvice(heading: HTMLHeadingElement, report: () => void) {
+  let sent = false;
+  let visible = false;
+  let stopped = false;
+  const check = () => {
+    if (stopped || sent || !visible || document.hidden) return;
+    const card = heading.closest('.price-forecast-card');
+    if (!card || getComputedStyle(card).opacity === '0') return;
+    sent = true;
+    report();
+    observer.disconnect();
+  };
+  const observer = new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting && entry.intersectionRatio > 0;
+    check();
+  });
+  observer.observe(heading);
+  document.addEventListener('visibilitychange', check);
+  const card = heading.closest('.price-forecast-card');
+  card?.addEventListener('animationend', check);
+  return () => {
+    stopped = true;
+    observer.disconnect();
+    document.removeEventListener('visibilitychange', check);
+    card?.removeEventListener('animationend', check);
+  };
+}
+export function trackVisibleAdvice() {
+  try {
+    sendAnalytics('params', { advice_visible: 'yes' });
+  } catch {
+    /* Analytics must not interrupt the form. */
+  }
+}
+
 export function trackPriceResult(forecast: PriceCheckResult['forecast']) {
   trackGoal('price_result');
   if (forecast) trackGoal('forecast_success');

@@ -35,6 +35,39 @@ export function parseReport(data: { totals?: unknown }) {
   };
 }
 
+export function parseVisibleVisits(report: { totals?: unknown; sampled?: boolean }) {
+  if (report.sampled || !Array.isArray(report.totals) || report.totals.length !== 1) return null;
+  const count = report.totals[0];
+  return Number.isSafeInteger(count) && count >= 0 ? count : null;
+}
+
+export const adviceTrackingStart = '2026-12-30';
+
+export async function visibleVisits(from: string, to: string) {
+  const token = process.env.METRIKA_READ_TOKEN;
+  if (!token || to < adviceTrackingStart) return null;
+  const query = new URLSearchParams({
+    ids: '115542691',
+    metrics: 'ym:s:visits',
+    date1: from < adviceTrackingStart ? adviceTrackingStart : from,
+    date2: to,
+    accuracy: 'full',
+    filters:
+      "ym:s:paramsLevel1=='advice_visible' AND NOT (ym:s:lastUTMSource=='qa' AND ym:s:lastUTMCampaign=='analytics')",
+  });
+  try {
+    const response = await fetch('https://api-metrika.yandex.net/stat/v1/data?' + query, {
+      headers: { Authorization: 'OAuth ' + token },
+      cache: 'no-store',
+      redirect: 'error',
+      signal: AbortSignal.timeout(6000),
+    });
+    return response.ok ? parseVisibleVisits(await response.json()) : null;
+  } catch {
+    return null;
+  }
+}
+
 export function parseBreakdown(report: { data?: unknown; total_rows?: number; sampled?: boolean }) {
   if (!Array.isArray(report.data) || report.sampled || report.data.length !== report.total_rows)
     return null;
@@ -45,12 +78,19 @@ export function parseBreakdown(report: { data?: unknown; total_rows?: number; sa
     if (
       typeof name !== 'string' ||
       !Number.isSafeInteger(visits) ||
+      visits < 0 ||
       !Number.isSafeInteger(submitted) ||
       submitted < 0 ||
       submitted > visits
     )
       return null;
-    rows.push({ name, visits, submitted });
+    const detail = item.dimensions[1]?.name;
+    rows.push({
+      name,
+      visits,
+      submitted,
+      ...(typeof detail === 'string' && detail ? { detail } : {}),
+    });
   }
   return rows;
 }
@@ -65,7 +105,8 @@ export async function metrikaBreakdown(
   const query = new URLSearchParams({
     ids: '115542691',
     metrics: 'ym:s:visits,ym:s:goal744525100visits',
-    dimensions: 'ym:s:' + dimension,
+    dimensions: dimension === 'date' ? 'ym:s:date' : 'ym:s:lastTrafficSource,ym:s:lastSourceEngine',
+    lang: 'ru',
     date1: from,
     date2: to,
     accuracy: 'full',
