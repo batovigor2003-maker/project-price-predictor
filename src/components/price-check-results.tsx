@@ -1,4 +1,10 @@
-import { countEvent, trackGoal, trackVisibleAdvice, observeVisibleAdvice } from '@/lib/attribution';
+import {
+  countJourneyStage,
+  countEvent,
+  trackGoal,
+  trackVisibleAdvice,
+  observeVisibleAdvice,
+} from '@/lib/attribution';
 import { useConsent } from './analytics';
 import { ArrowRight, ArrowRightLeft, Check, Clock } from 'lucide-react';
 import { useEffect, useRef, useState, type CSSProperties, type Ref } from 'react';
@@ -69,10 +75,13 @@ export function PriceCheckResults({
   const allowed = Boolean(decision?.analyticsUntil);
   useEffect(() => {
     const heading = advice.current;
-    if (!heading || !ownAdvice || !allowed || recorded.current || !window.ym) return;
+    if (!heading || !ownAdvice || recorded.current) return;
     return observeVisibleAdvice(heading, () => {
-      recorded.current = true;
-      trackVisibleAdvice();
+      countJourneyStage('advice');
+      if (allowed && window.ym) {
+        recorded.current = true;
+        trackVisibleAdvice();
+      }
     });
   }, [ownAdvice, allowed]);
   useEffect(() => {
@@ -155,6 +164,7 @@ export function PriceCheckResults({
                 <a
                   data-tooltip-ignore="true"
                   onClick={() => {
+                    countJourneyStage('buy');
                     countEvent(partnerLink ? 'purchase_partner' : 'purchase_direct');
                     trackGoal('aviasales_click');
                   }}

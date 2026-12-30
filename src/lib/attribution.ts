@@ -113,7 +113,8 @@ function sendStatistic(body: string) {
   }).catch(() => null);
 }
 
-let firstSubmission: (() => void) | undefined;
+type JourneyStage = 'start' | 'submit' | 'advice' | 'buy' | 'share';
+let journey: ((stage: JourneyStage) => void) | undefined;
 
 export function countEvent(event: 'open' | 'purchase_direct' | 'purchase_partner') {
   if (event !== 'open') {
@@ -122,20 +123,33 @@ export function countEvent(event: 'open' | 'purchase_direct' | 'purchase_partner
   }
   const tags = campaign(Object.fromEntries(new URLSearchParams(location.search)));
   const source = openingSource(document.referrer, location.pathname);
-  const opening = sendStatistic(JSON.stringify({ ...tags, source, funnel: true }));
-  firstSubmission = () => {
+  const opening = sendStatistic(JSON.stringify({ ...tags, source, funnel: true, journey: true }));
+  const reached = new Set<JourneyStage>();
+  journey = (stage) => {
+    if (reached.has(stage)) return;
+    if (stage === 'advice' && (!reached.has('submit') || !reached.has('start'))) return;
+    if (stage === 'start' && reached.has('submit')) return;
+    if ((stage === 'buy' || stage === 'share') && !reached.has('advice')) return;
+    const started = reached.has('start');
+    reached.add(stage);
     void opening.then((response) => {
       const day = response?.headers.get('x-opening-day');
-      if (response?.ok && day)
-        return sendStatistic(JSON.stringify({ ...tags, source, event: 'submit', day }));
+      if (!response?.ok || !day) return;
+      const body =
+        stage === 'submit'
+          ? { ...tags, source, event: stage, day, ...(started ? { journey: true } : {}) }
+          : { event: stage, day };
+      return sendStatistic(JSON.stringify(body));
     });
   };
 }
 
+export function countJourneyStage(stage: JourneyStage) {
+  journey?.(stage);
+}
+
 export function countSubmission() {
-  const send = firstSubmission;
-  firstSubmission = undefined;
-  send?.();
+  countJourneyStage('submit');
 }
 
 declare global {

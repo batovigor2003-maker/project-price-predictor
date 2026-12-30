@@ -29,6 +29,13 @@ export async function loadDashboard(
     opens: number;
     tracked: number;
     funnelStart: string | null;
+    journeyStart: string | null;
+    journeyOpens: number;
+    journeyStarted: number;
+    journeySubmitted: number;
+    journeyAdvice: number;
+    journeyBuy: number;
+    journeyShare: number;
     purchases: number;
     partner: number;
     direct: number;
@@ -38,6 +45,13 @@ export async function loadDashboard(
   }>(
     `SELECT coalesce(sum(count) FILTER (WHERE event='open'), 0)::int AS opens,
     coalesce(sum(count) FILTER (WHERE event='funnel_open'),0)::int AS tracked,
+    (SELECT min(day)::text FROM daily_events WHERE event='journey_open') AS "journeyStart",
+    coalesce(sum(count) FILTER (WHERE event='journey_open'),0)::int AS "journeyOpens",
+    coalesce(sum(count) FILTER (WHERE event='journey_start'),0)::int AS "journeyStarted",
+    coalesce(sum(count) FILTER (WHERE event='journey_submit'),0)::int AS "journeySubmitted",
+    coalesce(sum(count) FILTER (WHERE event='journey_advice'),0)::int AS "journeyAdvice",
+    coalesce(sum(count) FILTER (WHERE event='journey_buy'),0)::int AS "journeyBuy",
+    coalesce(sum(count) FILTER (WHERE event='journey_share'),0)::int AS "journeyShare",
     (SELECT min(day)::text FROM daily_events WHERE event='funnel_open') AS "funnelStart",
     coalesce(sum(count) FILTER (WHERE event IN ('purchase','purchase_direct','purchase_partner')), 0)::int AS purchases,
     coalesce(sum(count) FILTER (WHERE event='purchase_direct'),0)::int AS direct,

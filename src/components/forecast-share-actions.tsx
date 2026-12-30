@@ -1,5 +1,5 @@
 'use client';
-import { trackGoal, trackStep } from '@/lib/attribution';
+import { countJourneyStage, trackGoal, trackStep } from '@/lib/attribution';
 
 import { Share } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -144,6 +144,7 @@ export function ForecastShareActions({
               className="w-full px-0"
               aria-label="Поделиться прогнозом"
               onClick={() => {
+                countJourneyStage('share');
                 trackStep('share', 'click');
                 setHintDismissed(true);
                 setHintVisible(false);

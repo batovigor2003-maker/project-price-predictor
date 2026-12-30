@@ -9,6 +9,7 @@ import {
   openingSource,
   countEvent,
   countSubmission,
+  countJourneyStage,
   trackVisibleAdvice,
   observeVisibleAdvice,
 } from '../src/lib/attribution';
@@ -239,6 +240,44 @@ test('classifies anonymous openings without sending a referrer URL or an identif
   expect(openingSource('')).toBe('unknown');
   expect(openingSource('https://app.checkbilet.ru/forecast/private')).toBe('internal');
   expect(openingSource('https://google.com.example.org')).toBe('external');
+});
+
+test('records ordered stages once, with independent actions after visible advice', async () => {
+  const send = vi
+    .fn()
+    .mockResolvedValue(
+      new Response(null, { status: 204, headers: { 'x-opening-day': '2026-12-30' } }),
+    );
+  vi.stubGlobal('fetch', send);
+  vi.stubGlobal('location', { search: '?utm_source=vk', pathname: '/' });
+  vi.stubGlobal('document', { referrer: '' });
+  try {
+    countEvent('open');
+    countJourneyStage('share');
+    countJourneyStage('start');
+    countJourneyStage('start');
+    countSubmission();
+    countJourneyStage('buy');
+    countJourneyStage('advice');
+    countJourneyStage('buy');
+    countJourneyStage('share');
+    countJourneyStage('share');
+    await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(6));
+    const bodies = send.mock.calls.map(([, options]) => JSON.parse(options.body));
+    expect(bodies.slice(1).map((body) => body.event)).toEqual([
+      'start',
+      'submit',
+      'advice',
+      'buy',
+      'share',
+    ]);
+    expect(bodies[5]).toEqual({ event: 'share', day: '2026-12-30' });
+    countEvent('open');
+    countJourneyStage('buy');
+    expect(send).toHaveBeenCalledTimes(7);
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
 
 test('only the first form submission uses the original opening and its Moscow day', async () => {

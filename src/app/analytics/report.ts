@@ -77,6 +77,70 @@ function bars(rows: [string, number][], total: number) {
     )
     .join('');
 }
+export function journeyFunnel(events: Dashboard['events']) {
+  const {
+    opens,
+    journeyStart,
+    journeyOpens,
+    journeyStarted,
+    journeySubmitted,
+    journeyAdvice,
+    journeyBuy,
+    journeyShare,
+  } = events;
+  const full = opens > 0 && journeyOpens === opens;
+  const valid =
+    journeyStarted <= opens &&
+    journeySubmitted <= journeyStarted &&
+    journeyAdvice <= journeySubmitted &&
+    journeyBuy <= journeyAdvice &&
+    journeyShare <= journeyAdvice;
+  const stages: [string, number][] = [
+    ['Открыли приложение', opens],
+    ['Начали заполнять форму', journeyStarted],
+    ['Отправили форму', journeySubmitted],
+    ['Увидели совет', journeyAdvice],
+  ];
+  const measured = full && valid;
+  const rows = stages.map(([label, count], index) => {
+    const value = index === 0 || measured ? count : null;
+    const rate = opens && value != null ? (value / opens) * 100 : null;
+    const previous = stages[index - 1]?.[1];
+    const loss = previous - count;
+    const gap =
+      measured && previous
+        ? `<div class="journey-loss" aria-label="Потери от предыдущего этапа">−${number(loss)} · ${number((loss / previous) * 100, ' %')}</div>`
+        : '';
+    const band = rate
+      ? `<svg aria-hidden="true"><rect x="${(100 - rate) / 2}%" width="${rate}%" height="100%" rx="6"/></svg>`
+      : '';
+    return `${gap}<div class="journey-step"><span>${label}</span>
+    <div class="journey-band${rate && rate >= 20 ? ' filled' : ''}">${band}<b>${number(value)}</b></div>
+    <b class="journey-rate">${number(rate, ' %')}</b></div>`;
+  });
+  function action(label: string, count: number) {
+    const value = measured ? count : null;
+    const rate = measured && journeyAdvice ? (count / journeyAdvice) * 100 : null;
+    return `<div class="journey-action"><span>${label}</span><div><b>${number(value)}</b> ${number(rate, ' %')}</div>
+    ${measured ? `<small>${number((count / opens) * 100, ' %')} от всех открытий</small>` : ''}</div>`;
+  }
+  const note = !opens
+    ? 'Нет открытий за выбранный период.'
+    : !full
+      ? `Сбор полной воронки ${journeyStart ? 'начался ' + journeyStart.split('-').reverse().join('.') : 'ещё не начался'}. Для расчёта нужен период с полным учётом.`
+      : !valid
+        ? 'Показатели этапов расходятся. Обновите отчёт позже.'
+        : '';
+  return `<article class="journey"><h3>Воронка приложения · Чекбилет</h3>
+  <p>Конверсия от всех открытий. Повторные действия в одном открытии считаются один раз.</p>
+  <div class="journey-step journey-head"><span>Открытия</span><span>Конверсия</span></div>
+  ${rows.join('')}
+  <h4>Действия после совета</h4>
+  ${measured ? `<p>Открытия с советом · ${number(journeyAdvice)}</p>` : ''}
+  <div class="grid equal">${action('Нажали «Купить билет»', journeyBuy)}${action('Нажали «Поделиться»', journeyShare)}</div>
+  ${note ? '<p>' + note + '</p>' : ''}</article>`;
+}
+
 export function visitFunnel(
   from: string,
   visits: number | undefined,
@@ -115,7 +179,6 @@ type TrafficRow = {
   submitted?: number;
   openings?: number;
   sent?: number | null;
-  lastOpening?: string;
 };
 type Channel = TrafficRow & { platforms: Map<string, TrafficRow> };
 
@@ -139,8 +202,6 @@ export function sources(
         target.openings = (target.openings ?? 0) + values.openings;
         target.sent =
           target.sent === null || values.sent == null ? null : (target.sent ?? 0) + values.sent;
-        if (values.lastOpening && values.lastOpening > (target.lastOpening ?? ''))
-          target.lastOpening = values.lastOpening;
       }
     }
     group.platforms.set(platform, row);
@@ -185,41 +246,53 @@ export function sources(
     const rate = row.visits && row.submitted != null ? (row.submitted / row.visits) * 100 : null;
     const conversion = row.openings && row.sent != null ? (row.sent / row.openings) * 100 : null;
     const share = number(total && row.openings != null ? (row.openings / total) * 100 : null, ' %');
-    const date = row.lastOpening?.split('-').reverse().join('.') ?? '—';
-    return `<td data-label="Визиты">${number(row.visits)}</td><td data-label="С отправкой">${number(row.submitted)}</td><td data-label="Конверсия">${number(rate, ' %')}</td><td data-label="Открытия">${number(row.openings)}</td><td data-label="С отправкой">${number(row.sent)}</td><td data-label="Конверсия">${number(conversion, ' %')}</td><td data-label="Доля">${share}</td><td data-label="Последнее открытие">${date}</td>`;
+    return `<td data-label="Визиты">${number(row.visits)}</td><td data-label="С отправкой">${number(row.submitted)}</td><td data-label="Конверсия">${number(rate, ' %')}</td><td data-label="Открытия">${number(row.openings)}</td><td data-label="С отправкой">${number(row.sent)}</td><td data-label="Конверсия">${number(conversion, ' %')}</td><td data-label="Доля">${share}</td>`;
   }
+  const totals: TrafficRow = {
+    visits,
+    submitted: channels?.reduce((sum, row) => sum + row.submitted, 0),
+    openings: total,
+  };
+  if (openings.length && openings.every((row) => row.sent != null))
+    totals.sent = openings.reduce((sum, row) => sum + (row.sent ?? 0), 0);
   const campaigns = new Map<string, string[]>();
   for (const row of tags) {
     if (!row.openings) continue;
     const source = classify(row.utm.utm_source || 'tagged', row.utm.utm_medium);
+    const key = source.channel + ':' + source.platform;
     const label = fields
       .filter((field) => row.utm[field])
       .map((field) => escape(row.utm[field]))
       .join(' · ');
-    const rows = campaigns.get(source.channel) ?? [];
+    const rows = campaigns.get(key) ?? [];
     rows.push(
-      `<tr class="subrow campaign"><th scope="row"><div>${label}</div></th>${cells({ openings: row.openings, sent: row.sent, lastOpening: row.lastOpening ?? undefined })}</tr>`,
+      `<tr class="subrow campaign" ${search ? '' : 'hidden'}><th scope="row"><div>${label}</div></th>${cells({ openings: row.openings, sent: row.sent })}</tr>`,
     );
-    campaigns.set(source.channel, rows);
+    campaigns.set(key, rows);
   }
   const tableRows = ranked.map(([name, group]) => {
+    let matches = false;
     const details = [...group.platforms]
-      .map(
-        ([platform, row]) =>
-          `<tr class="subrow"><th scope="row">${escape(platform)}</th>${cells(row)}</tr>`,
-      )
+      .map(([platform, row]) => {
+        const tags = campaigns.get(name + ':' + platform);
+        const label = escape(platform);
+        if (tags) matches = true;
+        const title = tags
+          ? `<details class="platform" ${search ? 'open' : ''}><summary>${label}</summary></details>`
+          : label;
+        return `<tr class="subrow"><th scope="row">${title}</th>${cells(row)}</tr>${tags?.join('') ?? ''}`;
+      })
       .join('');
-    const matches = campaigns.get(name)?.join('') ?? '';
-    return `<tbody><tr><th scope="row"><details ${(search && matches) || name === 'Органический поиск (SEO)' ? 'open' : ''}><summary>${name}</summary></details></th>${cells(group)}</tr>${details}${matches}</tbody>`;
+    return `<tbody><tr><th scope="row"><details ${(search && matches) || name === 'Органический поиск (SEO)' ? 'open' : ''}><summary>${name}</summary></details></th>${cells(group)}</tr>${details}</tbody>`;
   });
   return `<div class="traffic-chart">
   <label><input type="radio" name="traffic" checked value="openings"> Чекбилет · открытий ${number(total)}</label>
   <label class="metrika"><input type="radio" name="traffic" value="visits"> Метрика · визитов ${number(visits)}</label>
   <div class="local-traffic">${chart('openings', total)}</div><div class="metrika">${chart('visits', visits)}</div></div>
   ${searchForm}<div class="utm-table"><table class="sources"><thead>
-  <tr><th rowspan="2">Канал и площадка</th><th colspan="3" class="metrika-heading">Яндекс Метрика</th><th colspan="5" class="local-heading">Чекбилет</th></tr>
-  <tr><th>Визиты</th><th>С отправкой</th><th>Конверсия</th><th>Открытия</th><th>С отправкой</th><th>Конверсия</th><th>Доля</th><th>Последнее открытие</th></tr>
-  </thead>${tableRows.join('')}</table></div>
+  <tr><th rowspan="2">Канал и площадка</th><th colspan="3" class="metrika-heading">Яндекс Метрика</th><th colspan="4" class="local-heading">Чекбилет</th></tr>
+  <tr><th>Визиты</th><th>С отправкой</th><th>Конверсия</th><th>Открытия</th><th>С отправкой</th><th>Конверсия</th><th>Доля</th></tr>
+  </thead>${tableRows.join('')}<tfoot><tr><th scope="row">Итого</th>${cells(totals)}</tr></tfoot></table></div>
   ${search && !campaigns.size ? '<p>Нет открытий с такими метками.</p>' : ''}`;
 }
 function change(value: number, previous: number | undefined) {
@@ -338,7 +411,7 @@ export function dashboardHtml(
     .join('');
   return `<!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Аналитика · Чекбилет</title><link rel="stylesheet" href="/analytics.css?v=11"><link rel="stylesheet" href="/calendar.css"><script type="module" src="/analytics-calendar.js"></script></head>
+<title>Аналитика · Чекбилет</title><link rel="stylesheet" href="/analytics.css?v=12"><link rel="stylesheet" href="/calendar.css"><script type="module" src="/analytics-calendar.js"></script><script type="module" src="/analytics-sources.js"></script></head>
 <body><div class="hero"><strong>ЧЕКБИЛЕТ</strong><h1>Аналитика</h1></div><main><header>
 <nav aria-label="Разделы аналитики"><a id="overview" href="#overview">Обзор</a><a id="product" href="#product">Продукт</a><a id="business" href="#business">Бизнес</a><a id="service" href="#service">Сервис</a></nav>
 <details class="period"><summary>${from.split('-').reverse().join('.')} – ${to.split('-').reverse().join('.')}</summary>
@@ -378,16 +451,9 @@ ${outcomes}
 <p>Ошибки 5xx: ${technical.errors} · P95: ${number(technical.p95, ' мс')}</p></article>
 <a href="#product">Подробнее о продукте</a></section>
 <section aria-labelledby="product"><h2>Продукт</h2>
-${outcomes}
+${journeyFunnel(data.events)}
 ${activityChart}<article><h3>Источники трафика</h3>${utmReport(data, from, to, channels)}</article>
-<div class="grid equal"><article><h3>Аудитория</h3>
-${metrika ? `<p>Посетители: ${number(metrika.users)} · Визиты: ${number(metrika.visits)}</p>` : '<p>Метрика недоступна.</p>'}
-<p>Открытия страниц в Чекбилете: ${number(data.events.opens)}. Повторные открытия тоже учитываются.</p>
-</article><article><h3>Действия в Метрике</h3>
-<p>Отправки формы: ${number(metrika?.submitted)} · Результаты: ${number(metrika?.results)}</p>
-<p>Ошибки: ${number(metrika?.errors)} · Поделились прогнозом: ${number(metrika?.shared)}</p>
-<p>Доля визитов с результатом: ${number(metrika?.resultConversion, ' %')}</p></article></div>
-
+<details class="diagnostics"><summary>Проверки Чекбилета и визиты Метрики</summary>${outcomes}</details>
 ${demandChart}
 <div class="grid equal"><article><h3>Рекомендации и тип билета</h3>
 ${
@@ -449,10 +515,12 @@ ${rsya ? '' : '<p role="status">Статистика РСЯ недоступна
 </article></div></section>
 <section aria-labelledby="service">
 <div class="grid equal"><article><h3>Доступность</h3>
-<p>${number(availability, ' %')} · ${number(technical.failures)} сбоев из ${number(technical.samples)} проверок /health</p>
+<strong class="big-number">${number(availability, ' %')}</strong>
+<p>Сбои /health · ${number(technical.failures)} из ${number(technical.samples)} проверок</p>
 <p>${to === today ? 'Данные за сегодня предварительные.' : 'Получено ' + number(technical.samples) + ' из ' + number(expectedSamples) + ' минутных проб.'}</p>
 </article><article><h3>Запросы к сервису</h3>
-<p>${number(technical.requests)} запросов · ${number(technical.errors)} ошибок 5xx · ${number(technical.blocked)} блокировок 429</p>
+<strong class="big-number">${number(technical.requests)}</strong>
+<p>Ошибки 5xx · ${number(technical.errors)} &nbsp; Блокировки 429 · ${number(technical.blocked)}</p>
 <p>Время ответа P95: ${number(technical.p95, ' мс')}</p></article></div>
 <div class="grid equal">${trend(
     'Доступность по дням',

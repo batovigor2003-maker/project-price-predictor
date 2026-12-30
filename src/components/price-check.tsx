@@ -1,7 +1,13 @@
 'use client';
 import { ArrowDownUp } from 'lucide-react';
 import { useRefreshStatus } from '@/components/pull-to-refresh';
-import { countSubmission, trackGoal, trackPriceResult, trackStep } from '@/lib/attribution';
+import {
+  countJourneyStage,
+  countSubmission,
+  trackGoal,
+  trackPriceResult,
+  trackStep,
+} from '@/lib/attribution';
 
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import {
@@ -423,6 +429,7 @@ export function PriceCheck({
                 <form
                   ref={formRef}
                   onSubmit={submit}
+                  onInputCapture={() => countJourneyStage('start')}
                   onFocusCapture={() => {
                     if (!started.current) {
                       started.current = true;
@@ -448,6 +455,7 @@ export function PriceCheck({
                             setQueries((previous) => ({ ...previous, origin: value })),
                         }}
                         onSelect={(option) => {
+                          if (option) countJourneyStage('start');
                           if (option) trackStep('field', 'origin');
                           setOrigin(option);
                           if (option && option.code !== destination?.code) {
@@ -477,6 +485,7 @@ export function PriceCheck({
                             setQueries((previous) => ({ ...previous, destination: value })),
                         }}
                         onSelect={(option) => {
+                          if (option) countJourneyStage('start');
                           if (option) trackStep('field', 'destination');
                           setDestination(option);
                           if (option && option.code !== origin?.code) {
@@ -524,6 +533,7 @@ export function PriceCheck({
                         }}
                         invalid={Boolean(invalid.airline)}
                         onSelect={(option) => {
+                          if (option) countJourneyStage('start');
                           if (option) trackStep('field', 'airline');
                           setSelectedAirline(option);
                           if (option) {
@@ -616,6 +626,7 @@ export function PriceCheck({
             value={dates}
             {...calendar}
             onConfirm={(next) => {
+              countJourneyStage('start');
               datesConfirmed.current = true;
               trackStep('dates', next.returnDate ? 'round_trip' : 'one_way');
               setDates(next);

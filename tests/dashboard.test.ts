@@ -6,7 +6,7 @@ import { loadDashboard } from '../src/lib/dashboard';
 import { previousPeriod } from '../src/app/analytics/periods';
 import { parseBreakdown } from '../src/lib/metrika-report';
 import { parseVisibleVisits, visibleVisits } from '../src/lib/metrika-report';
-import { visitFunnel, sources, monthLabel } from '../src/app/analytics/report';
+import { visitFunnel, sources, monthLabel, journeyFunnel } from '../src/app/analytics/report';
 import { classify } from '../src/app/analytics/traffic';
 
 test.each([
@@ -48,6 +48,10 @@ test('groups both sources by channel, counts tagged and untagged traffic once an
   expect(html).toContain('Источник не записан');
   expect(html).toContain('6 · 30 %');
   expect(html).not.toContain('Проверки по UTM');
+  expect(html).not.toContain('Последнее открытие');
+  expect(html).toContain('<tfoot>');
+  expect(html).toContain('Итого');
+  expect(html).toContain('25 %');
   expect(html.match(/<table/g)).toHaveLength(1);
 });
 
@@ -131,6 +135,20 @@ test.runIf(process.env.DATABASE_URL?.endsWith('/checkbilet_test'))(
         ('2098-01-02','funnel_open',7),('2098-01-02','submit_source:google',2),
         ('2098-01-02','submit_utm:{"utm_source":"dashboard-test"}',1)`);
       const tracked = await loadDashboard(client, '2098-01-02', '2098-01-02', { selected: true });
+      expect(journeyFunnel(tracked.events)).not.toContain('0 · 0 %');
+      await client.query(`INSERT INTO daily_events(day,event,count) VALUES
+        ('2098-01-02','journey_open',7),('2098-01-02','journey_start',5),
+        ('2098-01-02','journey_submit',4),('2098-01-02','journey_advice',3),
+        ('2098-01-02','journey_buy',2),('2098-01-02','journey_share',2)`);
+      const current = await loadDashboard(client, '2098-01-02', '2098-01-02');
+      const funnel = journeyFunnel(current.events);
+      expect(funnel).toContain('42,86 %');
+      expect(funnel).toContain('−2 · 28,57 %');
+      expect(funnel).toContain('66,67 %');
+      expect(funnel).toContain('28,57 % от всех открытий');
+      expect(funnel).not.toContain('Потеряно на этапе');
+      expect(funnel).not.toContain('Красным показаны');
+      expect(funnel).not.toContain('Оба действия могут произойти');
       expect(tracked.openings.map((r) => r.sent)).toEqual([2, 0, 1]);
       expect(tracked.utm[0].sent).toBe(1);
       expect(data.openings).toEqual([
