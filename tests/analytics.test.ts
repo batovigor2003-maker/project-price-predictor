@@ -6,6 +6,9 @@ import {
   trackGoal,
   trackPriceResult,
   trackStep,
+  openingSource,
+  countEvent,
+  countSubmission,
   trackVisibleAdvice,
   observeVisibleAdvice,
 } from '../src/lib/attribution';
@@ -224,7 +227,50 @@ test('counts successful advice separately from responses without advice', () => 
   }
 });
 
+test('classifies anonymous openings without sending a referrer URL or an identifier', () => {
+  expect(openingSource('https://www.google.com/search?q=private')).toBe('google');
+  expect(openingSource('https://pikabu.ru/story/123')).toBe('pikabu');
+  expect(openingSource('https://www.bing.com/search')).toBe('bing');
+  expect(openingSource('https://t.me/channel', '/forecast/private')).toBe('shared_forecast');
+  expect(openingSource('https://chatgpt.com/')).toBe('chatgpt');
+  expect(openingSource('https://vkvideo.ru/')).toBe('vkvideo');
+  expect(openingSource('https://vc.ru/article')).toBe('vc.ru');
+  expect(openingSource('https://private.example/path')).toBe('external');
+  expect(openingSource('')).toBe('unknown');
+  expect(openingSource('https://app.checkbilet.ru/forecast/private')).toBe('internal');
+  expect(openingSource('https://google.com.example.org')).toBe('external');
+});
+
+test('only the first form submission uses the original opening and its Moscow day', async () => {
+  const send = vi
+    .fn()
+    .mockResolvedValue(
+      new Response(null, { status: 204, headers: { 'x-opening-day': '2026-12-29' } }),
+    );
+  vi.stubGlobal('fetch', send);
+  vi.stubGlobal('location', { search: '?utm_source=vk', pathname: '/' });
+  vi.stubGlobal('document', { referrer: 'https://google.com/private' });
+  try {
+    countEvent('open');
+    countSubmission();
+    countSubmission();
+    await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(2));
+    expect(JSON.parse(send.mock.calls[1][1].body)).toEqual({
+      event: 'submit',
+      day: '2026-12-29',
+      utm_source: 'vk',
+      source: 'google',
+    });
+    countEvent('open');
+    countSubmission();
+    await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(4));
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
 test('counts only filtered opening tags even without analytics consent', async () => {
+  execute.mockClear();
   const { POST } = await import('../src/app/api/statistics/route');
 
   const result = await POST(
@@ -238,5 +284,5 @@ test('counts only filtered opening tags even without analytics consent', async (
   expect(execute).toHaveBeenCalledOnce();
   const { PgDialect } = await import('drizzle-orm/pg-core');
   const query = new PgDialect().sqlToQuery(execute.mock.calls[0][0]);
-  expect(query.params).toEqual(['{"utm_source":"vk"}']);
+  expect(query.params).toEqual(['open_source:tagged', '{"utm_source":"vk"}']);
 });

@@ -4,6 +4,7 @@ import { PullToRefresh } from '@/components/pull-to-refresh';
 import { Analytics } from '@/components/analytics';
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
+import '../../public/calendar.css';
 
 export const metadata: Metadata = {
   title: 'Чекбилет — когда покупать авиабилет',

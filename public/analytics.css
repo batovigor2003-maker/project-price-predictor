@@ -118,6 +118,15 @@ meter {
 meter::-webkit-meter-optimum-value {
   background: var(--brand);
 }
+.metrika meter {
+  accent-color: var(--check-yellow);
+}
+.metrika meter::-webkit-meter-optimum-value {
+  background: var(--check-yellow);
+}
+.metrika meter::-moz-meter-bar {
+  background: var(--check-yellow);
+}
 @media (max-width: 35rem) {
   th,
   td {
@@ -179,6 +188,33 @@ main:has(#service:target) section[aria-labelledby='service'] {
 form[action='#utm'] input[type='search'] {
   min-width: 0;
 }
+.traffic-chart {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-md);
+  margin-block: var(--space-lg);
+}
+.traffic-chart > div {
+  width: 100%;
+}
+.traffic-chart input {
+  accent-color: var(--brand);
+}
+.traffic-chart .metrika input {
+  accent-color: var(--check-yellow);
+}
+.traffic-chart:has([value='openings']:checked) > div.metrika,
+.traffic-chart:has([value='visits']:checked) > .local-traffic {
+  display: none;
+}
+.traffic-chart meter {
+  display: block;
+  margin-bottom: var(--space-md);
+}
+.traffic-chart .bar {
+  color: var(--ink);
+  font-size: var(--label-size);
+}
 .utm-table {
   overflow-x: auto;
 }
@@ -189,7 +225,148 @@ form[action='#utm'] input[type='search'] {
 .utm-table td:last-child {
   white-space: nowrap;
 }
+.utm-table th,
+.utm-table summary {
+  font-weight: 400;
+}
+.utm-table table {
+  min-width: 62rem;
+}
+.resources th,
+.resources td {
+  padding-inline: var(--space-sm);
+  font-weight: 400;
+}
+.resources th:first-child {
+  padding-left: 0;
+  overflow-wrap: normal;
+}
+.resources td:last-child {
+  padding-right: 0;
+}
+.resources td {
+  white-space: nowrap;
+}
+.resources thead th {
+  overflow-wrap: normal;
+}
+@media (max-width: 35rem) {
+  .resources th,
+  .resources td {
+    padding-inline: 0.25rem;
+  }
+}
+.utm-table .sources th:first-child {
+  width: 23%;
+}
+.sources .metrika-heading,
+.sources .local-heading {
+  text-align: center;
+  border-bottom: 3px solid var(--check-yellow);
+}
+.sources .local-heading {
+  border-bottom-color: var(--brand);
+}
+.sources thead tr:nth-child(2) th:first-child {
+  min-width: 0;
+  width: auto;
+  text-align: right;
+}
+.sources tbody th {
+  overflow-wrap: anywhere;
+}
+.sources tbody th div {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.utm-table th,
+.utm-table td {
+  vertical-align: top;
+  line-height: 1.5;
+}
+.sources .subrow {
+  display: none;
+  color: var(--muted);
+}
+.sources tbody:has(details[open]) .subrow {
+  display: table-row;
+}
+.sources .subrow th,
+.sources .subrow td[colspan] {
+  padding-left: var(--space-xl);
+  text-align: left;
+}
+.sources summary {
+  color: var(--ink);
+}
+.sources summary::marker {
+  color: var(--muted);
+}
+.utm-table th div {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 35rem) {
+  .utm-table th,
+  .utm-table td {
+    padding-inline: var(--space-sm);
+  }
+}
 
+@media (max-width: 48rem) {
+  .utm-table .sources {
+    display: block;
+    min-width: 0;
+  }
+  .sources thead {
+    position: absolute;
+    clip-path: inset(100%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .sources tbody {
+    display: block;
+    border-bottom: 1px solid var(--line);
+  }
+  .sources tr,
+  .sources tbody:has(details[open]) .subrow {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding-block: var(--space-sm);
+  }
+  .utm-table .sources tbody th:first-child {
+    grid-column: 1 / -1;
+    width: auto;
+    min-width: 0;
+  }
+  .sources td,
+  .sources th {
+    border: 0;
+    text-align: left;
+    padding-inline: var(--space-sm);
+  }
+  .sources td::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--muted);
+    white-space: normal;
+    font-size: 0.8rem;
+  }
+  .sources td:nth-child(2),
+  .sources td:nth-child(5) {
+    grid-column: 1 / -1;
+    border-left: 3px solid var(--check-yellow);
+  }
+  .sources td:nth-child(5) {
+    border-color: var(--brand);
+  }
+  .sources td:nth-child(2)::before {
+    content: 'Метрика · визиты';
+  }
+  .sources td:nth-child(5)::before {
+    content: 'Чекбилет · открытия';
+  }
+}
 @font-face {
   font-family: Rubik;
   src: url('/fonts/rubik-cyrillic-600.woff2');
@@ -246,6 +423,9 @@ header form {
 }
 .period form {
   position: absolute;
+  max-width: none;
+  max-height: 72dvh;
+  overflow: auto;
   right: 0;
   top: calc(100% + var(--space-lg));
   width: min(32rem, calc(100vw - 3rem));
@@ -259,6 +439,74 @@ header form {
 .periods button {
   background: var(--field);
   border: none;
+}
+.periods button[aria-pressed='true'] {
+  background: var(--brand);
+}
+.period .date-fields,
+.period .calendar {
+  width: 100%;
+}
+.period label[hidden] {
+  display: none;
+}
+.date-fields:not([hidden]),
+.month-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+.date-fields button {
+  flex: 1;
+  background: var(--field);
+  color: var(--ink);
+  white-space: nowrap;
+}
+.date-fields button[aria-expanded='true'] {
+  color: var(--brand);
+  border-color: var(--brand);
+}
+.calendar {
+  --date-range: color-mix(in srgb, var(--brand) 12%, var(--surface));
+}
+.month-controls h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+.month-controls button {
+  background: var(--field);
+  color: var(--ink);
+  font-size: 1.25rem;
+  padding: var(--space-sm) var(--space-md);
+}
+.month-controls button:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+.calendar .flight-date-weekdays {
+  font-size: 0.75rem;
+}
+.calendar .flight-date-cell button {
+  padding: 0;
+  border: none;
+  color: var(--ink);
+  background: transparent;
+}
+.period form > button {
+  width: 100%;
+}
+@media (max-width: 35rem) {
+  .period form {
+    padding: var(--space-sm);
+  }
+  .date-fields button {
+    padding: var(--space-sm);
+  }
+  .periods button {
+    padding-inline: var(--space-sm);
+  }
 }
 .period-note {
   color: var(--muted);
@@ -427,7 +675,7 @@ meter {
     text-align: center;
   }
   header form {
-    width: 100%;
+    width: min(32rem, calc(100vw - 3rem));
   }
   header label {
     min-width: 0;

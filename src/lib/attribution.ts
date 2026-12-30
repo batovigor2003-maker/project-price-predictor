@@ -55,17 +55,89 @@ export function analyticsLocation(path: string, referrer: string) {
 
 export const counter = 115542691;
 
-export function countEvent(event: 'open' | 'purchase_direct' | 'purchase_partner') {
-  const tags =
-    event === 'open' ? campaign(Object.fromEntries(new URLSearchParams(location.search))) : {};
-  void fetch('/api/statistics', {
+const sourceHosts: Record<string, string> = {
+  'app.checkbilet.ru': 'internal',
+  'checkbilet.ru': 'landing',
+  'google.com': 'google',
+  'google.ru': 'google',
+  'yandex.ru': 'yandex',
+  'ya.ru': 'yandex',
+  'pikabu.ru': 'pikabu',
+  'dzen.ru': 'dzen',
+  'vc.ru': 'vc.ru',
+  't.me': 'telegram',
+  'telegram.org': 'telegram',
+  'vk.com': 'vk',
+  'vk.ru': 'vk',
+  'bing.com': 'bing',
+  'habr.com': 'habr',
+  'max.ru': 'max',
+  'youtube.com': 'youtube',
+  'youtu.be': 'youtube',
+  'vkvideo.ru': 'vkvideo',
+  'rutube.ru': 'rutube',
+  'chatgpt.com': 'chatgpt',
+  'chat.openai.com': 'chatgpt',
+  'perplexity.ai': 'perplexity',
+  'alice.yandex.ru': 'alice',
+  'chat.deepseek.com': 'deepseek',
+  'deepseek.com': 'deepseek',
+};
+export function openingSource(referrer: string, pathname = '') {
+  if (pathname.startsWith('/forecast/')) return 'shared_forecast';
+  if (!referrer) return 'unknown';
+  try {
+    const host = new URL(referrer).hostname.replace(/^www\./, '');
+    return Object.hasOwn(sourceHosts, host) ? sourceHosts[host] : 'external';
+  } catch {
+    return 'unknown';
+  }
+}
+
+export function openingCategory(source: unknown) {
+  return typeof source === 'string' &&
+    (Object.values(sourceHosts).includes(source) ||
+      source === 'external' ||
+      source === 'shared_forecast')
+    ? source
+    : 'unknown';
+}
+
+function sendStatistic(body: string) {
+  return fetch('/api/statistics', {
     method: 'POST',
-    body: Object.keys(tags).length ? JSON.stringify(tags) : event,
+    body,
     credentials: 'omit',
     referrerPolicy: 'no-referrer',
     keepalive: true,
-  }).catch(() => {});
+  }).catch(() => null);
 }
+
+let firstSubmission: (() => void) | undefined;
+
+export function countEvent(event: 'open' | 'purchase_direct' | 'purchase_partner') {
+  if (event !== 'open') {
+    void sendStatistic(event);
+    return;
+  }
+  const tags = campaign(Object.fromEntries(new URLSearchParams(location.search)));
+  const source = openingSource(document.referrer, location.pathname);
+  const opening = sendStatistic(JSON.stringify({ ...tags, source, funnel: true }));
+  firstSubmission = () => {
+    void opening.then((response) => {
+      const day = response?.headers.get('x-opening-day');
+      if (response?.ok && day)
+        return sendStatistic(JSON.stringify({ ...tags, source, event: 'submit', day }));
+    });
+  };
+}
+
+export function countSubmission() {
+  const send = firstSubmission;
+  firstSubmission = undefined;
+  send?.();
+}
+
 declare global {
   interface Window {
     ym?: (

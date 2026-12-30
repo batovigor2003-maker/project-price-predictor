@@ -14,7 +14,7 @@ const headers = {
   'X-Robots-Tag': 'noindex, nofollow',
   'X-Content-Type-Options': 'nosniff',
   'Content-Security-Policy':
-    "default-src 'none'; style-src 'self'; font-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+    "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
   'Referrer-Policy': 'no-referrer',
 };
 
@@ -56,7 +56,7 @@ export async function GET(request: Request) {
     if (!pool) throw new Error('Database unavailable');
     const client = await pool.connect();
     const data = await loadDashboard(client, from, to, {
-      selected: params.get('utmPeriod') === 'selected',
+      selected: true,
       search: (params.get('utmSearch') ?? '').trim().slice(0, 128),
     }).finally(() => client.release());
     const prior = previousPeriod(from, to, today);

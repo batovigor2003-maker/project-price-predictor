@@ -9,9 +9,9 @@ import {
   dailyUtmOpenings,
   priceChecks,
 } from '@/db/schema';
-import { campaign } from './attribution';
+import { campaign, openingCategory } from './attribution';
 import type { CheckedFare } from './price-check-service';
-import type { PriceCheckResult } from './price-check';
+import { isCalendarDate, type PriceCheckResult } from './price-check';
 
 export async function trackedFetch(
   provider: 'airhint' | 'smartcaptcha' | 'ignav',
@@ -119,18 +119,44 @@ export async function recordDailyEvent(event: string, tags?: unknown) {
   const db = getUsageDb();
   if (!db) return false;
   const utm = campaign(tags);
+  const data = tags as { source?: unknown; day?: unknown; funnel?: boolean } | null;
   const day = sql`(now() AT TIME ZONE 'Europe/Moscow')::date`;
-  if (event === 'open' && Object.keys(utm).length) {
+  if (event === 'submit') {
+    const date = data?.day;
+    if (!isCalendarDate(date)) return false;
+    const tagged = Object.keys(utm).length > 0;
+    const key = tagged
+      ? 'submit_utm:' + JSON.stringify(utm)
+      : 'submit_source:' + openingCategory(data?.source);
+    const count = tagged
+      ? sql`SELECT count FROM daily_utm_openings WHERE day=${date}::date AND utm=${JSON.stringify(utm)}::jsonb`
+      : sql`SELECT count FROM daily_events WHERE day=${date}::date AND event=${'open_source:' + openingCategory(data?.source)}`;
     await db.execute(sql`
-      WITH opening AS (
-        INSERT INTO ${dailyEvents} (day,event,count) VALUES (${day},'open',1)
-        ON CONFLICT (day,event) DO UPDATE SET count = ${dailyEvents.count} + 1
-        RETURNING day
-      )
-      INSERT INTO ${dailyUtmOpenings} (day,utm,count) SELECT day,${JSON.stringify(utm)}::jsonb,1 FROM opening
-      ON CONFLICT (day,utm) DO UPDATE SET count = ${dailyUtmOpenings.count} + 1
+      WITH limit_for_source AS (${count})
+      INSERT INTO daily_events(day,event,count)
+      SELECT ${date}::date,${key},1 FROM limit_for_source WHERE count>0 AND ${date}::date<=${day}
+      ON CONFLICT(day,event) DO UPDATE SET count=daily_events.count+1
+      WHERE daily_events.count < (SELECT count FROM limit_for_source)
     `);
     return true;
+  }
+  if (event === 'open') {
+    const source = Object.keys(utm).length ? 'tagged' : openingCategory(data?.source);
+    const tagged = Object.keys(utm).length
+      ? sql`
+      INSERT INTO ${dailyUtmOpenings} (day,utm,count) SELECT day,${JSON.stringify(utm)}::jsonb,1 FROM opening WHERE event='open'
+      ON CONFLICT (day,utm) DO UPDATE SET count = ${dailyUtmOpenings.count} + 1 RETURNING day::text
+    `
+      : sql`SELECT day::text FROM opening WHERE event='open'`;
+    const result = await db.execute<{ day: string }>(sql`
+      WITH opening AS (
+        INSERT INTO ${dailyEvents} (day,event,count) VALUES (${day},'open',1),(${day},${'open_source:' + source},1)${data?.funnel === true ? sql`,(${day},'funnel_open',1)` : sql``}
+        ON CONFLICT (day,event) DO UPDATE SET count = ${dailyEvents.count} + 1
+        RETURNING day,event
+      )
+      ${tagged}
+    `);
+    return result?.rows[0]?.day ?? true;
   }
   await db
     .insert(dailyEvents)

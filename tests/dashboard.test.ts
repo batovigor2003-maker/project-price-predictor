@@ -6,6 +6,63 @@ import { loadDashboard } from '../src/lib/dashboard';
 import { previousPeriod } from '../src/app/analytics/periods';
 import { parseBreakdown } from '../src/lib/metrika-report';
 import { parseVisibleVisits, visibleVisits } from '../src/lib/metrika-report';
+import { visitFunnel, sources, monthLabel } from '../src/app/analytics/report';
+import { classify } from '../src/app/analytics/traffic';
+
+test.each([
+  ['bing', '', 'Органический поиск (SEO)'],
+  ['yandex', 'cpc', 'Платный поиск'],
+  ['vc.ru', '', 'Контент-маркетинг'],
+  ['max.ru', '', 'Социальные сети'],
+  ['vkvideo', '', 'Видеоплатформы'],
+  ['telegram', 'seeding', 'Платные размещения'],
+  ['agency', 'partner', 'Партнерский трафик'],
+  ['external', '', 'Реферальный трафик'],
+  ['perplexity.ai', '', 'ИИ-ассистенты (GEO)'],
+  ['unknown', '', 'Прямые заходы'],
+  ['newsletter', 'email', 'CRM-коммуникации'],
+  ['telegram', 'share', 'Продуктовый трафик'],
+  ['unclassified', '', 'Прочее'],
+])('classifies %s with medium %s', (source, medium, channel) => {
+  expect(classify(source, medium).channel).toBe(channel);
+});
+
+test('groups both sources by channel, counts tagged and untagged traffic once and separates paid placements', () => {
+  const html = sources(
+    [{ name: 'Поиск', detail: 'Google', visits: 4, submitted: 1 }],
+    [{ utm: { utm_source: 'pikabu' }, openings: 4, checks: 0, lastOpening: '2026-12-29' }],
+    [
+      { source: 'google', openings: 4, lastOpening: '2026-12-29', sent: 2 },
+      { source: 'pikabu', openings: 6, lastOpening: '2026-12-29' },
+      { source: 'telegram', medium: 'paid', openings: 2, lastOpening: '2026-12-29' },
+      { source: 'telegram', openings: 3, lastOpening: '2026-12-29' },
+      { source: 'legacy', openings: 5, lastOpening: '2026-12-28' },
+    ],
+  );
+  expect(html.replaceAll(/ data-label="[^"]+"/g, '')).toContain(
+    'Google</th><td>4</td><td>1</td><td>25 %</td><td>4</td><td>2</td><td>50 %</td>',
+  );
+  expect(html).toContain('Контент-маркетинг</summary>');
+  expect(html).toContain('Платные размещения</summary>');
+  expect(html).toContain('Социальные сети</summary>');
+  expect(html).toContain('Источник не записан');
+  expect(html).toContain('6 · 30 %');
+  expect(html).not.toContain('Проверки по UTM');
+  expect(html.match(/<table/g)).toHaveLength(1);
+});
+
+test('names the calendar month of the API quota', () => {
+  expect(monthLabel('2026-12-30')).toBe('Декабрь 2026');
+  expect(monthLabel('2027-01-01')).toBe('Январь 2027');
+});
+
+test('keeps the visible advice count separate when the visit period starts before tracking', () => {
+  const activity = [{ name: '2026-12-30', visits: 81, submitted: 25 }];
+  const mixed = visitFunnel('2026-12-23', 81, activity, 2);
+  expect(mixed).toContain('Увидели совет с 30 декабря: 2');
+  expect(mixed).not.toContain('2 · 2,47 %');
+  expect(visitFunnel('2026-12-30', 81, activity, 2)).toContain('2 · 2,47 %');
+});
 
 test('does not request visible advice before tracking started', async () => {
   const request = vi.fn();
@@ -48,6 +105,14 @@ test.runIf(process.env.DATABASE_URL?.endsWith('/checkbilet_test'))(
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
+      await client.query(`INSERT INTO daily_events(day,event,count) VALUES
+        ('2098-01-02','open',7),('2098-01-02','open_source:google',3),
+        ('2098-01-02','open_source:unknown',2)`);
+      await client.query(`INSERT INTO monitor_samples(minute,healthy,cpu,ram) VALUES
+        ('2098-01-01 21:00:00+00',true,90,91),
+        ('2098-01-01 21:01:00+00',true,90,92),
+        ('2098-01-01 21:03:00+00',true,90,93),
+        ('2098-01-01 21:04:00+00',true,10,null)`);
       await client.query(`INSERT INTO price_checks(created_at,origin_code,destination_code,airline,departure_date,amount_rub,source,outcome,utm) VALUES
 ('2098-01-01 21:00:00+00','SVO','AER','SU','2098-01-10',9000,'cache','advice','{}'),
 ('2098-01-02 00:00:00+00','SVO','AER','SU','2098-01-10',9000,'check','advice','{"utm_source":"qa","utm_campaign":"analytics"}'),
@@ -61,10 +126,38 @@ test.runIf(process.env.DATABASE_URL?.endsWith('/checkbilet_test'))(
         `UPDATE price_checks SET utm='{"utm_source":"dashboard-test"}' WHERE created_at='2098-01-01 21:00:00+00'`,
       );
       const data = await loadDashboard(client, '2098-01-02', '2098-01-02');
+      expect(data.openings[0].sent).toBeNull();
+      await client.query(`INSERT INTO daily_events(day,event,count) VALUES
+        ('2098-01-02','funnel_open',7),('2098-01-02','submit_source:google',2),
+        ('2098-01-02','submit_utm:{"utm_source":"dashboard-test"}',1)`);
+      const tracked = await loadDashboard(client, '2098-01-02', '2098-01-02', { selected: true });
+      expect(tracked.openings.map((r) => r.sent)).toEqual([2, 0, 1]);
+      expect(tracked.utm[0].sent).toBe(1);
+      expect(data.openings).toEqual([
+        { source: 'google', medium: null, sent: null, openings: 3, lastOpening: '2098-01-02' },
+        { source: 'unknown', medium: null, sent: null, openings: 2, lastOpening: '2098-01-02' },
+        {
+          source: 'dashboard-test',
+          medium: null,
+          sent: null,
+          openings: 2,
+          lastOpening: '2098-01-02',
+        },
+      ]);
+      expect(data.daily[0]).toMatchObject({ cpuMean: 70, ramMean: 92 });
+      expect(data.technical).toMatchObject({
+        cpuP95: 90,
+        ramP95: 93,
+        cpuRun: 2,
+        ramRun: 2,
+        cpuSamples: 4,
+        ramSamples: 3,
+      });
       expect(data.utm.filter((row) => row.utm.utm_source === 'dashboard-test')).toEqual([
         {
           utm: { utm_source: 'dashboard-test' },
           openings: 5,
+          sent: null,
           checks: 1,
           lastOpening: '2098-01-03',
         },
@@ -102,10 +195,10 @@ test.runIf(process.env.DATABASE_URL?.endsWith('/checkbilet_test'))(
         errors: 1,
         limited: 0,
       });
-      expect(combined.demand).toMatchObject({ checks: 5, cached: 1, advice: 5 });
+      expect(combined.demand).toMatchObject({ checks: 5, cached: 1, advice: 5, dailyTotal: 4 });
       expect(combined.routes).toEqual([{ route: 'SVO → AER', checks: 5 }]);
       expect(combined.daily).toEqual([
-        expect.objectContaining({ day: '2098-01-02', checks: 5, advice: 5, opens: null }),
+        expect.objectContaining({ day: '2098-01-02', checks: 5, advice: 5, opens: 7 }),
       ]);
     } finally {
       await client.query('ROLLBACK');

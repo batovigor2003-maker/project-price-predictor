@@ -7,6 +7,8 @@ test('switches reports and keeps the selected report when changing dates', async
   await expect(page.locator('section:visible')).toHaveCount(1);
   await expect(page.locator('nav a')).toHaveCount(4);
   await expect(page.locator('section[aria-labelledby=overview]')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Проверки · Чекбилет' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Визиты · Метрика' })).toBeVisible();
   await expect(
     page.getByText('Визиты с советом после собственной проверки', { exact: true }),
   ).toBeVisible();
@@ -32,6 +34,8 @@ test('switches reports and keeps the selected report when changing dates', async
   await page.getByRole('link', { name: 'Сервис' }).click();
   await expect(page.locator('section[aria-labelledby=service]')).toBeVisible();
   await expect(page.getByText('Запросы к API', { exact: false })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Средняя загрузка CPU по дням' })).toBeVisible();
+  await expect(page.getByRole('row', { name: /Дольше всего выше порога/ })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Генерация ссылок Travelpayouts' })).toBeVisible();
   await page.locator('header summary').click();
   await page.getByRole('button', { name: 'Неделя' }).click();
@@ -48,7 +52,8 @@ test('switches reports and keeps the selected report when changing dates', async
     ['Месяц', 30],
     ['Квартал', 90],
   ] as const) {
-    if (!(await from.isVisible())) await page.locator('header summary').click();
+    if (!(await page.locator('header form').isVisible()))
+      await page.locator('header summary').click();
     await page.getByRole('button', { name: label }).click();
     await page.locator('header summary').click();
     await expect(page.getByRole('button', { name: label })).toHaveAttribute('aria-pressed', 'true');
@@ -56,11 +61,37 @@ test('switches reports and keeps the selected report when changing dates', async
       (days - 1) * 86400000,
     );
   }
-  await from.fill('2025-01-01');
-  await to.fill('2025-01-10');
+  await page.goto('/analytics?from=2025-01-01&to=2025-01-10#service');
+  await page.locator('header summary').click();
+  await page.getByRole('button', { name: 'Начало периода' }).click();
+  await page.locator('[data-date="2025-01-01"]').click();
+  await page.locator('[data-date="2025-01-10"]').click();
+  await expect(page.locator('[data-date="2025-01-10"]')).toBeVisible();
+  await expect(page.locator('[data-date="2025-01-05"]').locator('..')).toHaveAttribute(
+    'data-from',
+    'true',
+  );
   await page.getByRole('button', { name: 'Показать' }).click();
   await expect(page.locator('section[aria-labelledby=service]')).toBeVisible();
   await expect(from).toHaveValue('2025-01-01');
+  await expect(to).toHaveValue('2025-01-10');
+});
+
+test('selects a past day on a small screen and keeps future dates disabled', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.goto('/analytics?from=2025-01-01&to=2025-01-10');
+  await page.locator('header summary').click();
+  await page.getByRole('button', { name: 'Начало периода' }).click();
+  await page.locator('[data-date="2025-01-05"]').click();
+  await page.getByRole('button', { name: 'Показать' }).click();
+  await expect(page.locator('header [name=from]')).toHaveValue('2025-01-05');
+  await expect(page.locator('header [name=to]')).toHaveValue('2025-01-05');
+  await page.locator('header summary').click();
+  await page.getByRole('button', { name: 'Конец периода' }).click();
+  await expect(page.locator('[data-date="2025-01-04"]')).toBeDisabled();
+  for (let i = 0; i < 12; i++) await page.getByRole('button', { name: 'Следующий месяц' }).click();
+  await expect(page.locator('[data-date="2026-01-06"]')).toBeDisabled();
+  expect(await page.evaluate(() => document.body.scrollWidth)).toBe(320);
 });
 
 test('keeps the header and report aligned across tabs', async ({ page }) => {
@@ -101,6 +132,11 @@ test('reports repeated tagged openings after refusing analytics', async ({ page 
   await page.goto('/');
   await page.getByRole('button', { name: 'Только основные' }).click();
   await expect(page.getByRole('region', { name: 'Настройки cookie' })).toBeHidden();
+  const opening = page.waitForResponse((response) => response.url().endsWith('/api/statistics'));
+  await page.goto('/', { referer: 'https://www.google.com/search?q=private' });
+  const response = await opening;
+  expect(response.status()).toBe(204);
+  expect(response.request().postDataJSON()).toEqual({ source: 'google', funnel: true });
   for (let count = 0; count < 2; count++) {
     const saved = page.waitForResponse((response) => response.url().endsWith('/api/statistics'));
     await page.goto('/?utm_source=vk&utm_content=' + tag);
@@ -109,8 +145,26 @@ test('reports repeated tagged openings after refusing analytics', async ({ page 
   }
   await page.goto('/analytics');
   await page.getByRole('link', { name: 'Продукт', exact: true }).click();
+  await expect(page.getByRole('row').filter({ hasText: 'Google' })).toBeVisible();
+  await page.getByRole('radio', { name: /Метрика/ }).check();
+  await expect(page.locator('.local-traffic')).toBeHidden();
+  await page.getByRole('radio', { name: /Чекбилет/ }).check();
+  await expect(page.locator('.local-traffic')).toBeVisible();
   await page.getByRole('searchbox').fill(tag);
   await page.getByRole('button', { name: 'Найти' }).click();
   const row = page.getByRole('row').filter({ hasText: tag });
-  await expect(row.getByRole('cell')).toHaveText(['2', '0', /\d{2}\.\d{2}\.\d{4}/]);
+  await expect(
+    page.locator('article').filter({ hasText: 'Источники трафика' }).locator('table'),
+  ).toHaveCount(1);
+  const partial = await page.getByText('Для расчёта выберите период', { exact: false }).isVisible();
+  await expect(row.getByRole('cell')).toHaveText([
+    '—',
+    '—',
+    '—',
+    '2',
+    partial ? '—' : '0',
+    partial ? '—' : '0 %',
+    /%/,
+    /\d{2}\.\d{2}\.\d{4}/,
+  ]);
 });

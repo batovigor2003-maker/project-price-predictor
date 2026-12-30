@@ -5,7 +5,7 @@ const bounds = `WITH bounds AS (
  ($2::date + 1)::timestamp AT TIME ZONE 'Europe/Moscow' AS end_at
 )`;
 const demand = `${bounds}, demand AS (
- SELECT (created_at AT TIME ZONE 'Europe/Moscow')::date AS day, origin_code, destination_code, source, outcome, 1 AS weight FROM price_checks, bounds
+ SELECT (created_at AT TIME ZONE 'Europe/Moscow')::date AS day, origin_code, destination_code, source, outcome, 1 AS weight, false AS daily_only FROM price_checks, bounds
  WHERE created_at >= start_at AND created_at < end_at
  AND (history_key IS NULL OR EXISTS (
    SELECT 1 FROM analytics_consents AS grant_record
@@ -14,7 +14,7 @@ const demand = `${bounds}, demand AS (
  AND source IN ('check','cache')
  AND NOT (utm @> '{"utm_source":"qa","utm_campaign":"analytics"}')
  UNION ALL
- SELECT day, origin_code, destination_code, source, outcome, count AS weight FROM daily_checks
+ SELECT day, origin_code, destination_code, source, outcome, count AS weight, true AS daily_only FROM daily_checks
  WHERE day BETWEEN $1::date AND $2::date AND source IN ('check','cache')
 )`;
 
@@ -27,6 +27,8 @@ export async function loadDashboard(
   const period = [from, to];
   const events = await client.query<{
     opens: number;
+    tracked: number;
+    funnelStart: string | null;
     purchases: number;
     partner: number;
     direct: number;
@@ -35,6 +37,8 @@ export async function loadDashboard(
     started: string | null;
   }>(
     `SELECT coalesce(sum(count) FILTER (WHERE event='open'), 0)::int AS opens,
+    coalesce(sum(count) FILTER (WHERE event='funnel_open'),0)::int AS tracked,
+    (SELECT min(day)::text FROM daily_events WHERE event='funnel_open') AS "funnelStart",
     coalesce(sum(count) FILTER (WHERE event IN ('purchase','purchase_direct','purchase_partner')), 0)::int AS purchases,
     coalesce(sum(count) FILTER (WHERE event='purchase_direct'),0)::int AS direct,
     coalesce(sum(count) FILTER (WHERE event='purchase_partner'),0)::int AS partner,
@@ -44,6 +48,44 @@ export async function loadDashboard(
     FROM daily_events WHERE day BETWEEN $1::date AND $2::date`,
     period,
   );
+  const complete = events.rows[0].opens === events.rows[0].tracked;
+  const openings = await client.query<{
+    source: string;
+    medium?: string | null;
+    sent?: number | null;
+    openings: number;
+    lastOpening: string;
+  }>(
+    `
+    WITH counts AS (
+      SELECT day,event,count FROM daily_events
+      WHERE day BETWEEN $1::date AND $2::date AND (event='open' OR event LIKE 'open_source:%')
+    ), submissions AS (
+      SELECT day,substring(event from 12)::jsonb AS utm,count FROM daily_events
+      WHERE day BETWEEN $1::date AND $2::date AND starts_with(event,'submit_utm:')
+    ), tagged AS (
+      SELECT day, o.count, coalesce(s.count,0) AS sent, CASE WHEN utm->>'utm_medium'='internal' THEN 'landing'
+        ELSE coalesce(nullif(lower(utm->>'utm_source'),''),'tagged') END AS source,
+        lower(utm->>'utm_medium') AS medium
+      FROM daily_utm_openings o LEFT JOIN submissions s USING (day,utm) WHERE day BETWEEN $1::date AND $2::date
+    ), sources AS (
+      SELECT c.day,substring(c.event from 13) AS source,c.count,NULL AS medium,coalesce(s.count,0) AS sent
+      FROM counts c LEFT JOIN daily_events s ON s.day=c.day AND s.event='submit_source:'||substring(c.event from 13)
+      WHERE c.event NOT IN ('open','open_source:tagged')
+      UNION ALL
+      SELECT day,source,count,medium,sent FROM tagged
+      UNION ALL
+      SELECT day,'legacy',sum(weight),NULL,NULL FROM (
+        SELECT day,CASE WHEN event='open' THEN count ELSE -count END AS weight
+        FROM counts WHERE event<>'open_source:tagged'
+        UNION ALL SELECT day,-count FROM tagged
+      ) AS remainder GROUP BY day HAVING sum(weight)>0
+    )
+    SELECT source,medium,sum(count)::int AS openings,max(day)::text AS "lastOpening",
+      CASE WHEN $3 AND sum(sent)<=sum(count) THEN sum(sent)::int END AS sent
+    FROM sources GROUP BY source,medium ORDER BY openings DESC, source DESC`,
+    [...period, complete],
+  );
   const totals = await client.query<{
     checks: number;
     cached: number;
@@ -51,9 +93,11 @@ export async function loadDashboard(
     unavailable: number;
     limited: number;
     noAdvice: number;
+    dailyTotal: number;
   }>(
     `${demand}
 SELECT coalesce(sum(weight),0)::int AS checks,
+ coalesce(sum(weight) FILTER (WHERE daily_only),0)::int AS "dailyTotal",
  coalesce(sum(weight) FILTER (WHERE source='cache'),0)::int AS cached,
  coalesce(sum(weight) FILTER (WHERE outcome='advice'),0)::int AS advice,
  coalesce(sum(weight) FILTER (WHERE outcome='unavailable'),0)::int AS unavailable,
@@ -101,6 +145,12 @@ FROM api_calls,bounds WHERE provider='travelpayouts' AND created_at>=start_at AN
     failures: number;
     cpu: number | null;
     ram: number | null;
+    cpuP95: number | null;
+    ramP95: number | null;
+    cpuRun: number;
+    ramRun: number;
+    cpuSamples: number;
+    ramSamples: number;
     disk: number | null;
     requests: number;
     p95: number | null;
@@ -109,11 +159,24 @@ FROM api_calls,bounds WHERE provider='travelpayouts' AND created_at>=start_at AN
     limited: number;
     airhintMonth: number;
   }>(
-    `${bounds}, samples AS (
+    `${bounds}, readings AS (
+ SELECT minute,healthy,cpu,ram,disk FROM monitor_samples,bounds WHERE minute>=start_at AND minute<end_at
+), high_load AS (
+ SELECT resource, minute - row_number() OVER (PARTITION BY resource ORDER BY minute) * interval '1 minute' AS run
+ FROM readings CROSS JOIN LATERAL (VALUES ('cpu', cpu > 85), ('ram', ram > 90)) AS loads(resource, high)
+ WHERE high
+), durations AS (
+ SELECT resource, count(*)::int AS minutes FROM high_load GROUP BY resource,run
+), samples AS (
  SELECT count(healthy)::int AS samples, count(*) FILTER(WHERE NOT healthy)::int AS failures,
  max(cpu) AS cpu,max(ram) AS ram,
+ count(cpu)::int AS "cpuSamples",count(ram)::int AS "ramSamples",
+ percentile_disc(0.95) WITHIN GROUP (ORDER BY cpu) AS "cpuP95",
+ percentile_disc(0.95) WITHIN GROUP (ORDER BY ram) AS "ramP95",
+ (SELECT coalesce(max(minutes),0) FROM durations WHERE resource='cpu') AS "cpuRun",
+ (SELECT coalesce(max(minutes),0) FROM durations WHERE resource='ram') AS "ramRun",
  (array_agg(disk ORDER BY minute DESC) FILTER(WHERE disk IS NOT NULL))[1] AS disk
- FROM monitor_samples,bounds WHERE minute>=start_at AND minute<end_at
+ FROM readings
 ), traffic AS (
  SELECT count(*)::int AS requests,percentile_disc(0.95) WITHIN GROUP (ORDER BY duration) AS p95,
  count(*) FILTER(WHERE status BETWEEN 500 AND 599)::int AS errors,
@@ -137,6 +200,8 @@ FROM samples,traffic,bounds`,
     errors: number | null;
     p95: number | null;
     uptime: number | null;
+    cpuMean: number | null;
+    ramMean: number | null;
   }>(
     `${demand}, checks AS (
     SELECT day,sum(weight)::int AS checks,coalesce(sum(weight) FILTER(WHERE outcome='advice'),0)::int AS advice
@@ -148,10 +213,12 @@ FROM samples,traffic,bounds`,
     FROM monitor_requests,bounds WHERE recorded_at>=start_at AND recorded_at<end_at GROUP BY day
   ), health AS (
     SELECT (minute AT TIME ZONE 'Europe/Moscow')::date AS day,
-      100.0 * count(*) FILTER(WHERE healthy) / nullif(count(healthy),0) AS uptime
+      100.0 * count(*) FILTER(WHERE healthy) / nullif(count(healthy),0) AS uptime,
+      avg(cpu) AS "cpuMean",avg(ram) AS "ramMean"
     FROM monitor_samples,bounds WHERE minute>=start_at AND minute<end_at GROUP BY day
   )
-  SELECT d::date::text AS day,checks,advice,requests,errors,p95,uptime::float8,opens.count AS opens
+  SELECT d::date::text AS day,checks,advice,requests,errors,p95,uptime::float8,opens.count AS opens,
+    "cpuMean","ramMean"
   FROM generate_series($1::date::timestamp,$2::date::timestamp,interval '1 day') AS d
   LEFT JOIN checks ON checks.day=d::date LEFT JOIN traffic ON traffic.day=d::date
   LEFT JOIN health ON health.day=d::date
@@ -183,15 +250,19 @@ FROM samples,traffic,bounds`,
   );
   const utm = await client.query<{
     utm: Record<string, string>;
+    sent?: number | null;
     openings: number;
     checks: number;
     lastOpening: string | null;
   }>(
     `${bounds}, activity AS (
-    SELECT utm, count AS openings, 0 AS checks, day FROM daily_utm_openings
+    SELECT utm, count AS openings, 0 AS checks, day, 0 AS sent FROM daily_utm_openings
     WHERE NOT $3::boolean OR day BETWEEN $1::date AND $2::date
     UNION ALL
-    SELECT utm, 0, 1, NULL::date FROM price_checks, bounds
+    SELECT substring(event from 12)::jsonb,0,0,NULL::date,count FROM daily_events
+    WHERE starts_with(event,'submit_utm:') AND (NOT $3::boolean OR day BETWEEN $1::date AND $2::date)
+    UNION ALL
+    SELECT utm, 0, 1, NULL::date,0 FROM price_checks, bounds
     WHERE (NOT $3::boolean OR (created_at >= start_at AND created_at < end_at))
     AND source IN ('check','cache')
     AND (history_key IS NULL OR EXISTS (
@@ -199,14 +270,16 @@ FROM samples,traffic,bounds`,
       WHERE grant_record.history_key = price_checks.history_key AND grant_record.revoked_at IS NULL
     ))
   )
-  SELECT utm, sum(openings)::int AS openings, sum(checks)::int AS checks, max(day)::text AS "lastOpening"
+  SELECT utm, sum(openings)::int AS openings, sum(checks)::int AS checks, max(day)::text AS "lastOpening",
+    CASE WHEN $3 AND $5 AND sum(sent)<=sum(openings) THEN sum(sent)::int END AS sent
   FROM activity
   WHERE utm <> '{}' AND NOT (utm @> '{"utm_source":"qa","utm_campaign":"analytics"}')
   AND ($4 = '' OR EXISTS (SELECT 1 FROM jsonb_each_text(utm) WHERE strpos(lower(value),lower($4)) > 0))
   GROUP BY utm ORDER BY openings DESC, checks DESC, utm`,
-    [from, to, filter.selected ?? false, filter.search ?? ''],
+    [from, to, filter.selected ?? false, filter.search ?? '', complete],
   );
   return {
+    openings: openings.rows,
     daily: daily.rows,
     forecast: forecast.rows,
     utm: utm.rows,
