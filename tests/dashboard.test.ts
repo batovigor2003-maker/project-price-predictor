@@ -57,6 +57,13 @@ test('orders channels and platforms independently of traffic and groups advertis
       })),
     ],
   );
+  expect([...html.matchAll(/<meter aria-label="([^"]+)"/g)].map((match) => match[1])).toEqual([
+    'Органический поиск',
+    'Прочее',
+    'Социальные сети',
+    'Платная реклама',
+    'Прямые заходы',
+  ]);
   const table = html.slice(html.indexOf('<table'));
   expect([...table.matchAll(/<summary>(.*?)<\/summary>/g)].map((match) => match[1])).toEqual([
     'Органический поиск',
