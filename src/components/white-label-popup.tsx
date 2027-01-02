@@ -5,7 +5,7 @@ import { ForecastShareActions } from './forecast-share-actions';
 import { forecastSharePath } from '@/lib/home-search';
 import { createPriceCheckRequester } from '@/lib/forecast-captcha-client';
 import type { PriceCheckResponse } from '@/lib/price-check';
-import { ForecastCard, PurchaseDisclosure, PurchaseLabel } from './price-check-results';
+import { ForecastWithNotice, PurchaseDisclosure, PurchaseLabel } from './price-check-results';
 import { Button } from './ui/button';
 import { AirlineLogo } from './airline-logo';
 import { carrierCode, forecastInput, type Card } from '@/lib/white-label';
@@ -253,8 +253,7 @@ function TicketDetails({ popup, close }: { popup: Popup; close: () => void }) {
           <div ref={block} className={'price-check-results-shell ' + styles.forecast}>
             {outcome?.result ? (
               <>
-                {card.baggage ? <p className={styles.muted}>Прогноз без доплаты за багаж</p> : null}
-                <ForecastCard
+                <ForecastWithNotice
                   amount={Number(fare.price)}
                   result={outcome.result}
                   adviceRef={null}

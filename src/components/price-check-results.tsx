@@ -138,14 +138,7 @@ export function PriceCheckResults({
         </header>
         {result ? (
           <>
-            <div className="grid gap-2">
-              <ForecastCard amount={amount} result={result} adviceRef={advice} />
-              {result.forecast && (
-                <p className="text-center text-xs text-[var(--disclosure-color)]">
-                  Прогноз носит рекомендательный характер, не гарантирует изменения цены.
-                </p>
-              )}
-            </div>
+            <ForecastWithNotice amount={amount} result={result} adviceRef={advice} />
             <ForecastShareActions
               disclosure={<PurchaseDisclosure />}
               showHint={showShareHint}
@@ -246,6 +239,19 @@ export function PriceHistoryTrack({ percent }: { percent: number }) {
       <span />
       <span />
       <span className="price-history-marker" />
+    </div>
+  );
+}
+
+export function ForecastWithNotice(props: React.ComponentProps<typeof ForecastCard>) {
+  return (
+    <div className="grid gap-2">
+      <ForecastCard {...props} />
+      {props.result.forecast && (
+        <p className="text-center text-xs text-[var(--disclosure-color)]">
+          Прогноз носит рекомендательный характер, не гарантирует изменения цены.
+        </p>
+      )}
     </div>
   );
 }

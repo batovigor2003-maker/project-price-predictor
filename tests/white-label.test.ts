@@ -197,10 +197,10 @@ test('uses actual airports, carrier and displayed fare only for eligible direct 
 });
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { ForecastCard } from '@/components/price-check-results';
+import { ForecastWithNotice } from '@/components/price-check-results';
 test('the preview uses the existing advice and price card', () => {
   const markup = renderToStaticMarkup(
-    createElement(ForecastCard, {
+    createElement(ForecastWithNotice, {
       amount: 4969,
       result: { forecast: { suggestion: 'Wait', dropProbability: 62 } },
       adviceRef: null,
@@ -210,6 +210,9 @@ test('the preview uses the existing advice and price card', () => {
   expect(markup).toContain('Можно подождать');
   expect(markup).toContain('62%');
   expect(markup).toContain('4 969');
+  expect(
+    markup.indexOf('Прогноз носит рекомендательный характер, не гарантирует изменения цены.'),
+  ).toBeGreaterThan(markup.indexOf('4 969'));
 });
 import { purchaseSearch } from '@/lib/white-label';
 test('purchase uses actual airports, dates and passengers, including transfers', () => {
