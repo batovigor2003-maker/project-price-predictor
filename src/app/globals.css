@@ -89,6 +89,7 @@
   --field: #f6f7f8;
   --ink: #172033;
   --muted: #687385;
+  --disclosure-color: var(--muted);
   --line: #e7e9ed;
   --brand: #1951fc;
   --success: #147c39;
@@ -2708,4 +2709,46 @@ html[data-pull-refresh='success'] .pull-refresh-check {
 
 .search-card-price-check .text-xs {
   @apply font-normal;
+}
+
+.search-card-price-check:has(.home-tabs) {
+  padding-top: var(--check-gap);
+}
+.home-passenger-dialog :is(p:first-child, h3, .cabin-option, .tabular-nums) {
+  font-size: theme(fontSize.base);
+  font-weight: theme(fontWeight.normal);
+}
+.home-tabs {
+  position: relative;
+}
+.home-tabs button {
+  font-size: theme(fontSize.base);
+  white-space: nowrap;
+}
+.home-tabs::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  width: calc((100% - var(--check-gap)) / 2);
+  height: 2px;
+  background: var(--brand);
+}
+.home-tabs:has(#check-tab[aria-selected='true'])::after {
+  transform: translateX(calc(100% + var(--check-gap)));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .home-tabs::after {
+    transition: transform var(--motion-standard) ease-in-out;
+  }
+  .home-tabs button {
+    transition: color var(--motion-standard);
+  }
+  .search-card-price-check [role='tabpanel']:not([hidden]) {
+    animation: home-panel-in var(--motion-standard) ease-out;
+  }
+  @keyframes home-panel-in {
+    from {
+      opacity: 0;
+    }
+  }
 }

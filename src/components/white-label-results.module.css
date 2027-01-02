@@ -1,0 +1,525 @@
+.offer {
+  overflow-anchor: auto;
+  min-width: 0;
+}
+.offer :global(.ticket-itinerary) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.offer :global(.ticket-flight-details),
+.offer :global(.ticket-airline-name) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.offer :global(.ticket-airline) {
+  justify-content: flex-start;
+}
+.offer article {
+  position: relative;
+  animation: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .progress::before {
+    animation: loading 1.4s var(--ease-form-out) infinite;
+  }
+  .offer {
+    animation: appear var(--motion-standard) var(--ease-out) both;
+  }
+  .offer:nth-child(3n + 2) {
+    animation-delay: calc(var(--motion-fast) / 3);
+  }
+  .offer:nth-child(3n) {
+    animation-delay: calc(var(--motion-fast) / 2);
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+:global(body):has(.widget) :global(#tpwl-modals) {
+  display: none;
+}
+
+.offer :global(.ticket-day-offset) {
+  color: var(--field-error);
+  font-weight: 600;
+}
+
+.filters {
+  display: flex;
+  gap: 0.5em;
+  overflow-x: auto;
+  margin-inline: calc(-1 * var(--preview-gutter));
+  padding-inline: var(--preview-gutter);
+  scroll-padding-inline: var(--preview-gutter);
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: none;
+  overflow-anchor: none;
+  padding-block: 0.25em;
+  margin-bottom: var(--radius-field);
+}
+.chip {
+  position: relative;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 0.35em;
+  padding: 0.7em 1em;
+  border-radius: 999px;
+  background: var(--line);
+  color: var(--ink);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.chip:focus-within {
+  outline: 2px solid var(--brand);
+  outline-offset: -2px;
+}
+.chip[aria-pressed='true'],
+.chip[data-active='true'] {
+  background: color-mix(in srgb, var(--brand) 12%, var(--surface));
+  color: var(--brand);
+}
+.transition {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  text-align: left;
+  text-wrap: balance;
+  color: var(--muted);
+  padding-block: var(--radius-field);
+  line-height: 1.5;
+}
+.transition img {
+  flex: none;
+  width: 30%;
+  height: auto;
+}
+.transition strong {
+  display: block;
+  font-weight: 600;
+}
+.resultCount {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
+}
+.resultCount[data-visible='true'] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  visibility: visible;
+}
+.summary {
+  min-height: 0;
+  overflow: hidden;
+}
+.summaryRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5em;
+  min-height: 2.75rem;
+  color: var(--muted);
+}
+.summaryRow button {
+  min-height: 2.75rem;
+  text-align: right;
+  color: inherit;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .resultCount {
+    transition:
+      grid-template-rows var(--motion-standard) var(--ease-form-out),
+      opacity var(--motion-standard) var(--ease-out),
+      visibility var(--motion-standard);
+  }
+}
+
+.progress {
+  height: 3px;
+  background: var(--line);
+  border-radius: var(--radius-field);
+  overflow: hidden;
+  margin-block: var(--radius-field);
+}
+.progress::before {
+  display: block;
+  content: '';
+  width: 40%;
+  height: 100%;
+  background: var(--brand);
+  border-radius: inherit;
+}
+@keyframes loading {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+.sheet {
+  --sheet-width: 520px;
+}
+.sheet :global(.flight-sheet-content) {
+  max-height: 92dvh;
+}
+.sheet :global(.flight-sheet-title) {
+  font-size: 1.35rem;
+}
+.reset {
+  color: var(--brand);
+  font-weight: 600;
+  min-height: 44px;
+}
+.options {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  min-height: 0;
+  padding-inline: var(--sheet-padding);
+}
+.group {
+  margin: 0;
+  padding-block: var(--radius-field);
+  border: 0;
+  min-width: 0;
+}
+.group legend {
+  font-size: 1.1rem;
+  font-weight: 600;
+  padding: var(--radius-field) 0 0;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 1em;
+  min-height: 44px;
+  font-size: 1rem;
+  cursor: pointer;
+}
+.row + .row {
+  border-top: 1px solid var(--line);
+}
+.row input {
+  width: 1.25em;
+  height: 1.25em;
+  accent-color: var(--brand);
+  flex: none;
+}
+.timeLabels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 1rem;
+  font-weight: 600;
+}
+.range {
+  position: relative;
+  display: grid;
+  align-items: center;
+  height: 44px;
+  margin-inline: 0.65em;
+  touch-action: none;
+}
+.range::before {
+  content: '';
+  height: 4px;
+  background: linear-gradient(
+    to right,
+    var(--line) var(--from),
+    var(--brand) var(--from) var(--to),
+    var(--line) var(--to)
+  );
+}
+.range input {
+  position: absolute;
+  appearance: none;
+  inset-inline: -0.65em;
+  width: calc(100% + 1.3em);
+  height: 44px;
+  margin: 0;
+  pointer-events: none;
+  background: transparent;
+}
+.range input::-webkit-slider-thumb {
+  appearance: none;
+  width: 1.3em;
+  height: 1.3em;
+  pointer-events: none;
+  background: var(--surface);
+  border: 3px solid var(--brand);
+  border-radius: 50%;
+  cursor: grab;
+}
+.range input::-moz-range-thumb {
+  width: 1.3em;
+  height: 1.3em;
+  pointer-events: none;
+  background: var(--surface);
+  border: 3px solid var(--brand);
+  border-radius: 50%;
+  cursor: grab;
+}
+.range input:focus-visible {
+  z-index: 1;
+}
+
+.filters {
+  --preview-gutter: max(16px, env(safe-area-inset-left));
+}
+@media (min-width: 640px) {
+  .filters {
+    --preview-gutter: 0px;
+  }
+}
+.carrier {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  min-width: 0;
+  justify-content: flex-end;
+  text-align: right;
+  align-self: center;
+}
+.carrier span:first-child {
+  overflow-wrap: anywhere;
+}
+.offer :global(.ticket-heading) {
+  align-items: center;
+  gap: 0.6em;
+}
+.offer :global(.ticket-price) {
+  flex: none;
+}
+.actions {
+  display: flex;
+  gap: 0.6em;
+  margin-top: 0.6em;
+  justify-content: flex-end;
+}
+.actions button,
+.actions a {
+  font-size: 0.9375rem;
+}
+.actions button:first-child:not(:only-child) {
+  flex: 1;
+  min-width: 0;
+  padding-inline: 0.5em;
+}
+.actions a {
+  flex: none;
+  inline-size: auto;
+  padding-inline: var(--radius-field);
+}
+
+.offer article:has(.actions a:only-child) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 0.5em;
+}
+.offer article:has(.actions a:only-child) :global(.ticket-heading) {
+  grid-column: 1 / -1;
+}
+.actions:has(a:only-child) {
+  margin-top: 0;
+  align-self: end;
+}
+
+.detailTrigger {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  cursor: pointer;
+}
+.offer .actions {
+  position: relative;
+}
+.details {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  min-height: 0;
+  background: var(--page);
+  padding: var(--radius-field) var(--sheet-padding);
+  display: grid;
+  gap: var(--sheet-padding);
+  align-content: start;
+}
+.detailCard {
+  padding: var(--sheet-padding);
+  background: var(--surface);
+  border-radius: var(--radius-card);
+  display: grid;
+  gap: 0.5em;
+}
+.details h3 {
+  font-size: 1.1rem;
+  font-weight: 500;
+}
+.priceLine,
+.condition,
+.carrierDetail,
+.bagToggle {
+  display: flex;
+  gap: 0.5em;
+  align-items: center;
+}
+.priceLine {
+  justify-content: space-between;
+}
+.condition svg,
+.condition span {
+  flex: none;
+  color: var(--muted);
+  width: 18px;
+  text-align: center;
+}
+.condition[data-available='true'] svg {
+  color: var(--success);
+}
+.bagToggle {
+  background: var(--field);
+  border-radius: var(--radius-field);
+  padding: 0.75em;
+  cursor: pointer;
+}
+.bagToggle strong {
+  color: var(--brand);
+}
+.bagToggle input {
+  margin-inline-start: auto;
+  accent-color: var(--brand);
+  appearance: none;
+  width: 2.6em;
+  height: 1.55em;
+  padding: 0.15em;
+  border-radius: 999px;
+  background: var(--line);
+  cursor: pointer;
+  flex: none;
+}
+.bagToggle input::before {
+  content: '';
+  display: block;
+  width: 1.25em;
+  height: 1.25em;
+  border-radius: 50%;
+  background: var(--surface);
+}
+.bagToggle input:checked {
+  background: var(--brand);
+}
+.bagToggle input:checked::before {
+  transform: translateX(1.05em);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bagToggle input::before {
+    transition: transform var(--motion-standard) var(--ease-out);
+  }
+}
+.point {
+  display: grid;
+  grid-template-columns: minmax(5em, 1fr) 2fr;
+  gap: 0.75em;
+  padding-inline-start: 1em;
+  border-inline-start: 2px solid var(--line);
+}
+.muted {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.ticketSheet :global(.forecast-share-row) {
+  --share-action-size: theme(spacing.11);
+}
+.sheet :global(.flight-sheet-footer) .actions {
+  margin-top: 0;
+}
+
+.ticketSheet,
+.ticketSheet :global(.flight-sheet-header) {
+  background: var(--page);
+}
+.ticketSheet :global(.flight-sheet-footer) {
+  background: var(--surface);
+}
+.ticketSheet :global(.flight-sheet-title) {
+  font-weight: 500;
+}
+.ticketSheet :global(.flight-sheet-header) button {
+  background: var(--line);
+}
+.details {
+  --detail-value-size: 1rem;
+  --detail-label-size: 0.875rem;
+  --detail-weight: 500;
+}
+.details strong {
+  font-size: var(--detail-value-size);
+  font-weight: var(--detail-weight);
+  font-variant-numeric: tabular-nums;
+}
+.route {
+  display: grid;
+  gap: 0.75em;
+}
+.route .detailCard {
+  gap: 0.75em;
+}
+.point {
+  gap: 1em;
+  line-height: 1.45;
+}
+.point p {
+  margin-top: 0.25em;
+}
+.details .forecast {
+  --check-stat: 1.375rem;
+  --check-label: 0.8125rem;
+  --check-space: var(--sheet-padding);
+  --check-metric-height: 1.4;
+  --check-tile: 1.125rem;
+  background: transparent;
+  min-height: 0;
+}
+.forecast :global(.forecast-metric) strong {
+  font-size: var(--check-stat);
+  font-weight: var(--detail-weight);
+}
+.forecast h2 {
+  font-size: 1.1rem;
+  font-weight: var(--detail-weight);
+}
+.previewLabel {
+  color: var(--muted);
+  font-size: var(--detail-label-size);
+  text-align: center;
+  margin-bottom: 0.75em;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .forecast {
+    animation: forecast-reveal calc(var(--motion-standard) * 1.5) var(--ease-form-out) both;
+  }
+  .ticketSheet .fullPurchase {
+    animation: forecast-reveal var(--motion-standard) var(--ease-form-out) both;
+  }
+}
+@keyframes forecast-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(0.75em);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}

@@ -118,6 +118,7 @@ export async function registerConsent(signal: AbortSignal) {
 export function createPriceCheckRequester(
   verify = requestCaptchaToken,
   ask: (signal: AbortSignal) => Promise<string | null | false> = async () => null,
+  track = true,
 ) {
   let requirement: { siteKey: string; retryAt: number; expiresAt: number } | undefined;
 
@@ -125,7 +126,7 @@ export function createPriceCheckRequester(
     const now = Date.now();
     if (requirement && now >= requirement.expiresAt) requirement = undefined;
     if (requirement && now < requirement.retryAt) {
-      trackStep('request_error', 'retry_too_soon');
+      if (track) trackStep('request_error', 'retry_too_soon');
       return { notice: forecastRateLimitNotice };
     }
     let captchaToken: string | undefined;
@@ -134,7 +135,7 @@ export function createPriceCheckRequester(
       try {
         const receipt = await ask(signal);
         if (receipt === false && !signal.aborted) {
-          trackStep('captcha', 'declined');
+          if (track) trackStep('captcha', 'declined');
           return { notice: 'Проверку можно повторить позже.', declined: true };
         }
         if (!receipt || signal.aborted) return { notice: 'Проверку можно повторить позже.' };
@@ -143,22 +144,22 @@ export function createPriceCheckRequester(
           return { notice: 'Повторите проверку цены.' };
         }
         captchaConsent = receipt;
-        trackStep('captcha', 'start');
+        if (track) trackStep('captcha', 'start');
         captchaToken = await verify(requirement.siteKey, signal);
       } catch {
-        trackStep('captcha', 'failed');
+        if (track) trackStep('captcha', 'failed');
         return { notice: captchaNotice };
       }
       if (!captchaToken) {
-        trackStep('captcha', 'empty');
+        if (track) trackStep('captcha', 'empty');
         return { notice: captchaNotice };
       }
-      trackStep('captcha', 'token_received');
+      if (track) trackStep('captcha', 'token_received');
     }
 
     const utm = isTestOpening()
       ? { utm_source: 'qa', utm_campaign: 'analytics' }
-      : typeof window !== 'undefined' && window.ym
+      : track && typeof window !== 'undefined' && window.ym
         ? currentCampaign()
         : {};
     const response = await fetch('/api/price-check', {
@@ -176,22 +177,26 @@ export function createPriceCheckRequester(
       requirement = undefined;
       return { result: (await response.json()) as PriceCheckResponse };
     }
-    if (response.status === 400) trackStep('request_error', 'invalid');
+    if (response.status === 403 && !response.headers.get('content-type')) {
+      return { notice: 'На этом стенде прогноз недоступен. Ссылка для отправки не создана.' };
+    }
+    if (response.status === 400 && track) trackStep('request_error', 'invalid');
     if (response.status === 400) return { notice: 'Проверьте аэропорты, даты и цену билета.' };
     const limited = isForecastRateLimited(response.status);
     const error = await response.json().catch(() => null);
-    trackStep(
-      'request_error',
-      limited
-        ? 'rate_limit'
-        : error?.code === 'daily_limit'
-          ? 'daily_limit'
-          : error?.code === 'captcha_required'
-            ? 'captcha_required'
-            : error?.code === 'captcha_unavailable'
-              ? 'captcha_unavailable'
-              : 'unavailable',
-    );
+    if (track)
+      trackStep(
+        'request_error',
+        limited
+          ? 'rate_limit'
+          : error?.code === 'daily_limit'
+            ? 'daily_limit'
+            : error?.code === 'captcha_required'
+              ? 'captcha_required'
+              : error?.code === 'captcha_unavailable'
+                ? 'captcha_unavailable'
+                : 'unavailable',
+      );
     if (error?.code === 'daily_limit') {
       requirement = undefined;
       return { notice: 'Прогноз временно недоступен' };

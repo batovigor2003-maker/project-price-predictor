@@ -57,22 +57,28 @@ export function FlightResultCard({
   price,
   priceNote,
   extra,
+  actions,
   children,
+  openDetails,
 }: {
   label: string;
   price: string;
   priceNote?: ReactNode;
   extra?: ReactNode;
+  actions?: ReactNode;
+  openDetails?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <article aria-label={label} className="result-card state-enter">
+      {openDetails}
       <div className="ticket-heading">
         <p className="ticket-price">{price}</p>
         {priceNote}
       </div>
       {extra}
       <div className="ticket-legs">{children}</div>
+      {actions}
     </article>
   );
 }
@@ -85,6 +91,7 @@ export function FlightResultLeg({
   time,
   details,
   airline,
+  hideAirline = false,
 }: {
   label?: string;
   origin: string;
@@ -93,6 +100,7 @@ export function FlightResultLeg({
   time?: ReactNode;
   details?: string;
   airline: { code: string | null; name: string };
+  hideAirline?: boolean;
 }) {
   return (
     <div className={time ? 'ticket-itinerary' : 'ticket-itinerary ticket-itinerary-simple'}>
@@ -103,12 +111,14 @@ export function FlightResultLeg({
       {flightNumber && <p className="ticket-flight-number">{flightNumber}</p>}
       {time && <p className="ticket-time">{time}</p>}
       {details && <p className="ticket-flight-details">{details}</p>}
-      <div className="ticket-airline">
-        <span className="ticket-airline-name" title={airline.name}>
-          {airline.name}
-        </span>
-        <AirlineLogo code={airline.code} />
-      </div>
+      {!hideAirline && (
+        <div className="ticket-airline">
+          <span className="ticket-airline-name" title={airline.name}>
+            {airline.name}
+          </span>
+          <AirlineLogo code={airline.code} />
+        </div>
+      )}
     </div>
   );
 }
