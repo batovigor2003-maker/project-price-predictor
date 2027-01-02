@@ -44,7 +44,15 @@ export async function POST(request: Request) {
     } catch {
       return new Response(null, { status: 400 });
     }
-  } else if (!['open', 'purchase', 'purchase_direct', 'purchase_partner'].includes(event)) {
+  } else if (
+    ![
+      'open',
+      'purchase',
+      'purchase_direct',
+      'purchase_partner',
+      'white_label_search_error',
+    ].includes(event)
+  ) {
     return new Response(null, { status: 400 });
   }
   const key = request.headers.get('x-delivery-key');

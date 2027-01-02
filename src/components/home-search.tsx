@@ -1,3 +1,4 @@
+import { isTestOpening } from '@/lib/attribution';
 import { useRef, useState } from 'react';
 import { ArrowDownUp, Check, ChevronDown } from 'lucide-react';
 import { AirportField } from './airport-field';
@@ -78,8 +79,12 @@ export function HomeSearch({
           );
           setError(!next);
           if (next) {
-            window.history.replaceState(window.history.state, '', editPath(next));
-            window.location.assign(resultsPath(next));
+            window.history.replaceState(
+              window.history.state,
+              '',
+              editPath(next) + (isTestOpening() ? '&utm_source=qa&utm_campaign=analytics' : ''),
+            );
+            window.location.assign(resultsPath(next, isTestOpening()));
           }
         }}
       >

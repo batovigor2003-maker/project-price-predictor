@@ -63,6 +63,7 @@ export async function loadDashboard(
     opens: number;
     journeyStart: string | null;
     revisedStart: string | null;
+    whiteLabelErrors: number;
     journeyOpens: number;
     journeyStarted: number;
     journeySubmitted: number;
@@ -78,6 +79,7 @@ export async function loadDashboard(
     started: string | null;
   }>(
     `SELECT coalesce(sum(count) FILTER (WHERE event='open'), 0)::int AS opens,
+    coalesce(sum(count) FILTER (WHERE event='white_label_search_error'),0)::int AS "whiteLabelErrors",
     (SELECT min(day)::text FROM daily_events WHERE event='journey_open') AS "journeyStart",
     (SELECT min(day)::text FROM daily_events WHERE event='journey_revised') AS "revisedStart",
     coalesce(sum(count) FILTER (WHERE event='journey_open'),0)::int AS "journeyOpens",

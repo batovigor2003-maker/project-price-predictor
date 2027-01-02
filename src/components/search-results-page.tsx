@@ -38,7 +38,7 @@ export function SearchResultsPage({ input, code }: { input: TicketInput; code: s
             }
             actions={<EditFlightButton onClick={() => window.location.assign(edit)} />}
           />
-          <WhiteLabelResults input={input} code={code} />
+          <WhiteLabelResults input={input} />
         </section>
       </main>
     </div>

@@ -459,6 +459,7 @@ ${outcomes}
 <p>Ошибки 5xx: ${technical.errors} · P95: ${number(technical.p95, ' мс')}</p></article>
 <a href="#product">Подробнее о продукте</a></section>
 <section aria-labelledby="product"><h2>Продукт</h2>
+<article><h3>Поиск билетов White Label</h3><p>Поиски с ошибкой без билетов · ${number(data.events.whiteLabelErrors)}</p></article>
 ${journeyFunnel(data.events)}
 ${process.env.ENABLE_FUNNEL === '1' ? funnelReport(data.funnel, data.funnel[0]?.start) : ''}
 ${activityChart}<article><h3>Источники трафика</h3>${utmReport(data)}</article>

@@ -23,9 +23,9 @@ const money = new Intl.NumberFormat('ru-RU', {
   currency: 'RUB',
   maximumFractionDigits: 0,
 });
-import { widgetUrl } from '@/lib/home-search';
-export function WhiteLabelResults({ input, code }: { input: TicketInput; code: string }) {
-  const frame = useRef<HTMLIFrameElement>(null);
+import { countEvent, currentCampaign, isTestCampaign } from '@/lib/attribution';
+import { reportSearchFailure } from '@/lib/home-search';
+export function WhiteLabelResults({ input }: { input: TicketInput }) {
   const roundTrip = Boolean(input.returnDate);
   const year = Number(input.departureDate.slice(0, 4));
   const popup = useTicketPopup();
@@ -33,32 +33,17 @@ export function WhiteLabelResults({ input, code }: { input: TicketInput; code: s
   const list = useRef<HTMLUListElement>(null);
   const position = useRef<{ element: Element; offset: number } | null>(null);
   useEffect(() => {
-    const widget = frame.current!;
-    let stop: (() => void) | undefined;
-    function load() {
-      stop?.();
-      const doc = widget.contentDocument;
-      if (!doc?.getElementById('tpwl-search')) {
-        setSnapshot({ cards: [], state: 'error', message: 'Не удалось загрузить поиск.' });
-        return;
-      }
-      stop = startWidget(doc, roundTrip, (next) => {
-        const element = Array.from(list.current?.children ?? []).find(
-          (el) => el.getBoundingClientRect().bottom > 0,
-        );
-        position.current = element
-          ? { element, offset: element.getBoundingClientRect().top }
-          : null;
-        setSnapshot(next);
-      });
-    }
-    widget.addEventListener('load', load);
-    widget.src = widgetUrl(code);
-    return () => {
-      widget.removeEventListener('load', load);
-      stop?.();
-    };
-  }, [code, roundTrip]);
+    const qa = isTestCampaign(currentCampaign());
+    const report = reportSearchFailure(countEvent);
+    return startWidget(document, roundTrip, (next) => {
+      const element = Array.from(list.current?.children ?? []).find(
+        (el) => el.getBoundingClientRect().bottom > 0,
+      );
+      position.current = element ? { element, offset: element.getBoundingClientRect().top } : null;
+      if (!qa) report(next.state);
+      setSnapshot(next);
+    });
+  }, [roundTrip]);
   useLayoutEffect(() => {
     const anchor = position.current;
     if (anchor?.element.isConnected)
@@ -254,7 +239,10 @@ export function WhiteLabelResults({ input, code }: { input: TicketInput; code: s
         })}
       </ul>
       {popup.dialog}
-      <iframe ref={frame} title="Поиск билетов" hidden />
+      <div className={styles.widget} hidden>
+        <div id="tpwl-search" />
+        <div id="tpwl-tickets" />
+      </div>
     </section>
   );
 }

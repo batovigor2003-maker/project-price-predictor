@@ -16,13 +16,13 @@ export function prepareSearch(input: TicketInput, today: string) {
   }
 }
 
-export function widgetUrl(code: string) {
-  return '/flight-widget?flightSearch=' + encodeURIComponent(code);
-}
-
 import { localAirportOptions } from './airport-options';
-export function resultsPath(code: string) {
-  return '/flights/white-label?flightSearch=' + encodeURIComponent(code);
+export function resultsPath(code: string, qa = false) {
+  return (
+    '/flights/white-label?flightSearch=' +
+    encodeURIComponent(code) +
+    (qa ? '&utm_source=qa&utm_campaign=analytics' : '')
+  );
 }
 export function editPath(code: string) {
   return '/?edit=' + encodeURIComponent(code);
@@ -42,4 +42,13 @@ export function forecastSharePath(result?: PriceCheckResponse) {
   return result?.forecast && result.sharePath?.match(/^\/forecast\/[a-f0-9-]{36}$/i)
     ? result.sharePath
     : undefined;
+}
+
+export function reportSearchFailure(record: (event: 'white_label_search_error') => void) {
+  let reported = false;
+  return (state: import('./white-label-widget').Snapshot['state']) => {
+    if (state !== 'error' || reported) return;
+    reported = true;
+    record('white_label_search_error');
+  };
 }

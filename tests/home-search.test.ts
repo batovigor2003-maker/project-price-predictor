@@ -1,8 +1,8 @@
 import { expect, test } from 'vitest';
 import { initialTab } from '@/lib/home-search';
-test('home defaults to search only in development with the flag and no restored check', () => {
+test('home defaults to search with the flag and no restored check', () => {
   expect(initialTab('development', '1', false)).toBe('search');
-  expect(initialTab('production', '1', false)).toBe('check');
+  expect(initialTab('production', '1', false)).toBe('search');
   expect(initialTab('development', undefined, false)).toBe('check');
   expect(initialTab('development', '1', true)).toBe('check');
 });
@@ -28,10 +28,6 @@ test('search validates route and retains passengers and class', () => {
   };
   expect(prepareSearch(input, '2027-01-01')).toBe('MOW1101SVXc21');
   expect(prepareSearch({ ...input, destinationCode: 'MOW' }, '2027-01-01')).toBeNull();
-});
-import { widgetUrl } from '@/lib/home-search';
-test('widget receives only the flight search query', () => {
-  expect(widgetUrl('MOW1101SVXc21')).toBe('/flight-widget?flightSearch=MOW1101SVXc21');
 });
 import { resultsPath, editPath } from '@/lib/home-search';
 test('a submitted search opens the results page and editing returns to the home form', () => {
@@ -82,6 +78,9 @@ test('the advertiser is visible above the route', () => {
       },
     }),
   );
+  expect(html).toContain('id="tpwl-search"');
+  expect(html).toContain('id="tpwl-tickets"');
+  expect(html).not.toContain('<iframe');
   expect(html).toContain('Реклама. Go Travel Un Limited. ИНН 9909520797');
   expect(html.indexOf('Реклама.')).toBeLessThan(html.indexOf('Москва, все аэропорты'));
   expect(html.indexOf('Реклама.')).toBeLessThan(html.indexOf('Показано'));
@@ -104,4 +103,17 @@ test('the compact purchase label names the destination below the action', () => 
   const html = renderToStaticMarkup(createElement(PurchaseLabel, { compact: true }));
   expect(html).toContain('>Купить</span>');
   expect(html).toContain('>на Авиасейлс</span>');
+});
+
+import { reportSearchFailure } from '@/lib/home-search';
+test('only a failed search without tickets is counted, once per attempt', () => {
+  const events: string[] = [];
+  const report = reportSearchFailure((event) => events.push(event));
+  report('loading');
+  report('empty');
+  report('partial');
+  expect(events).toEqual([]);
+  report('error');
+  report('error');
+  expect(events).toEqual(['white_label_search_error']);
 });

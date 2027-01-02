@@ -11,8 +11,8 @@ const input = {
   infants: 0,
   cabinClass: 'economy',
 };
-test('only explicit development mode enables the route', () => {
-  expect(enabled('production', '1')).toBe(false);
+test('the flag enables the route in development and production', () => {
+  expect(enabled('production', '1')).toBe(true);
   expect(enabled('development', undefined)).toBe(false);
   expect(enabled('development', '1')).toBe(true);
 });

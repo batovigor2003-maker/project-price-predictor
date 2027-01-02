@@ -159,7 +159,9 @@ async function postFunnel(event: Stage, category: string, linked: boolean) {
   }).catch(() => null);
 }
 
-export function countEvent(event: 'open' | 'purchase_direct' | 'purchase_partner') {
+export function countEvent(
+  event: 'open' | 'purchase_direct' | 'purchase_partner' | 'white_label_search_error',
+) {
   if (event !== 'open') {
     if (!isTestOpening()) void sendStatistic(event);
     return;

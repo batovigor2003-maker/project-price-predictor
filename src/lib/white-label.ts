@@ -1,7 +1,7 @@
 import { airlines } from './airline-directory';
 import type { TicketInput } from './demo-data';
 export function enabled(mode: string, flag?: string) {
-  return mode === 'development' && flag === '1';
+  return (mode === 'development' || mode === 'production') && flag === '1';
 }
 const classes = { economy: '', business: 'c', comfort: 'w', first: 'f' };
 export function searchCode(input: TicketInput, today: string) {

@@ -402,6 +402,7 @@ test('excludes marked QA traffic even without consent, including clicks', async 
     countEvent('open');
     countSubmission();
     countEvent('purchase_partner');
+    countEvent('white_label_search_error');
     const ym = vi.fn();
     vi.stubGlobal('window', { ym });
     trackGoal('price_submit');
@@ -511,4 +512,27 @@ test('counts only filtered opening tags even without analytics consent', async (
   const { PgDialect } = await import('drizzle-orm/pg-core');
   const query = new PgDialect().sqlToQuery(execute.mock.calls[0][0]);
   expect(query.params).toEqual(['open_source:tagged', '{"utm_source":"vk"}']);
+});
+
+test('a White Label error increments the daily counter once on retry', async () => {
+  const { POST } = await import('../src/app/api/statistics/route');
+  const upsert = vi.fn();
+  values.mockReturnValueOnce({ onConflictDoUpdate: upsert });
+  const key = crypto.randomUUID();
+  const post = () =>
+    POST(
+      new Request('https://app.checkbilet.ru/api/statistics', {
+        method: 'POST',
+        headers: { 'sec-fetch-site': 'same-origin', 'x-delivery-key': key },
+        body: 'white_label_search_error',
+      }),
+    );
+  expect((await post()).status).toBe(204);
+  expect((await post()).status).toBe(204);
+  expect(upsert).toHaveBeenCalledOnce();
+  expect(values).toHaveBeenLastCalledWith({
+    day: expect.anything(),
+    event: 'white_label_search_error',
+    count: 1,
+  });
 });
