@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { PriceCheck } from '@/components/price-check';
 import { airlineLogoSprite } from '@/lib/airline-logo-sprite';
 import { moscowDate } from '@/lib/price-check';
+import { readCode, enabled } from '@/lib/white-label';
 import { dateAfter } from '@/lib/demo-data';
 
 export const dynamic = 'force-dynamic';
@@ -52,9 +53,19 @@ const structuredData = {
   ],
 };
 
-export default async function Home({ searchParams }: { searchParams: Promise<{ new?: string }> }) {
-  const reset = (await searchParams).new === '1';
-  const today = new Date(moscowDate() + 'T00:00:00Z');
+export default async function Home({
+  searchParams,
+}: {
+  searchParams: Promise<{ new?: string; edit?: string }>;
+}) {
+  const params = await searchParams;
+  const reset = params.new === '1';
+  const date = moscowDate();
+  const edit =
+    !reset && params.edit && enabled(process.env.NODE_ENV, process.env.ENABLE_HOME_SEARCH)
+      ? readCode(params.edit, date)
+      : null;
+  const today = new Date(date + 'T00:00:00Z');
   return (
     <>
       <script
@@ -64,7 +75,12 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ n
         }}
       />
       <link rel="preload" as="image" href={airlineLogoSprite} />
-      <PriceCheck defaultDepartureDate={dateAfter(7, today)} reset={reset} />
+      <PriceCheck
+        defaultDepartureDate={dateAfter(7, today)}
+        reset={reset}
+        edit={edit}
+        searchFlag={process.env.ENABLE_HOME_SEARCH}
+      />
     </>
   );
 }

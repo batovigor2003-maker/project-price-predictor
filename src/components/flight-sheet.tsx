@@ -13,6 +13,8 @@ export function FlightSheet({
   className,
   children,
   footer,
+  beforeConfirm,
+  headerAction,
   busy,
   confirmDisabled,
   onConfirm,
@@ -26,6 +28,8 @@ export function FlightSheet({
   trigger: HTMLElement;
   className: string;
   children: ReactNode;
+  headerAction?: ReactNode;
+  beforeConfirm?: ReactNode;
   footer?: ReactNode | ((dismiss: () => void) => ReactNode);
   busy?: boolean;
   confirmDisabled?: boolean;
@@ -180,18 +184,21 @@ export function FlightSheet({
             >
               {title}
             </h2>
-            <button
-              type="button"
-              aria-label={closeLabel}
-              onClick={(event) => close(false, event.detail === 0)}
-              className="action-control grid size-11 shrink-0 place-items-center rounded-full bg-[var(--field)] text-[var(--muted)] hover:bg-[var(--line)] hover:text-[var(--ink)]"
-            >
-              <X size={18} aria-hidden="true" />
-            </button>
+            {headerAction ?? (
+              <button
+                type="button"
+                aria-label={closeLabel}
+                onClick={(event) => close(false, event.detail === 0)}
+                className="action-control grid size-11 shrink-0 place-items-center rounded-full bg-[var(--field)] text-[var(--muted)] hover:bg-[var(--line)] hover:text-[var(--ink)]"
+              >
+                <X size={18} aria-hidden="true" />
+              </button>
+            )}
           </div>
         </header>
         {children}
         <footer className="flight-sheet-footer">
+          {beforeConfirm}
           {typeof footer === 'function'
             ? footer(close)
             : (footer ?? (

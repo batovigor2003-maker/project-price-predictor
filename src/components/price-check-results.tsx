@@ -141,18 +141,13 @@ export function PriceCheckResults({
             <div className="grid gap-2">
               <ForecastCard amount={amount} result={result} adviceRef={advice} />
               {result.forecast && (
-                <p className="text-center text-xs text-[var(--check-dim)]">
+                <p className="text-center text-xs text-[var(--disclosure-color)]">
                   Прогноз носит рекомендательный характер, не гарантирует изменения цены.
                 </p>
               )}
             </div>
             <ForecastShareActions
-              disclosure={
-                <div className="purchase-disclosure text-center text-xs text-[var(--check-dim)]">
-                  <div className="tp-advertiser-info" />
-                  <p>Реклама. Go Travel Un Limited. ИНН 9909520797</p>
-                </div>
-              }
+              disclosure={<PurchaseDisclosure />}
               showHint={showShareHint}
               sharePath={result.forecast ? sharePath : undefined}
               prepareShare={result.forecast ? prepareShare : undefined}
@@ -255,7 +250,7 @@ export function PriceHistoryTrack({ percent }: { percent: number }) {
   );
 }
 
-function ForecastCard({
+export function ForecastCard({
   amount,
   result,
   adviceRef,
@@ -302,7 +297,15 @@ function ForecastCard({
   );
 }
 
-export function PurchaseLabel() {
+export function PurchaseLabel({ compact = false }: { compact?: boolean }) {
+  if (compact) {
+    return (
+      <span className="grid text-center leading-tight">
+        <span>Купить</span>
+        <span className="text-xs font-normal">на Авиасейлс</span>
+      </span>
+    );
+  }
   return (
     <span className="grid">
       <span className="text-[length:var(--check-value)] leading-tight">Купить билет</span>
@@ -380,5 +383,14 @@ function HistoricalPrice({ amount }: { amount: number }) {
     ) : (
       value
     ),
+  );
+}
+
+export function PurchaseDisclosure() {
+  return (
+    <div className="purchase-disclosure text-center text-xs text-[var(--disclosure-color)]">
+      <div className="tp-advertiser-info" />
+      <p>Реклама. Go Travel Un Limited. ИНН 9909520797</p>
+    </div>
   );
 }

@@ -54,11 +54,15 @@ export function ForecastShareActions({
   sharePath,
   prepareShare,
   showHint = false,
+  track = true,
+  showDisabledShare = false,
 }: {
   children: ReactNode;
   disclosure?: ReactNode;
   sharePath?: string;
   showHint?: boolean;
+  track?: boolean;
+  showDisabledShare?: boolean;
   prepareShare?: () => Promise<{ sharePath?: string; notice?: string } | undefined>;
 }) {
   const [notice, setNotice] = useState<{ text: string; animated?: boolean } | null>(null);
@@ -66,6 +70,7 @@ export function ForecastShareActions({
   const [hintVisible, setHintVisible] = useState(false);
   const [hintDismissed, setHintDismissed] = useState(false);
   const hasShare = Boolean(sharePath || prepareShare);
+  const showShare = hasShare || showDisabledShare;
 
   useEffect(() => {
     if (!notice) return;
@@ -89,7 +94,7 @@ export function ForecastShareActions({
     try {
       if (!sharePath) {
         const prepared = await prepareShare?.();
-        trackStep('share', prepared?.sharePath ? 'link_ready' : 'link_failed');
+        if (track) trackStep('share', prepared?.sharePath ? 'link_ready' : 'link_failed');
         setNotice({
           text: prepared?.sharePath
             ? 'Ссылка готова. Нажмите «Поделиться прогнозом» ещё раз.'
@@ -108,20 +113,20 @@ export function ForecastShareActions({
       if (navigator.share && (!navigator.canShare || navigator.canShare(shareData))) {
         try {
           await navigator.share(shareData);
-          trackStep('share', 'native');
-          trackGoal('forecast_share');
+          if (track) trackStep('share', 'native');
+          if (track) trackGoal('forecast_share');
           return;
         } catch (error) {
           if (error instanceof DOMException && error.name === 'AbortError') {
-            trackStep('share', 'cancelled');
+            if (track) trackStep('share', 'cancelled');
             return;
           }
         }
       }
 
       const copied = await copyShareUrl(url);
-      trackStep('share', copied ? 'copied' : 'copy_failed');
-      if (copied) trackGoal('forecast_share');
+      if (track) trackStep('share', copied ? 'copied' : 'copy_failed');
+      if (copied && track) trackGoal('forecast_share');
       setNotice({
         text: copied ? 'Ссылка сохранена' : 'Не удалось сохранить ссылку',
         animated: copied,
@@ -133,9 +138,9 @@ export function ForecastShareActions({
 
   return (
     <div className="mt-auto grid gap-2">
-      <div className={hasShare ? 'forecast-share-row' : undefined}>
+      <div className={showShare ? 'forecast-share-row' : undefined}>
         {children}
-        {hasShare && (
+        {showShare && (
           <div className="forecast-share-control relative">
             <Button
               type="button"
@@ -144,13 +149,13 @@ export function ForecastShareActions({
               className="w-full px-0"
               aria-label="Поделиться прогнозом"
               onClick={() => {
-                countJourneyStage('share');
-                trackStep('share', 'click');
+                if (track) countJourneyStage('share');
+                if (track) trackStep('share', 'click');
                 setHintDismissed(true);
                 setHintVisible(false);
                 void share();
               }}
-              disabled={busy}
+              disabled={busy || !hasShare}
             >
               <Share className="size-[22px]" aria-hidden="true" />
             </Button>
