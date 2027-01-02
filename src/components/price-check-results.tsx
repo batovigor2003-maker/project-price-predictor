@@ -141,7 +141,7 @@ export function PriceCheckResults({
             <div className="grid gap-2">
               <ForecastCard amount={amount} result={result} adviceRef={advice} />
               {result.forecast && (
-                <p className="text-center text-xs text-[var(--check-dim)]">
+                <p className="text-center text-xs text-[var(--disclosure-color)]">
                   Прогноз носит рекомендательный характер, не гарантирует изменения цены.
                 </p>
               )}
